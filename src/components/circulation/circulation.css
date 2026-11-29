@@ -842,13 +842,15 @@ html[data-theme="light"] .circ-modal-foot {
   gap: 10px;
 }
 
-/* Printable Receipt */
+/* Printable Receipt & Library Card */
 @media print {
   body * {
     visibility: hidden;
   }
   .circ-print-receipt,
-  .circ-print-receipt * {
+  .circ-print-receipt *,
+  .print-library-card,
+  .print-library-card * {
     visibility: visible;
   }
   .circ-print-receipt {
@@ -860,6 +862,14 @@ html[data-theme="light"] .circ-modal-foot {
     color: #000000 !important;
     border: none !important;
     padding: 24px !important;
+  }
+  .print-library-card {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0 !important;
+    box-shadow: none !important;
   }
   .no-print {
     display: none !important;

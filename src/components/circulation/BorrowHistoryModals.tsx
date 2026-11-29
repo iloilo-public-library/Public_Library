@@ -1736,8 +1736,6 @@ export function PrintLibraryCardModal({
 
   const isMember = card.card_type_category === "member";
   const cardTypeLabel = formatCardTypeLabel(card.card_type);
-  const books = card.books ?? [];
-  const totalBooks = books.reduce((s, b) => s + Number(b.quantity ?? 1), 0);
 
   const handlePrint = () => {
     window.print();
@@ -1762,7 +1760,7 @@ export function PrintLibraryCardModal({
         <div className="circ-modal-hdr no-print">
           <h2 id="pc-title" style={{ margin: 0, fontSize: "1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
             <CreditCard className="h-4 w-4" style={{ color: "#9fc1e1" }} aria-hidden="true" />
-            Print Library Card
+            Print Official Library Card
           </h2>
           <button type="button" className="circ-icon-btn" onClick={onClose} aria-label="Close print preview">
             <X className="h-4 w-4" aria-hidden="true" />
@@ -1772,16 +1770,14 @@ export function PrintLibraryCardModal({
         <div className="circ-modal-body no-print" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 8px 8px" }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <span className="circ-badge" style={{ background: "rgba(159, 193, 225, 0.14)", color: "#9fc1e1" }}>
-              {isMember ? "Member" : "Borrower"}
+              {isMember ? "Registered Member" : "Walk-In Borrower"}
             </span>
             <span style={{ fontSize: "0.78rem", fontFamily: "var(--font-mono), monospace", opacity: 0.7 }}>
               Card #{card.id}
             </span>
-            {totalBooks > 0 && (
-              <span className="circ-badge" style={{ background: "rgba(72, 199, 142, 0.14)", color: "#48c78e" }}>
-                {totalBooks} vol{totalBooks === 1 ? "" : "s"}
-              </span>
-            )}
+            <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+              Permanent Physical Copy
+            </span>
           </div>
           <div style={{ display: "flex", gap: 10, fontSize: "0.8rem", opacity: 0.8 }}>
             <button type="button" className="circ-btn" onClick={handlePrint}>
@@ -1793,42 +1789,42 @@ export function PrintLibraryCardModal({
           </div>
         </div>
 
-        {/* Printable Library Card */}
-        <div className="print-library-card" style={{ width: "380px", margin: "0 auto" }}>
+        {/* Printable Library Card — Standard Wallet / ID Spec */}
+        <div className="print-library-card" style={{ width: "360px", margin: "0 auto" }}>
           <div
             style={{
               border: "2px solid #1a3a5c",
-              borderRadius: 16,
-              padding: "24px 20px",
+              borderRadius: 14,
+              padding: "20px 18px",
               background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
               fontFamily: "'Inter', system-ui, sans-serif",
               color: "#1a3a5c",
-              boxShadow: "0 4px 20px rgba(26, 58, 92, 0.15)",
+              boxShadow: "0 4px 20px rgba(26, 58, 92, 0.12)",
               position: "relative",
             }}
           >
-            {/* Header with Library Logo */}
-            <div style={{ textAlign: "center", marginBottom: "20px", paddingBottom: "16px", borderBottom: "2px solid #e2e8f0" }}>
-              <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "72px", height: "72px", borderRadius: "50%", background: "linear-gradient(135deg, #1a3a5c 0%, #2d5a8a 100%)", marginBottom: "12px", boxShadow: "0 4px 12px rgba(26, 58, 92, 0.3)" }}>
-                <CreditCard style={{ width: "36px", height: "36px", color: "#fff" }} aria-hidden="true" />
+            {/* Header with Library Seal */}
+            <div style={{ textAlign: "center", marginBottom: "16px", paddingBottom: "12px", borderBottom: "2px solid #e2e8f0" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "56px", height: "56px", borderRadius: "50%", background: "linear-gradient(135deg, #1a3a5c 0%, #2d5a8a 100%)", marginBottom: "8px", boxShadow: "0 3px 10px rgba(26, 58, 92, 0.25)" }}>
+                <CreditCard style={{ width: "28px", height: "28px", color: "#fff" }} aria-hidden="true" />
               </div>
-              <h1 style={{ margin: "0 0 4px", fontSize: "1.5rem", fontWeight: 800, color: "#1a3a5c", letterSpacing: "-0.02em" }}>
+              <h1 style={{ margin: "0 0 2px", fontSize: "1.3rem", fontWeight: 800, color: "#1a3a5c", letterSpacing: "-0.02em" }}>
                 Iloilo City Public Library
               </h1>
-              <p style={{ margin: 0, fontSize: "0.85rem", color: "#64748b", fontWeight: 500 }}>
+              <p style={{ margin: 0, fontSize: "0.78rem", color: "#64748b", fontWeight: 500 }}>
                 Dr. Graciano Lopez Jaena Learning Resource Center
               </p>
             </div>
 
-            {/* Cardholder Info */}
-            <div style={{ marginBottom: "20px", padding: "16px", background: "#f1f5f9", borderRadius: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                {/* Photo placeholder */}
+            {/* Cardholder Identity Details */}
+            <div style={{ marginBottom: "16px", padding: "14px", background: "#f1f5f9", borderRadius: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                {/* Photo Placeholder / User Avatar */}
                 <div
                   style={{
-                    width: "64px",
-                    height: "64px",
-                    borderRadius: "12px",
+                    width: "58px",
+                    height: "58px",
+                    borderRadius: "10px",
                     background: card.photo_path
                       ? `url(${card.photo_path}) center/cover`
                       : "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)",
@@ -1838,102 +1834,57 @@ export function PrintLibraryCardModal({
                     alignItems: "center",
                     justifyContent: "center",
                     color: "#94a3b8",
-                    fontSize: "1.5rem",
-                    fontWeight: 700,
                   }}
                 >
-                  {card.photo_path ? null : <User className="h-8 w-8" aria-hidden="true" />}
+                  {card.photo_path ? null : <User className="h-7 w-7" aria-hidden="true" />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#1a3a5c", marginBottom: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#1a3a5c", marginBottom: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {card.fullname}
                   </div>
-                  <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: "6px" }}>
+                  <div style={{ fontSize: "0.72rem", color: "#64748b", marginBottom: "4px" }}>
                     Card #{card.id} · {isMember ? "Registered Member" : "Walk-In Borrower"}
                   </div>
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "20px", background: isMember ? "#dbeafe" : "#ffedd5", color: isMember ? "#1e40af" : "#c2410c", fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "3px 8px", borderRadius: "16px", background: isMember ? "#dbeafe" : "#ffedd5", color: isMember ? "#1e40af" : "#c2410c", fontSize: "0.62rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>
                     {cardTypeLabel}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Details Grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px", fontSize: "0.78rem" }}>
-              <div style={{ padding: "10px 12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.08em", color: "#94a3b8", fontWeight: 700, marginBottom: "4px" }}>
+            {/* Permanent Validity & Metadata Grid */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "16px", fontSize: "0.75rem" }}>
+              <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#94a3b8", fontWeight: 700, marginBottom: "2px" }}>
                   Date Issued
                 </div>
                 <div style={{ fontWeight: 700, color: "#1a3a5c" }}>{card.date_issued || "—"}</div>
               </div>
-              <div style={{ padding: "10px 12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.08em", color: "#94a3b8", fontWeight: 700, marginBottom: "4px" }}>
-                  Date Due / Return
-                </div>
-                <div style={{ fontWeight: 700, color: "#1a3a5c" }}>{card.date_return || "—"}</div>
-              </div>
-              <div style={{ padding: "10px 12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.08em", color: "#94a3b8", fontWeight: 700, marginBottom: "4px" }}>
+              <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#94a3b8", fontWeight: 700, marginBottom: "2px" }}>
                   Valid Until
                 </div>
                 <div style={{ fontWeight: 700, color: "#1a3a5c" }}>{card.valid_until || "—"}</div>
               </div>
-              <div style={{ padding: "10px 12px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.08em", color: "#94a3b8", fontWeight: 700, marginBottom: "4px" }}>
-                  Books Borrowed
-                </div>
-                <div style={{ fontWeight: 700, color: "#1a3a5c" }}>{totalBooks} volume{totalBooks === 1 ? "" : "s"}</div>
-              </div>
             </div>
 
-            {/* Books List */}
-            {books.length > 0 && (
-              <div style={{ marginBottom: "20px", padding: "14px", background: "#f8fafc", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.08em", color: "#94a3b8", fontWeight: 700, marginBottom: "10px" }}>
-                  Current Borrowed Books
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  {books.slice(0, 5).map((b, i) => (
-                    <div
-                      key={b.id ?? i}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        padding: "8px 10px",
-                        background: "#fff",
-                        borderRadius: "8px",
-                        border: "1px solid #e2e8f0",
-                        fontSize: "0.75rem",
-                      }}
-                    >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, color: "#1a3a5c", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {b.book_title}
-                        </div>
-                        <div style={{ fontSize: "0.65rem", color: "#64748b", marginTop: "2px" }}>
-                          by {b.book_author}{b.book_id ? ` · ID #${b.book_id}` : ""}
-                        </div>
-                      </div>
-                      <span style={{ fontWeight: 700, color: "#2d5a8a", marginLeft: "8px" }}>×{b.quantity ?? 1}</span>
-                    </div>
-                  ))}
-                  {books.length > 5 && (
-                    <div style={{ fontSize: "0.7rem", color: "#94a3b8", textAlign: "right", paddingTop: "4px" }}>
-                      +{books.length - 5} more book{books.length - 5 === 1 ? "" : "s"}...
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Footer with barcode placeholder */}
-            <div style={{ textAlign: "center", paddingTop: "16px", borderTop: "1px dashed #cbd5e1" }}>
-              <div style={{ fontFamily: "monospace", fontSize: "1rem", fontWeight: 700, letterSpacing: "0.15em", color: "#1a3a5c", marginBottom: "8px" }}>
+            {/* Permanent Barcode & Signature Line */}
+            <div style={{ textAlign: "center", paddingTop: "14px", borderTop: "1px dashed #cbd5e1" }}>
+              <div style={{ fontFamily: "monospace", fontSize: "1.1rem", fontWeight: 700, letterSpacing: "0.18em", color: "#1a3a5c", marginBottom: "6px" }}>
                 *ICPL-{String(card.id).padStart(6, "0")}*
               </div>
-              <div style={{ fontSize: "0.65rem", color: "#94a3b8" }}>
-                Present this card when borrowing or returning books.
+              <div style={{ fontSize: "0.62rem", color: "#94a3b8", marginBottom: "12px" }}>
+                Official Property of Iloilo City Public Library · Non-Transferable
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "0 8px", fontSize: "0.65rem", color: "#64748b" }}>
+                <div>
+                  <div style={{ width: "110px", borderBottom: "1px solid #cbd5e1", marginBottom: "4px" }} />
+                  <div>Cardholder Signature</div>
+                </div>
+                <div>
+                  <div style={{ width: "110px", borderBottom: "1px solid #cbd5e1", marginBottom: "4px" }} />
+                  <div>Authorized Librarian</div>
+                </div>
               </div>
             </div>
           </div>
