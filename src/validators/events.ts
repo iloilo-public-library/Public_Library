@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { diffDaysIso, MAX_RANGE_DAYS } from "@/lib/calendar/recurrence";
+import { isIsoDate } from "@/lib/circulation/rules";
 import { isValidEventCoverRef } from "@/lib/storage";
 
 export const ALLOWED_REMINDER_MINUTES = [10, 30, 60, 1440] as const;
@@ -14,10 +15,13 @@ export const BUILTIN_EVENT_CATEGORIES = [
 const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
 const hhmmRe = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
-const optionalIsoDate = z
+const isoDateString = z
   .string()
   .trim()
   .regex(isoDateRe, "Date must be in YYYY-MM-DD format.")
+  .refine(isIsoDate, "Date must be a valid calendar date.");
+
+const optionalIsoDate = isoDateString
   .nullable()
   .optional()
   .or(z.literal("").transform(() => null));
@@ -73,8 +77,18 @@ const optionalCoverImageSchema = z
 
 export const eventQueryRangeSchema = z
   .object({
-    from: z.string().trim().regex(isoDateRe, "from must be YYYY-MM-DD.").optional(),
-    to: z.string().trim().regex(isoDateRe, "to must be YYYY-MM-DD.").optional(),
+    from: z
+      .string()
+      .trim()
+      .regex(isoDateRe, "from must be YYYY-MM-DD.")
+      .refine(isIsoDate, "from must be a valid calendar date.")
+      .optional(),
+    to: z
+      .string()
+      .trim()
+      .regex(isoDateRe, "to must be YYYY-MM-DD.")
+      .refine(isIsoDate, "to must be a valid calendar date.")
+      .optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -109,7 +123,11 @@ const eventBaseObject = z
       .min(1, "Event title is required.")
       .max(255, "Event title must be 255 characters or fewer."),
     description: z.string().trim().max(4000).nullable().optional().default(null),
-    event_date: z.string().trim().regex(isoDateRe, "Event date must be YYYY-MM-DD."),
+    event_date: z
+      .string()
+      .trim()
+      .regex(isoDateRe, "Event date must be YYYY-MM-DD.")
+      .refine(isIsoDate, "Event date must be a valid calendar date."),
     end_date: optionalIsoDate,
     start_time: optionalTime,
     end_time: optionalTime,
@@ -161,7 +179,11 @@ export const eventUpdateSchema = eventBaseObject.superRefine(validateStartEnd);
 
 export const eventRescheduleSchema = z
   .object({
-    event_date: z.string().trim().regex(isoDateRe, "Event date must be YYYY-MM-DD."),
+    event_date: z
+      .string()
+      .trim()
+      .regex(isoDateRe, "Event date must be YYYY-MM-DD.")
+      .refine(isIsoDate, "Event date must be a valid calendar date."),
     end_date: optionalIsoDate,
     start_time: optionalTime,
     end_time: optionalTime,

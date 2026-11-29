@@ -1,6 +1,57 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { recordErrorLog } from "@/lib/audit/error-logger";
+import {
+  nextMonotonicUtcIso,
+  recordErrorLog,
+  scrubAuditText,
+} from "@/lib/audit/error-logger";
 import { logger } from "@/lib/logger";
+
+export type DataClassificationTier =
+  | "Public"
+  | "Internal"
+  | "Confidential"
+  | "Restricted/PII";
+
+export const DATA_CLASSIFICATION_REGISTRY: Readonly<
+  Record<
+    string,
+    { tier: DataClassificationTier; fields: readonly string[]; encryptedAtRest: boolean }
+  >
+> = {
+  books_catalog: {
+    tier: "Public",
+    fields: ["title", "author", "isbn", "call_number", "category", "publisher"],
+    encryptedAtRest: false,
+  },
+  circulation_inventory: {
+    tier: "Internal",
+    fields: ["book_inventory", "book_copies", "library_holidays", "audit_details"],
+    encryptedAtRest: false,
+  },
+  patron_circulation_records: {
+    tier: "Confidential",
+    fields: ["library_cards", "library_card_books", "book_returns", "fine_payments"],
+    encryptedAtRest: false,
+  },
+  patron_identity_pii: {
+    tier: "Restricted/PII",
+    fields: [
+      "email_display",
+      "firstname",
+      "lastname",
+      "phone_number",
+      "address",
+      "valid_id_path",
+      "office_phone",
+    ],
+    encryptedAtRest: true,
+  },
+  auth_credentials: {
+    tier: "Restricted/PII",
+    fields: ["password", "otp_code", "pin_code", "reset_token", "session_token"],
+    encryptedAtRest: true,
+  },
+};
 
 export interface AuditEventInput {
   action: string;
@@ -14,24 +65,21 @@ export interface AuditEventInput {
   details?: string;
 }
 
-const SENSITIVE_DETAIL_RE =
-  /\b(password|current_password|new_password|confirm_password|pin|pin_code|otp|otp_code|token|reset_token|secret)\s*[=:]\s*\S+/gi;
-
-function scrubSensitiveDetails(details: string | undefined): string {
+export function scrubSensitiveDetails(details: string | undefined): string {
   if (!details) return "";
-  return details.replace(SENSITIVE_DETAIL_RE, "$1=[REDACTED]").slice(0, 1000);
+  return scrubAuditText(details).slice(0, 1000);
 }
 
 export async function recordAuditEvent(
   event: AuditEventInput,
   supabase?: SupabaseClient
 ): Promise<void> {
-  const nowIso = new Date().toISOString();
+  const nowIso = nextMonotonicUtcIso();
   const actorTag =
     event.actorId !== undefined && event.actorId !== null
       ? `actor_id=${event.actorId}`
       : event.actorEmail
-        ? `actor=${event.actorEmail}`
+        ? `actor=${scrubAuditText(event.actorEmail)}`
         : "actor=system";
   const targetTag =
     event.targetId !== undefined && event.targetId !== null

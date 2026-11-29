@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "@/lib/auth/session";
-import { isAdminRole, touchSessionActivity, verifyRepositoryActor } from "@/lib/auth/rbac";
+import { isAdminRole, requireSession, verifyRepositoryActor } from "@/lib/auth/rbac";
 import { toErrorResponse } from "@/lib/errors";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import { safeDecryptPii } from "@/lib/crypto/fernet";
 import { isDropboxConfigured } from "@/lib/storage/dropbox";
 import { downloadDropboxAsset, DROPBOX_FOLDERS } from "@/lib/storage";
+import { recordAuditEvent } from "@/lib/audit/audit-logger";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ userId: string }> }
 ) {
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized — please sign in." }, { status: 401 });
+  let session;
+  try {
+    session = await requireSession();
+  } catch (err) {
+    return toErrorResponse(err);
   }
-  void touchSessionActivity(session);
 
   const { userId: rawUserId } = await context.params;
   const userId = Number(rawUserId);
@@ -87,6 +88,20 @@ export async function GET(
   if (!asset) {
     return NextResponse.json({ error: "Valid ID file not found in Dropbox." }, { status: 404 });
   }
+
+  await recordAuditEvent(
+    {
+      action: "view_valid_id",
+      resource: "valid_id",
+      actorId: session.userId,
+      targetId: userId,
+      actorEmail: session.email,
+      actorRole: session.role,
+      route: `/api/admin/valid-id/${userId}`,
+      method: "GET",
+    },
+    supabase
+  );
 
   return new NextResponse(Buffer.from(asset.bytes), {
     status: 200,

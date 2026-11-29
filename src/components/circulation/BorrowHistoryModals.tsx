@@ -41,6 +41,8 @@ function useDialogTrap(open: boolean, onClose: () => void, busy: boolean) {
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     ref.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -51,11 +53,16 @@ function useDialogTrap(open: boolean, onClose: () => void, busy: boolean) {
       }
       if (e.key === "Tab" && ref.current) {
         const els = ref.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         if (!els.length) return;
         const first = els[0];
         const last = els[els.length - 1];
+        if (!ref.current.contains(document.activeElement) || document.activeElement === ref.current) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
         if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
@@ -69,6 +76,7 @@ function useDialogTrap(open: boolean, onClose: () => void, busy: boolean) {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
       prev?.focus();
     };
   }, [open]);
@@ -869,8 +877,19 @@ export function EditCardModal({
                   <Search className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
                   <input
                     type="text"
+                    role="combobox"
+                    aria-expanded={debouncedQ.length > 0}
+                    aria-autocomplete="list"
+                    aria-controls="ec-book-listbox"
                     value={bookSearch}
                     onChange={(e) => setBookSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && bookSearch) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setBookSearch("");
+                      }
+                    }}
                     disabled={busy}
                     placeholder="Add book to card (search title/ISBN)…"
                     aria-label="Add book to library card"
@@ -878,7 +897,7 @@ export function EditCardModal({
                   />
                 </div>
                 {debouncedQ.length > 0 && (
-                  <div className="circ-drop" style={{ maxHeight: 160 }}>
+                  <div id="ec-book-listbox" role="listbox" aria-label="Catalog book search results" className="circ-drop" style={{ maxHeight: 160 }}>
                     {searchingBooks ? (
                       <div style={{ padding: 10, fontSize: "0.78rem" }}>Searching…</div>
                     ) : searchResults.length === 0 ? (
@@ -888,6 +907,8 @@ export function EditCardModal({
                         <button
                           key={b.id}
                           type="button"
+                          role="option"
+                          aria-selected={false}
                           className="circ-drop-item"
                           disabled={(b.available_copies ?? 0) <= 0}
                           onClick={() => handleAddBook(b)}

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "@/lib/auth/session";
-import { touchSessionActivity } from "@/lib/auth/rbac";
+import { requireRole } from "@/lib/auth/rbac";
 import { getClientIp } from "@/lib/auth/rate-limit";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import { requestMemberCardRenewal } from "@/repositories/member";
@@ -10,20 +9,12 @@ import { AppError, toErrorResponse } from "@/lib/errors";
 import { userRenewCardSchema } from "@/validators/user";
 
 export async function POST(request: Request) {
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized — please sign in." },
-      { status: 401 }
-    );
+  let session;
+  try {
+    session = await requireRole(["user"], "Forbidden — member access required.");
+  } catch (err) {
+    return toErrorResponse(err);
   }
-  if (session.role !== "user") {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden — member access required." },
-      { status: 403 }
-    );
-  }
-  void touchSessionActivity(session);
 
   let rawBody: unknown;
   try {

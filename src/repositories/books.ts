@@ -10,9 +10,54 @@ import { AdminMutationError } from "@/repositories/shared";
 import {
   buildGeneratedCopies,
   computeConditionSummary,
+  recomputeBookInventoryCounts,
   syncBookCopiesInDb,
 } from "@/repositories/inventory";
 import { bookDeletePayloadSchema, bookMutationPayloadSchema } from "@/validators/admin";
+
+/**
+ * Structured conflict error thrown when a book insert/update violates a
+ * uniqueness constraint (catalog code, ISBN, or generated accession number).
+ */
+export class BookConflictError extends AdminMutationError {
+  constructor(
+    message = "A book with this catalog code already exists, or a generated accession number conflicts."
+  ) {
+    super(message, 409);
+    this.name = "BookConflictError";
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+function isBookUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const rec = err as { code?: unknown; message?: unknown };
+  const code = String(rec.code ?? "");
+  const message = String(rec.message ?? "");
+  return (
+    code === "23505" ||
+    message.includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION") ||
+    /duplicate key value violates unique constraint/i.test(message)
+  );
+}
+
+function mapBookConflictError(err: unknown): BookConflictError {
+  const rec = (err && typeof err === "object" ? err : {}) as { message?: unknown };
+  const rawMessage = String(rec.message ?? "");
+  if (!rawMessage.includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION") && /isbn/i.test(rawMessage)) {
+    return new BookConflictError("A book with this ISBN already exists.");
+  }
+  if (
+    !rawMessage.includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION") &&
+    /accession_number/i.test(rawMessage) &&
+    !/catalog_code/i.test(rawMessage)
+  ) {
+    return new BookConflictError("A book copy with this accession number already exists.");
+  }
+  return new BookConflictError(
+    "A book with this catalog code already exists, or a generated accession number conflicts."
+  );
+}
 
 export interface BooksQueryOptions {
   page?: number;
@@ -68,6 +113,7 @@ export async function queryBooks(
         "id, book_id, copy_number, accession_number, condition, circulation_status, condition_notes, shelf_location"
       )
       .order("copy_number", { ascending: true })
+      .order("id", { ascending: true })
       .limit(DB_FETCH_CAP * 5),
   ]);
   if (booksRes.error) throw mapDatabaseError(booksRes.error, "Failed to load books.");
@@ -329,11 +375,10 @@ export async function mutateBooks(
     }
 
     if (duplicateBookId !== null) {
-      throw new AdminMutationError(
+      throw new BookConflictError(
         action === "update"
           ? `Another book with this ISBN already exists (Book #${duplicateBookId}).`
-          : `A book with this ISBN already exists (Book #${duplicateBookId}).`,
-        409
+          : `A book with this ISBN already exists (Book #${duplicateBookId}).`
       );
     }
   }
@@ -461,12 +506,9 @@ export async function mutateBooks(
     );
 
     if (rpcError) {
-      // Map 23505 (unique_violation) to structured conflict error
-      if (rpcError.code === "23505" || String(rpcError.message).includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION")) {
-        throw new AdminMutationError(
-          "A book with this catalog code already exists, or a generated accession number conflicts.",
-          409
-        );
+      // Map 23505 (unique_violation) to structured BookConflictError
+      if (isBookUniqueViolation(rpcError)) {
+        throw mapBookConflictError(rpcError);
       }
       if (rpcError.code === "23514" || String(rpcError.message).includes("INVENTORY_CONSTRAINT_VIOLATION")) {
         throw new AdminMutationError(
@@ -507,11 +549,18 @@ export async function mutateBooks(
     }
 
     const { error } = await supabase.from("books").update(bookData).eq("id", id);
-    if (error) throw mapDatabaseError(error, "Failed to update book.");
+    if (error) {
+      if (isBookUniqueViolation(error)) {
+        throw mapBookConflictError(error);
+      }
+      throw mapDatabaseError(error, "Failed to update book.");
+    }
 
+    let syncedCopies = false;
     if (Array.isArray(data.copies) && data.copies.length > 0) {
       const synced = await syncBookCopiesInDb(supabase, id, data.copies);
       if (synced && data.sync_counts_from_copies !== false) {
+        syncedCopies = true;
         volumes = Math.max(volumes, synced.volumes);
         available = synced.availableCopies;
         damaged = synced.damagedCopies;
@@ -546,7 +595,19 @@ export async function mutateBooks(
         })
         .eq("book_id", id);
       if (upd.error) {
-        await supabase.from("book_inventory").update(baseInvUpdate).eq("book_id", id);
+        if (isBookUniqueViolation(upd.error)) {
+          throw mapBookConflictError(upd.error);
+        }
+        const retryUpd = await supabase
+          .from("book_inventory")
+          .update(baseInvUpdate)
+          .eq("book_id", id);
+        if (retryUpd.error) {
+          if (isBookUniqueViolation(retryUpd.error)) {
+            throw mapBookConflictError(retryUpd.error);
+          }
+          throw mapDatabaseError(retryUpd.error, "Failed to update book inventory.");
+        }
       }
     } else {
       const ins = await supabase.from("book_inventory").insert({
@@ -556,9 +617,25 @@ export async function mutateBooks(
         condition_status: conditionStatus,
       });
       if (ins.error) {
-        await supabase.from("book_inventory").insert({ book_id: id, ...baseInvUpdate });
+        if (isBookUniqueViolation(ins.error)) {
+          throw mapBookConflictError(ins.error);
+        }
+        const retryIns = await supabase
+          .from("book_inventory")
+          .insert({ book_id: id, ...baseInvUpdate });
+        if (retryIns.error) {
+          if (isBookUniqueViolation(retryIns.error)) {
+            throw mapBookConflictError(retryIns.error);
+          }
+          throw mapDatabaseError(retryIns.error, "Failed to create book inventory.");
+        }
       }
     }
+
+    if (syncedCopies) {
+      await recomputeBookInventoryCounts(supabase, id);
+    }
+
     return {
       ok: true,
       id,

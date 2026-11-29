@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
-import { getServerSession } from "@/lib/auth/session";
+import type { SessionPayload } from "@/lib/auth/session";
 import {
-  isAdminRole,
   isStaffRole,
+  requireAdmin,
+  requireSession,
   requireStaff,
-  touchSessionActivity,
   verifyRepositoryActor,
 } from "@/lib/auth/rbac";
 import { STAFF_ROLES } from "@/config/constants";
@@ -20,12 +20,30 @@ import {
   buildBorrowHistoryCsv,
   CIRCULATION_RULES,
 } from "@/lib/circulation/rules";
+import { recordAuditEvent } from "@/lib/audit/audit-logger";
 import {
   clearAllErrorLogs,
   deleteErrorLog,
   recordErrorLog,
   toggleResolveErrorLog,
 } from "@/lib/audit/error-logger";
+import { safeFetchExternalUrl, validateSafeExternalUrl } from "@/lib/storage/thumbnail";
+import { verifyAdminStepUpFromRequest } from "@/services/auth.service";
+
+const METADATA_ALLOWED_HOSTS = new Set(["www.googleapis.com", "openlibrary.org"]);
+
+function sanitizeExternalThumbnailUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+  try {
+    const normalized = trimmed.startsWith("http://")
+      ? `https://${trimmed.slice("http://".length)}`
+      : trimmed;
+    return validateSafeExternalUrl(normalized).toString();
+  } catch {
+    return "";
+  }
+}
 
 const NOISY_SUBJECT_RE =
   /^(accessible book|protected daisy|in library|overdrive|large type|open library|lending library|internet archive|reading level|nyt:|series:|place:|time:|person:|award:|collection:|ddc:|lcc:|bisac:|dewey )/i;
@@ -137,9 +155,12 @@ async function lookupByIsbn(rawIsbn: string) {
   } | null = null;
 
   try {
-    const gRes = await fetch(
+    const gRes = await safeFetchExternalUrl(
       `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(cleanDigits)}`,
-      { next: { revalidate: 3600 } }
+      {
+        allowedHosts: METADATA_ALLOWED_HOSTS,
+        next: { revalidate: 3600 },
+      }
     );
     if (gRes.ok) {
       const gJson = (await gRes.json()) as {
@@ -191,9 +212,12 @@ async function lookupByIsbn(rawIsbn: string) {
   }
 
   try {
-    const olRes = await fetch(
+    const olRes = await safeFetchExternalUrl(
       `https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(cleanDigits)}&format=json&jscmd=data`,
-      { next: { revalidate: 3600 } }
+      {
+        allowedHosts: METADATA_ALLOWED_HOSTS,
+        next: { revalidate: 3600 },
+      }
     );
     if (olRes.ok) {
       const olJson = (await olRes.json()) as Record<
@@ -250,7 +274,9 @@ async function lookupByIsbn(rawIsbn: string) {
   const description = gBook?.description || olBook?.description || "";
   const pageCount = gBook?.page_count || olBook?.page_count || "";
   const language = gBook?.language || "en";
-  const thumbnailUrl = gBook?.thumbnail_url || olBook?.thumbnail_url || "";
+  const thumbnailUrl = sanitizeExternalThumbnailUrl(
+    gBook?.thumbnail_url || olBook?.thumbnail_url || ""
+  );
   const mergedSubjects = [...(gBook?.subjects ?? []), ...(olBook?.subjects ?? [])];
   const { category, genre } = resolveCategoryAndGenre(mergedSubjects, title, description);
 
@@ -307,28 +333,6 @@ export async function GET(request: Request) {
     order,
   } = parsedQuery.data;
   const publicResources = new Set(["events", "event_categories", "announcements"]);
-  const session = await getServerSession();
-  const isStaff = Boolean(session && isStaffRole(session.role));
-
-  if (session) {
-    void touchSessionActivity(session);
-  }
-
-  if (!publicResources.has(resource)) {
-    if (!session) {
-      return NextResponse.json(
-        { ok: false, error: "Unauthorized — please log in as staff." },
-        { status: 401 }
-      );
-    }
-    if (!isStaff) {
-      return NextResponse.json(
-        { ok: false, error: "Forbidden — staff access required." },
-        { status: 403 }
-      );
-    }
-  }
-
   const adminOnlyReadResources = new Set([
     "admins",
     "librarians",
@@ -337,12 +341,29 @@ export async function GET(request: Request) {
     "error_logs",
     "backup_logs",
   ]);
-  if (adminOnlyReadResources.has(resource) && session?.role !== "admin") {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden — administrator privileges required." },
-      { status: 403 }
-    );
+
+  let session: SessionPayload | null = null;
+  if (adminOnlyReadResources.has(resource)) {
+    try {
+      session = await requireAdmin();
+    } catch (err) {
+      return toErrorResponse(err);
+    }
+  } else if (!publicResources.has(resource)) {
+    try {
+      session = await requireStaff();
+    } catch (err) {
+      return toErrorResponse(err);
+    }
+  } else {
+    try {
+      session = await requireSession();
+    } catch {
+      session = null;
+    }
   }
+
+  const isStaff = Boolean(session && isStaffRole(session.role));
 
   if (resource === "isbn_lookup") {
     if (getSupabaseSecretKey() && session) {
@@ -430,12 +451,28 @@ export async function GET(request: Request) {
           : session?.role === "librarian",
         resource,
       });
+      if (session) {
+        await recordAuditEvent(
+          {
+            action: "export_csv",
+            resource,
+            actorId: session.userId,
+            actorEmail: session.email,
+            actorRole: verifiedActor?.role ?? session.role,
+            route: `/api/admin/data?resource=${resource}&format=csv`,
+            method: "GET",
+            details: `format=csv rows=${rows.length}`,
+          },
+          supabase
+        );
+      }
       return new NextResponse(csv, {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="${resource}-export.csv"`,
           "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
         },
       });
     }
@@ -470,7 +507,7 @@ async function processMutationRequest(
   let action = defaultAction;
 
   try {
-    const session = await requireStaff();
+    let session = await requireStaff();
 
     let rawBody: unknown;
     try {
@@ -500,19 +537,16 @@ async function processMutationRequest(
       "system_settings",
       "error_logs",
     ]);
-    if (
-      (adminOnlyWriteResources.has(resource) ||
-        (resource === "library_cards" && action === "waive_fine") ||
-        (resource === "library_cards" &&
-          action === "resolve_replacement" &&
-          payload?.resolution === "waived") ||
-        (resource === "returns" && action === "delete")) &&
-      !isAdminRole(session.role)
-    ) {
-      return NextResponse.json(
-        { ok: false, error: "Only Administrators can perform this action." },
-        { status: 403 }
-      );
+    const isAdminOnlyMutation =
+      adminOnlyWriteResources.has(resource) ||
+      (resource === "library_cards" && action === "waive_fine") ||
+      (resource === "library_cards" &&
+        action === "resolve_replacement" &&
+        payload?.resolution === "waived") ||
+      (resource === "returns" && action === "delete");
+
+    if (isAdminOnlyMutation) {
+      session = await requireAdmin();
     }
 
     if (!getSupabaseSecretKey()) {
@@ -524,23 +558,65 @@ async function processMutationRequest(
 
     const supabase = createSupabaseServerClient(true);
 
-    if (resource === "error_logs") {
+    if (isAdminOnlyMutation) {
       await verifyRepositoryActor(
         supabase,
         session.userId,
         ["admin"],
         session.sessionToken
       );
+    }
+
+    if (
+      (resource === "users" || resource === "librarians" || resource === "admins") &&
+      action !== "create" &&
+      Object.prototype.hasOwnProperty.call(payload, "role")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Direct role modification is not permitted." },
+        { status: 403 }
+      );
+    }
+
+    const isStepUpSensitiveMutation =
+      (resource === "library_cards" && action === "waive_fine") ||
+      (resource === "library_cards" &&
+        action === "resolve_replacement" &&
+        payload?.resolution === "waived") ||
+      resource === "users" ||
+      resource === "librarians" ||
+      resource === "admins" ||
+      resource === "system_settings" ||
+      (resource === "returns" && action === "delete") ||
+      (resource === "error_logs" && (action === "clear" || action === "delete"));
+
+    let sanitizedPayload = payload;
+    if (isStepUpSensitiveMutation) {
+      const stepUpRequired =
+        process.env.REQUIRE_ADMIN_STEP_UP === "true" ||
+        process.env.REQUIRE_ADMIN_STEP_UP === "1";
+      const stepUpResult = await verifyAdminStepUpFromRequest(supabase, session, {
+        tokenHeader: request.headers.get("x-step-up-token"),
+        passwordHeader: request.headers.get("x-step-up-password"),
+        pinHeader: request.headers.get("x-step-up-pin"),
+        payload,
+        required: stepUpRequired,
+        route: `/api/admin/data?resource=${resource}`,
+      });
+      sanitizedPayload = stepUpResult.sanitizedPayload;
+    }
+
+    if (resource === "error_logs") {
       if (action === "create" || action === "test") {
         const entry = await recordErrorLog(
           {
-            level: (payload.level as "error" | "security" | "warning" | "info") || "error",
-            source: String(payload.source || "API"),
-            route: String(payload.route || "/admin/error-logs"),
-            method: String(payload.method || "POST"),
-            status_code: Number(payload.status_code || 500),
-            message: String(payload.message || "Simulated admin diagnostic test error"),
-            details: String(payload.details || "Triggered manually from Admin Error Logs console."),
+            level: (sanitizedPayload.level as "error" | "security" | "warning" | "info") || "error",
+            source: String(sanitizedPayload.source || "API"),
+            route: String(sanitizedPayload.route || "/admin/error-logs"),
+            method: String(sanitizedPayload.method || "POST"),
+            status_code: Number(sanitizedPayload.status_code || 500),
+            message: String(sanitizedPayload.message || "Simulated admin diagnostic test error"),
+            details: String(sanitizedPayload.details || "Triggered manually from Admin Error Logs console."),
             user_email: `user#${session.userId}`,
           },
           supabase
@@ -551,11 +627,38 @@ async function processMutationRequest(
         if (!rawId) {
           return NextResponse.json({ ok: false, error: "Log ID is required." }, { status: 400 });
         }
-        await toggleResolveErrorLog(supabase, String(rawId), Boolean(payload.resolved));
+        await toggleResolveErrorLog(supabase, String(rawId), Boolean(sanitizedPayload.resolved));
+        await recordAuditEvent(
+          {
+            action: "resolve",
+            resource: "error_logs",
+            actorId: session.userId,
+            targetId: String(rawId),
+            actorEmail: session.email,
+            actorRole: session.role,
+            route: "/api/admin/data?resource=error_logs",
+            method: request.method,
+            details: `action=resolve_error_log id=${String(rawId)} resolved=${Boolean(sanitizedPayload.resolved)}`,
+          },
+          supabase
+        );
         return NextResponse.json({ ok: true });
       }
       if (action === "clear") {
         await clearAllErrorLogs(supabase);
+        await recordAuditEvent(
+          {
+            action: "clear",
+            resource: "error_logs",
+            actorId: session.userId,
+            actorEmail: session.email,
+            actorRole: session.role,
+            route: "/api/admin/data?resource=error_logs",
+            method: request.method,
+            details: "action=clear_error_logs",
+          },
+          supabase
+        );
         return NextResponse.json({ ok: true });
       }
       if (action === "delete") {
@@ -563,6 +666,20 @@ async function processMutationRequest(
           return NextResponse.json({ ok: false, error: "Log ID is required." }, { status: 400 });
         }
         await deleteErrorLog(supabase, String(rawId));
+        await recordAuditEvent(
+          {
+            action: "delete",
+            resource: "error_logs",
+            actorId: session.userId,
+            targetId: String(rawId),
+            actorEmail: session.email,
+            actorRole: session.role,
+            route: "/api/admin/data?resource=error_logs",
+            method: request.method,
+            details: `action=delete_error_log id=${String(rawId)}`,
+          },
+          supabase
+        );
         return NextResponse.json({ ok: true });
       }
     }
@@ -572,7 +689,7 @@ async function processMutationRequest(
       resource: validatedResource,
       action,
       id,
-      payload,
+      payload: sanitizedPayload,
       method: request.method,
     });
     return NextResponse.json(result);

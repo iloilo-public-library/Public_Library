@@ -202,8 +202,6 @@ export const PHRASES: readonly [string, string, string][] = [
   ["Official Library Bulletins", "Opisyal na Abiso ng Aklatan", "Opisyal nga Pahibalo sang Library"],
   ["Compact Table Density", "Masikip na Ayos ng Talahanayan", "Dasok nga Talahanayan"],
   ["Two-Factor & PIN Protection", "Dalawang-Antas at Proteksyon ng PIN", "Duha ka Antas kag Proteksyon sang PIN"],
-  ["Change Password", "Baguhin ang Password", "Ilisan ang Password"],
-  ["Update Password", "I-update ang Password", "I-update ang Password"],
   ["Privacy & Account Controls", "Privacy at Mga Kontrol sa Account", "Privacy kag mga Kontrol sang Account"],
   ["Notifications Feed", "Feed ng mga Abiso", "Feed sang mga Pahibalo"],
   ["Upcoming Events", "Mga Paparating na Kaganapan", "Mga Palaabuton nga Hitabo"],

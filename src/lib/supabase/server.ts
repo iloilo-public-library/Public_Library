@@ -32,11 +32,20 @@ export function createSupabaseServerClient(useSecret = true): SupabaseClient {
     throw new Error("SUPABASE_URL is not configured in environment variables.");
   }
 
-  const secret = getSupabaseSecretKey();
-  const key = useSecret && secret ? secret : getSupabasePublishableKey();
-
-  if (!key) {
-    throw new Error("Supabase API key is missing in environment variables.");
+  let key: string;
+  if (useSecret) {
+    const secret = getSupabaseSecretKey();
+    if (!secret) {
+      throw new Error(
+        "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is required when useSecret is true."
+      );
+    }
+    key = secret;
+  } else {
+    key = getSupabasePublishableKey();
+    if (!key) {
+      throw new Error("Supabase API key is missing in environment variables.");
+    }
   }
 
   return createClient(url, key, {

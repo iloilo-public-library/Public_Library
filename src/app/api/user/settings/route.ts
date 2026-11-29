@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "@/lib/auth/session";
-import { touchSessionActivity } from "@/lib/auth/rbac";
+import { requireRole } from "@/lib/auth/rbac";
 import { getClientIp } from "@/lib/auth/rate-limit";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import { getMemberSettings, mutateMemberSettings } from "@/repositories/member";
@@ -8,21 +7,57 @@ import { recordErrorLog } from "@/lib/audit/error-logger";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { userSettingsMutationSchema } from "@/validators/user";
 
+const RESTRICTED_MASS_ASSIGNMENT_FIELDS = new Set([
+  "id",
+  "user_id",
+  "userId",
+  "role",
+  "fine_balance",
+  "fineBalance",
+  "is_active",
+  "isActive",
+  "is_approved",
+  "isApproved",
+  "is_locked",
+  "isLocked",
+  "lock_until",
+  "failed_attempts",
+  "reset_token",
+  "reset_token_expiry",
+  "pin_reset_token",
+  "pin_reset_token_expiry",
+  "otp_code",
+  "otp_expiry",
+  "pin_code",
+  "pin_set_at",
+  "valid_id_path",
+  "username",
+  "email_display",
+  "status",
+  "last_seen",
+  "created_at",
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+function findRestrictedFields(body: Record<string, unknown>): string[] {
+  const found: string[] = [];
+  for (const key of Object.getOwnPropertyNames(body)) {
+    if (RESTRICTED_MASS_ASSIGNMENT_FIELDS.has(key)) {
+      found.push(key);
+    }
+  }
+  return found;
+}
+
 export async function GET() {
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized — please sign in." },
-      { status: 401 }
-    );
+  let session;
+  try {
+    session = await requireRole(["user"], "Forbidden — member access required.");
+  } catch (err) {
+    return toErrorResponse(err);
   }
-  if (session.role !== "user") {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden — member access required." },
-      { status: 403 }
-    );
-  }
-  void touchSessionActivity(session);
 
   if (!getSupabaseSecretKey()) {
     return NextResponse.json(
@@ -55,26 +90,33 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized — please sign in." },
-      { status: 401 }
-    );
+  let session;
+  try {
+    session = await requireRole(["user"], "Forbidden — member access required.");
+  } catch (err) {
+    return toErrorResponse(err);
   }
-  if (session.role !== "user") {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden — member access required." },
-      { status: 403 }
-    );
-  }
-  void touchSessionActivity(session);
 
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return NextResponse.json({ ok: false, error: "Request body must be a JSON object." }, { status: 400 });
+  }
+
+  const restricted = findRestrictedFields(rawBody as Record<string, unknown>);
+  if (restricted.length > 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Restricted field(s) cannot be modified: ${restricted.join(", ")}.`,
+      },
+      { status: 400 }
+    );
   }
 
   const parsed = userSettingsMutationSchema.safeParse(rawBody);

@@ -649,11 +649,34 @@ export function BorrowHistoryView({
 
         {/* Main Table Card */}
         <div className="circ-tbl-card">
-          <div className="circ-rec-tabs" role="tablist" aria-label="Records views">
+          <div
+            className="circ-rec-tabs"
+            role="tablist"
+            aria-label="Records views"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
+                e.preventDefault();
+                const next =
+                  e.key === "Home"
+                    ? "all"
+                    : e.key === "End"
+                      ? "returns"
+                      : activeTab === "all"
+                        ? "returns"
+                        : "all";
+                setActiveTab(next);
+                setPage(1);
+                document.getElementById(next === "all" ? "bh-tab-all" : "bh-tab-returns")?.focus();
+              }
+            }}
+          >
             <button
+              id="bh-tab-all"
               type="button"
               role="tab"
               aria-selected={activeTab === "all"}
+              aria-controls="bh-records-panel"
+              tabIndex={activeTab === "all" ? 0 : -1}
               className={`circ-rec-tab ${activeTab === "all" ? "active" : ""}`}
               onClick={() => {
                 setActiveTab("all");
@@ -668,9 +691,12 @@ export function BorrowHistoryView({
             </button>
 
             <button
+              id="bh-tab-returns"
               type="button"
               role="tab"
               aria-selected={activeTab === "returns"}
+              aria-controls="bh-records-panel"
+              tabIndex={activeTab === "returns" ? 0 : -1}
               className={`circ-rec-tab green ${activeTab === "returns" ? "active" : ""}`}
               onClick={() => {
                 setActiveTab("returns");
@@ -684,6 +710,12 @@ export function BorrowHistoryView({
               </span>
             </button>
           </div>
+
+          <div
+            id="bh-records-panel"
+            role="tabpanel"
+            aria-labelledby={activeTab === "all" ? "bh-tab-all" : "bh-tab-returns"}
+          >
 
           {/* Search & Server Filters Toolbar */}
           <div className="p-4 border-b border-white/8 space-y-2.5">
@@ -1025,7 +1057,7 @@ export function BorrowHistoryView({
                               >
                                 <Printer className="h-4 w-4" aria-hidden="true" />
                               </button>
-                              <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setPrintCard(c)}>
+                              <button type="button" className="circ-btn" aria-label={`Print card for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setPrintCard(c)}>
                           Print Card
                         </button>
                         {canDelete && (
@@ -1084,44 +1116,44 @@ export function BorrowHistoryView({
                         {books.length > 2 ? ` (+${books.length - 2} more)` : ""}
                       </div>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                        <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setViewCard(c)}>
+                        <button type="button" className="circ-btn" aria-label={`View details for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setViewCard(c)}>
                           View
                         </button>
                         {canReturn && !isClosed && hasActiveBooks && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-warn)" }} onClick={() => setReturnCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Process return for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-warn)" }} onClick={() => setReturnCard(c)}>
                             Return
                           </button>
                         )}
                         {canRenew && !isClosed && hasActiveBooks && renewalsUsed < 2 && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setRenewCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Renew loan for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setRenewCard(c)}>
                             Renew
                           </button>
                         )}
                         {canRenew && !isClosed && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setEditCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Edit card for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setEditCard(c)}>
                             Edit
                           </button>
                         )}
                         {effectiveCanMarkLost && !isClosed && hasActiveBooks && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setIncidentCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Report damaged or lost book for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setIncidentCard(c)}>
                             Incident
                           </button>
                         )}
                         {fineVal > 0 && !c.fine_waived && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-accent2)" }} onClick={() => setPaymentCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Record fine payment for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-accent2)" }} onClick={() => setPaymentCard(c)}>
                             Pay Fine
                           </button>
                         )}
                         {effectiveCanWaiveFine && fineVal > 0 && !c.fine_waived && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setWaiveCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Waive fine for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setWaiveCard(c)}>
                             Waive
                           </button>
                         )}
-                        <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setPrintCard(c)}>
+                        <button type="button" className="circ-btn" aria-label={`Print library card for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setPrintCard(c)}>
                           Print Card
                         </button>
                         {canDelete && (
-                          <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setDeleteCard(c)}>
+                          <button type="button" className="circ-btn" aria-label={`Delete record for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setDeleteCard(c)}>
                             Delete
                           </button>
                         )}
@@ -1291,6 +1323,7 @@ export function BorrowHistoryView({
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
 

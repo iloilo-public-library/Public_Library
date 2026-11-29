@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ZodError } from "zod";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import {
   PENDING_MFA_COOKIE_NAME,
@@ -7,8 +8,9 @@ import {
   SESSION_MAX_AGE_SEC,
 } from "@/lib/auth/session";
 import { getClientIp } from "@/lib/auth/rate-limit";
-import { AppError, toErrorResponse } from "@/lib/errors";
-import { authenticateUserLogin } from "@/services/auth.service";
+import { recordErrorLog } from "@/lib/audit/error-logger";
+import { AppError, LockedError, RateLimitError, ValidationError, toErrorResponse } from "@/lib/errors";
+import { assertSafeRedirectQueryParams, authenticateUserLogin } from "@/services/auth.service";
 import { loginSchema } from "@/validators/auth";
 
 export async function POST(request: Request) {
@@ -23,6 +25,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    assertSafeRedirectQueryParams(request.url);
     const parsed = loginSchema.parse(rawBody);
 
     if (!getSupabaseSecretKey()) {
@@ -77,6 +80,48 @@ export async function POST(request: Request) {
 
     return response;
   } catch (err) {
+    const supabaseForLog = getSupabaseSecretKey() ? createSupabaseServerClient(true) : undefined;
+    if (err instanceof LockedError && err.message.startsWith("Account temporarily locked")) {
+      await recordErrorLog(
+        {
+          level: "security",
+          source: "Auth",
+          route: "/api/auth/login",
+          method: "POST",
+          status_code: 423,
+          message: "Failed login attempt on locked account",
+          user_email: "unknown",
+        },
+        supabaseForLog
+      );
+    } else if (err instanceof RateLimitError) {
+      await recordErrorLog(
+        {
+          level: "security",
+          source: "Auth",
+          route: "/api/auth/login",
+          method: "POST",
+          status_code: 429,
+          message: "Failed login attempt blocked by rate limit",
+          user_email: "unknown",
+        },
+        supabaseForLog
+      );
+    } else if (err instanceof ValidationError || err instanceof ZodError) {
+      await recordErrorLog(
+        {
+          level: "warning",
+          source: "Auth",
+          route: "/api/auth/login",
+          method: "POST",
+          status_code: 400,
+          message: "Failed login validation attempt",
+          user_email: "unknown",
+        },
+        supabaseForLog
+      );
+    }
+
     if (err instanceof AppError && err.code === "PENDING_APPROVAL") {
       return NextResponse.json(
         {

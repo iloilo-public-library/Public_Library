@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
-import { getServerSession } from "@/lib/auth/session";
+import { requireAdmin } from "@/lib/auth/rbac";
 import { getClientIp } from "@/lib/auth/rate-limit";
 import { toErrorResponse, ValidationError } from "@/lib/errors";
 import { registerUserAccountService } from "@/services/auth.service";
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const fields: Record<string, string> = {};
+    const fields: Record<string, unknown> = {};
     for (const [key, value] of formData.entries()) {
       if (key === "valid_id") {
         if (value instanceof File) {
@@ -35,7 +35,13 @@ export async function POST(request: Request) {
         continue;
       }
       if (typeof value === "string") {
-        fields[key] = value;
+        if (key === "privacy_consent") {
+          if (value === "true") fields[key] = true;
+          else if (value === "false") fields[key] = false;
+          else fields[key] = value;
+        } else {
+          fields[key] = value;
+        }
       }
     }
     rawBody = fields;
@@ -55,19 +61,7 @@ export async function POST(request: Request) {
     const isStaffCreation =
       parsed.role === "admin" || parsed.role === "librarian";
 
-    const actorSession = isStaffCreation ? await getServerSession() : null;
-    if (isStaffCreation && !actorSession) {
-      return NextResponse.json(
-        { ok: false, error: "Unauthorized: Only admins can create staff accounts." },
-        { status: 401 }
-      );
-    }
-    if (isStaffCreation && actorSession?.role !== "admin") {
-      return NextResponse.json(
-        { ok: false, error: "Forbidden: Only admins can create staff accounts." },
-        { status: 403 }
-      );
-    }
+    const actorSession = isStaffCreation ? await requireAdmin() : null;
 
     if (!getSupabaseSecretKey()) {
       return NextResponse.json(

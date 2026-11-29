@@ -8,7 +8,7 @@ import {
 import { getClientIp } from "@/lib/auth/rate-limit";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import { AppError, toErrorResponse } from "@/lib/errors";
-import { verifyPinService } from "@/services/auth.service";
+import { assertSafeRedirectQueryParams, verifyPinService } from "@/services/auth.service";
 import { verifyPinSchema } from "@/validators/auth";
 
 export async function POST(request: Request) {
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    assertSafeRedirectQueryParams(request.url);
     const parsed = verifyPinSchema.parse(rawBody);
     const pendingMfa = await getPendingMfaSession();
     if (!pendingMfa) {

@@ -1,16 +1,11 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
+import { isAuthorizedCronRequest } from "@/lib/auth/cron";
 import { dispatchDueEventReminders } from "@/services/event-reminders.service";
 import { logger } from "@/lib/logger";
 
-function isAuthorizedCron(request: Request): boolean {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
-}
-
 export async function GET(request: Request) {
-  if (!isAuthorizedCron(request)) {
+  if (!isAuthorizedCronRequest(request)) {
     return NextResponse.json({ ok: false, error: "Unauthorized cron invocation." }, { status: 401 });
   }
   if (!getSupabaseSecretKey()) {

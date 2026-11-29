@@ -268,16 +268,20 @@ export async function syncBookCopiesInDb(
     return { item, copyNumber, accessionNumber };
   });
 
-  // Load existing copies for this book to enforce borrowed-copy protection
+  // Load existing copies for this book to enforce borrowed-copy & retired-copy protection
   const { data: existingBookCopies } = await supabase
     .from("book_copies")
-    .select("id, copy_number, accession_number, circulation_status")
+    .select("id, copy_number, accession_number, condition, circulation_status")
     .eq("book_id", bookId)
     .limit(1000);
 
-  const existingById = new Map<number, { circulation_status: string; accession_number: string }>();
+  const existingById = new Map<
+    number,
+    { condition: string; circulation_status: string; accession_number: string }
+  >();
   for (const row of existingBookCopies ?? []) {
     existingById.set(Number(row.id), {
+      condition: String(row.condition ?? "Good"),
       circulation_status: String(row.circulation_status ?? "Available"),
       accession_number: String(row.accession_number ?? ""),
     });
@@ -310,12 +314,8 @@ export async function syncBookCopiesInDb(
     }
   }
 
-  let availableCopies = 0;
-  let damagedCopies = 0;
-  let destroyedCopies = 0;
-  let lostCopies = 0;
-
-  for (const { item, copyNumber, accessionNumber } of normalizedItems) {
+  // Pre-flight state checks before mutating any copy rows so bulk sync fails atomically on conflicts
+  for (const { item } of normalizedItems) {
     const condition = item.condition;
     const isUnusable = isUnusableCondition(condition);
     const existing = item.id ? existingById.get(Number(item.id)) : undefined;
@@ -326,6 +326,31 @@ export async function syncBookCopiesInDb(
         409
       );
     }
+
+    const isPermanentlyRetired =
+      existing &&
+      existing.circulation_status === "Unusable" &&
+      (existing.condition === "Destroyed" || existing.condition === "Lost");
+    if (
+      isPermanentlyRetired &&
+      (!isUnusable || (item.circulation_status && item.circulation_status !== "Unusable"))
+    ) {
+      throw new AdminMutationError(
+        "Cannot resurrect a permanently retired (Destroyed/Lost) book copy.",
+        409
+      );
+    }
+  }
+
+  let availableCopies = 0;
+  let damagedCopies = 0;
+  let destroyedCopies = 0;
+  let lostCopies = 0;
+
+  for (const { item, copyNumber, accessionNumber } of normalizedItems) {
+    const condition = item.condition;
+    const isUnusable = isUnusableCondition(condition);
+    const existing = item.id ? existingById.get(Number(item.id)) : undefined;
 
     const circulationStatus =
       existing && existing.circulation_status === "Borrowed"
@@ -428,6 +453,7 @@ export async function queryInventory(
         "id, book_id, copy_number, accession_number, condition, circulation_status, condition_notes, shelf_location"
       )
       .order("copy_number", { ascending: true })
+      .order("id", { ascending: true })
       .limit(DB_FETCH_CAP * 5),
   ]);
   if (invRes.error) throw mapDatabaseError(invRes.error, "Failed to load inventory.");
@@ -477,10 +503,16 @@ export async function queryInventory(
       dbDestroyedCount
     );
 
-    const borrowedCopies = Math.max(
-      0,
-      volumes - availableCopies - damagedCopies - destroyedCopies - lostCopies
-    );
+    const borrowedCopies =
+      dbCopies && dbCopies.length > 0
+        ? dbCopies.filter((cp) => String(cp.circulation_status) === "Borrowed").length
+        : (inv as Record<string, unknown>).borrowed_copies !== undefined &&
+            (inv as Record<string, unknown>).borrowed_copies !== null
+          ? Number((inv as Record<string, unknown>).borrowed_copies)
+          : Math.max(
+              0,
+              volumes - availableCopies - damagedCopies - destroyedCopies - lostCopies
+            );
 
     const callNumber = b?.call_number ?? "";
     const catalogCode =
@@ -701,7 +733,7 @@ export async function mutateInventory(
 
     const { data: existingCopy } = await supabase
       .from("book_copies")
-      .select("id, book_id, accession_number, condition, circulation_status")
+      .select("id, book_id, accession_number, condition, circulation_status, updated_at")
       .eq("id", copyId)
       .maybeSingle();
     if (!existingCopy) {
@@ -710,13 +742,28 @@ export async function mutateInventory(
 
     const nextCondition = parsed.data.condition ?? String(existingCopy.condition ?? "Good");
     const nextIsUnusable = isUnusableCondition(nextCondition);
+    const existingCond = String(existingCopy.condition ?? "Good");
+    const existingCirc = String(existingCopy.circulation_status ?? "Available");
 
     if (
-      String(existingCopy.circulation_status) === "Borrowed" &&
+      existingCirc === "Borrowed" &&
       (nextIsUnusable || parsed.data.circulation_status === "Unusable")
     ) {
       throw new AdminMutationError(
         "Cannot retire or mark a currently borrowed copy as unusable. Process it through circulation.",
+        409
+      );
+    }
+
+    if (
+      existingCirc === "Unusable" &&
+      (existingCond === "Destroyed" || existingCond === "Lost") &&
+      (!nextIsUnusable ||
+        (parsed.data.circulation_status !== undefined &&
+          parsed.data.circulation_status !== "Unusable"))
+    ) {
+      throw new AdminMutationError(
+        "Cannot resurrect a permanently retired (Destroyed/Lost) book copy.",
         409
       );
     }
@@ -764,12 +811,25 @@ export async function mutateInventory(
       updateFields.shelf_location = parsed.data.shelf_location || null;
     }
 
-    const { error } = await supabase
+    updateFields.updated_at = new Date().toISOString();
+
+    let updateQuery = supabase
       .from("book_copies")
       .update(updateFields)
-      .eq("id", copyId);
+      .eq("id", copyId)
+      .eq("circulation_status", existingCirc);
+    if (existingCopy.updated_at) {
+      updateQuery = updateQuery.eq("updated_at", existingCopy.updated_at);
+    }
+    const { data: updatedCopy, error } = await updateQuery.select("id").maybeSingle();
     if (error) {
       throw mapDatabaseError(error, "Failed to update book copy.");
+    }
+    if (!updatedCopy) {
+      throw new AdminMutationError(
+        "Book copy state changed concurrently. Please refresh and retry.",
+        409
+      );
     }
 
     const bookId = Number(existingCopy.book_id);
@@ -797,7 +857,7 @@ export async function mutateInventory(
 
     const { data: existingCopy } = await supabase
       .from("book_copies")
-      .select("id, book_id, circulation_status")
+      .select("id, book_id, condition, circulation_status, updated_at")
       .eq("id", copyId)
       .maybeSingle();
     if (!existingCopy) {
@@ -809,20 +869,42 @@ export async function mutateInventory(
         409
       );
     }
+    if (
+      String(existingCopy.circulation_status) === "Unusable" &&
+      (String(existingCopy.condition) === "Destroyed" ||
+        String(existingCopy.condition) === "Lost")
+    ) {
+      throw new AdminMutationError(
+        "Book copy is already permanently retired.",
+        409
+      );
+    }
 
     const retireCondition = parsed.data.condition;
     const notes = parsed.data.condition_notes || parsed.data.reason || `Retired (${retireCondition})`;
 
-    const { error } = await supabase
+    let retireQuery = supabase
       .from("book_copies")
       .update({
         condition: retireCondition,
         circulation_status: "Unusable",
         condition_notes: notes,
+        updated_at: new Date().toISOString(),
       })
-      .eq("id", copyId);
+      .eq("id", copyId)
+      .eq("circulation_status", existingCopy.circulation_status);
+    if (existingCopy.updated_at) {
+      retireQuery = retireQuery.eq("updated_at", existingCopy.updated_at);
+    }
+    const { data: retiredCopy, error } = await retireQuery.select("id").maybeSingle();
     if (error) {
       throw mapDatabaseError(error, "Failed to retire book copy.");
+    }
+    if (!retiredCopy) {
+      throw new AdminMutationError(
+        "Book copy state changed concurrently. Please refresh and retry.",
+        409
+      );
     }
 
     const bookId = Number(existingCopy.book_id);

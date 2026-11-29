@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
-import { getServerSession } from "@/lib/auth/session";
-import { isAdminRole, verifyRepositoryActor } from "@/lib/auth/rbac";
+import { requireAdmin, verifyRepositoryActor } from "@/lib/auth/rbac";
+import { isAuthorizedCronRequest } from "@/lib/auth/cron";
 import { enforceRateLimit } from "@/lib/auth/rate-limit";
 import {
   isScheduledBackupDue,
@@ -12,13 +12,6 @@ import { recordAuditEvent } from "@/lib/audit/audit-logger";
 import { recordErrorLog } from "@/lib/audit/error-logger";
 import { toErrorResponse } from "@/lib/errors";
 import { backupRestoreSchema, systemSettingsBackupSchema } from "@/validators/admin";
-
-function isAuthorizedCronRequest(request: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  if (!cronSecret) return false;
-  const authHeader = request.headers.get("authorization") || "";
-  return authHeader === `Bearer ${cronSecret}`;
-}
 
 export async function GET(request: Request) {
   if (!getSupabaseSecretKey()) {
@@ -89,21 +82,8 @@ export async function GET(request: Request) {
   }
 
   // Path 2: Admin inspecting backup logs & schedule
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized — please sign in as admin." },
-      { status: 401 }
-    );
-  }
-  if (!isAdminRole(session.role)) {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden — admin access required." },
-      { status: 403 }
-    );
-  }
-
   try {
+    const session = await requireAdmin();
     await verifyRepositoryActor(supabase, session.userId, ["admin"], session.sessionToken);
   } catch (err) {
     return toErrorResponse(err);
@@ -131,19 +111,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session) {
-      return NextResponse.json(
-        { ok: false, error: "Unauthorized — please sign in as admin." },
-        { status: 401 }
-      );
-    }
-    if (!isAdminRole(session.role)) {
-      return NextResponse.json(
-        { ok: false, error: "Forbidden — only administrators can trigger backups." },
-        { status: 403 }
-      );
-    }
+    const session = await requireAdmin();
 
     let body: unknown = {};
     try {
@@ -205,19 +173,7 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session) {
-      return NextResponse.json(
-        { ok: false, error: "Unauthorized — please sign in as admin." },
-        { status: 401 }
-      );
-    }
-    if (!isAdminRole(session.role)) {
-      return NextResponse.json(
-        { ok: false, error: "Forbidden — only administrators can restore backups." },
-        { status: 403 }
-      );
-    }
+    const session = await requireAdmin();
 
     let body: unknown;
     try {

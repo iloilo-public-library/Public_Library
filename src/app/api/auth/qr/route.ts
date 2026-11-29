@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
-import { getServerSession, SESSION_COOKIE_NAME } from "@/lib/auth/session";
-import { verifyRepositoryActor } from "@/lib/auth/rbac";
+import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { requireSession, verifyRepositoryActor } from "@/lib/auth/rbac";
 import { enforceRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import {
   cleanupExpiredQrTokens,
@@ -124,12 +124,11 @@ export async function POST(request: Request) {
 
   // Confirm action requires an authenticated mobile/active session check BEFORE DB check
   if (parsed.data.action === "confirm") {
-    const session = await getServerSession();
-    if (!session) {
-      return NextResponse.json(
-        { ok: false, error: "Please sign in on this device before approving a QR login." },
-        { status: 401 }
-      );
+    let session;
+    try {
+      session = await requireSession();
+    } catch (err) {
+      return toErrorResponse(err);
     }
 
     if (!getSupabaseSecretKey()) {

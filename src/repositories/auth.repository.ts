@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailBlindIndex } from "@/lib/auth/session";
 import { mapDatabaseError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { resolveEmail } from "@/repositories/shared";
 import type { UserRole } from "@/config/constants";
 
@@ -216,6 +217,20 @@ export async function closeAllUserLoginSessions(
   }
 }
 
+function isMissingConsentColumnError(
+  error: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!error) return false;
+  const code = String(error.code ?? "").trim();
+  const msg = String(error.message ?? "");
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    /column .*consent_granted_at.* does not exist/i.test(msg) ||
+    /could not find the ['"]?consent_granted_at['"]? column/i.test(msg)
+  );
+}
+
 export async function insertNewUserAccount(
   supabase: SupabaseClient,
   row: {
@@ -239,6 +254,7 @@ export async function insertNewUserAccount(
     is_active: boolean;
     is_approved: boolean;
     status: string;
+    consent_granted_at?: string | null;
   }
 ): Promise<{ id: number }> {
   const { data, error } = await supabase
@@ -246,6 +262,21 @@ export async function insertNewUserAccount(
     .insert(row)
     .select("id")
     .single();
+
+  if (error && row.consent_granted_at !== undefined && isMissingConsentColumnError(error)) {
+    logger.warn("consent_granted_at column not present yet (migration 020 pending); retrying signup insert without column");
+    const { consent_granted_at: _omitted, ...fallbackRow } = row;
+    void _omitted;
+    const retry = await supabase
+      .from("users")
+      .insert(fallbackRow)
+      .select("id")
+      .single();
+    if (retry.error || !retry.data) {
+      throw mapDatabaseError(retry.error, "Failed to create account.");
+    }
+    return { id: Number(retry.data.id) };
+  }
 
   if (error || !data) {
     throw mapDatabaseError(error, "Failed to create account.");

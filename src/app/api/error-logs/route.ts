@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getServerSession } from "@/lib/auth/session";
+import { requireSession } from "@/lib/auth/rbac";
 import { enforceRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { recordErrorLog, type ErrorLogLevel } from "@/lib/audit/error-logger";
 import { toErrorResponse } from "@/lib/errors";
@@ -44,7 +44,12 @@ export async function POST(request: Request) {
       supabase
     );
 
-    const session = await getServerSession();
+    let session = null;
+    try {
+      session = await requireSession(supabase ?? undefined);
+    } catch {
+      session = null;
+    }
     const requestedLevel = parsed.data.level;
     // Prevent unauthenticated / non-admin callers from forging "security" alert logs
     const safeLevel: ErrorLogLevel =
