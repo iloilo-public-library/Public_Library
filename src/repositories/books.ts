@@ -57,7 +57,7 @@ export async function queryBooks(
     supabase
       .from("books")
       .select(
-        "id, call_number, date_received, class, author, title, isbn, edition, page_count, category, source_of_fund, cost_price, publisher, copy_right, subtitle, published_date, description, language, thumbnail_url, api_source, is_borrowable, created_at, updated_at"
+        "id, call_number, catalog_code, date_received, class, author, title, isbn, edition, page_count, category, source_of_fund, cost_price, publisher, copy_right, subtitle, published_date, description, language, thumbnail_url, api_source, is_borrowable, created_at, updated_at"
       )
       .order("id", { ascending: false })
       .limit(DB_FETCH_CAP),
@@ -104,7 +104,7 @@ export async function queryBooks(
     );
     const shelfLocation = String(inv?.shelf_location ?? "");
     const callNumber = String(b.call_number ?? "").trim();
-    const catalogCode = callNumber || `ICPL-BK-${String(bookId).padStart(4, "0")}`;
+    const catalogCode = String(b.catalog_code ?? "").trim() || callNumber || `ICPL-BK-${String(bookId).padStart(4, "0")}`;
 
     const copies =
       dbCopies && dbCopies.length > 0
@@ -408,79 +408,90 @@ export async function mutateBooks(
   };
 
   if (action === "create") {
-    const { data: inserted, error } = await supabase
-      .from("books")
-      .insert(bookData)
-      .select("id")
-      .single();
-    if (error || !inserted) {
-      throw mapDatabaseError(error, "Failed to add book.");
-    }
-
-    const newBookId = Number(inserted.id);
-    const conditionStatus = computeConditionSummary(available, damaged, lost, destroyed);
-    const baseInv = {
-      book_id: newBookId,
-      volumes,
-      available_copies: available,
-      damaged_copies: damaged,
-      lost_copies: lost,
-      shelf_location: shelfLocation,
-      status: invStatus,
+    // Use atomic RPC to create book + inventory + copies in a single transaction
+    const rpcParams: Record<string, unknown> = {
+      p_title: title,
+      p_author: author,
+      p_isbn: isbn,
+      p_call_number: callNumber,
+      p_catalog_code: data.catalog_code ?? callNumber,
+      p_class: genreClass || null,
+      p_category: category || null,
+      p_publisher: publisher || null,
+      p_published_date: String(data.published_date ?? "").trim() || null,
+      p_subtitle: String(data.subtitle ?? "").trim() || null,
+      p_description: String(data.description ?? "").trim() || null,
+      p_language: String(data.language ?? "en").trim().slice(0, 5) || "en",
+      p_thumbnail_url: String(data.thumbnail_url ?? "").trim() || null,
+      p_api_source: String(data.api_source ?? "Manual").trim() || "Manual",
+      p_source_of_fund: String(data.source_of_fund ?? "").trim() || null,
+      p_copy_right: String(data.copy_right ?? "").trim() || null,
+      p_cost_price:
+        data.cost_price !== undefined && data.cost_price !== null && data.cost_price !== ""
+          ? Number(data.cost_price)
+          : null,
+      p_page_count:
+        data.page_count !== undefined && data.page_count !== null && data.page_count !== ""
+          ? Math.max(0, Math.trunc(Number(data.page_count)))
+          : null,
+      p_date_received: String(data.date_received ?? "").trim() || null,
+      p_edition: String(data.edition ?? "").trim() || null,
+      p_is_borrowable: isBorrowable,
+      p_volumes: volumes,
+      p_available_copies: available,
+      p_damaged_copies: damaged,
+      p_destroyed_copies: destroyed,
+      p_lost_copies: lost,
+      p_shelf_location: shelfLocation,
+      p_accession_prefix: accessionPrefix || callNumber || `ICPL-${String(0).padStart(4, "0")}`,
     };
 
-    const invInsert = await supabase.from("book_inventory").insert({
-      ...baseInv,
-      destroyed_copies: destroyed,
-      condition_status: conditionStatus,
-    });
-    if (invInsert.error) {
-      await supabase.from("book_inventory").insert(baseInv);
-    }
-
+    // Include explicit copies array if provided
     if (Array.isArray(data.copies) && data.copies.length > 0) {
-      await syncBookCopiesInDb(supabase, newBookId, data.copies);
-    } else {
-      const prefix = (
-        accessionPrefix ||
-        callNumber ||
-        `ICPL-${String(newBookId).padStart(4, "0")}`
-      )
-        .toUpperCase()
-        .replace(/\s+/g, "-");
-
-      const generatedCopies = buildGeneratedCopies(
-        newBookId,
-        Math.max(1, Math.min(volumes, 500)),
-        available,
-        damaged,
-        lost,
-        shelfLocation || "Main Stack",
-        destroyed,
-        prefix
-      ).map((cp) => ({
-        book_id: newBookId,
-        copy_number: cp.copy_number,
-        accession_number: cp.accession_number,
-        condition: cp.condition,
-        circulation_status: cp.circulation_status,
-        condition_notes: cp.condition_notes,
-        shelf_location: shelfLocation,
+      rpcParams.p_copies_json = data.copies.map((cp: Record<string, unknown>) => ({
+        condition: cp.condition ?? "Good",
+        circulation_status: cp.circulation_status ?? "Available",
+        condition_notes: cp.condition_notes ?? "",
       }));
-
-      const { error: copyErr } = await supabase
-        .from("book_copies")
-        .upsert(generatedCopies, { onConflict: "book_id,copy_number" });
-      if (copyErr && copyErr.code === "23505") {
-        throw mapDatabaseError(copyErr, "Duplicate accession number.");
-      }
     }
 
+    const { data: rpcResult, error: rpcError } = await supabase.rpc(
+      "create_book_with_copies",
+      rpcParams
+    );
+
+    if (rpcError) {
+      // Map 23505 (unique_violation) to structured conflict error
+      if (rpcError.code === "23505" || String(rpcError.message).includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION")) {
+        throw new AdminMutationError(
+          "A book with this catalog code already exists, or a generated accession number conflicts.",
+          409
+        );
+      }
+      if (rpcError.code === "23514" || String(rpcError.message).includes("INVENTORY_CONSTRAINT_VIOLATION")) {
+        throw new AdminMutationError(
+          "Inventory constraint violation: status counters exceed volumes or negative values provided.",
+          400
+        );
+      }
+      throw mapDatabaseError(rpcError, "Failed to create book atomically.");
+    }
+
+    // RPC returns synchronized inventory counts
+    const result = rpcResult as Record<string, unknown>;
     return {
       ok: true,
-      id: newBookId,
-      book_id: newBookId,
-      audit_details: `action=create_book book_id=${newBookId} volumes=${volumes}`,
+      id: result.id as number,
+      book_id: result.book_id as number,
+      volumes: result.volumes as number,
+      available_copies: result.available_copies as number,
+      borrowed_copies: result.borrowed_copies as number,
+      damaged_copies: result.damaged_copies as number,
+      destroyed_copies: result.destroyed_copies as number,
+      lost_copies: result.lost_copies as number,
+      condition_status: result.condition_status as string,
+      status: result.status as string,
+      audit_details: result.audit_details as string,
     };
   }
 

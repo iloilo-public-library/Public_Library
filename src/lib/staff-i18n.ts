@@ -44,7 +44,7 @@ export function normalizeStaffLanguage(raw: unknown): StaffLanguage {
 }
 
 /* Phrase dictionary ported directly from legacy-flask/static/js/staff_appearance.js */
-const PHRASES: readonly [string, string, string][] = [
+export const PHRASES: readonly [string, string, string][] = [
   // Sidebar / topbar
   ["Admin Panel", "Panel ng Admin", "Panel sang Admin"],
   ["Main", "Pangunahin", "Pangunahon"],

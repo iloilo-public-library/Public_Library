@@ -600,8 +600,8 @@ async function resolveBookSnapshots(
 /**
  * Atomically claims a single copy (circulation_status: Available -> Borrowed)
  * and creates the library_card_books row.
- * Uses the PostgreSQL RPC `borrow_book_copy_atomic` when available, and falls back
- * to a conditional UPDATE `.eq("circulation_status", "Available")` + INSERT.
+ * Uses the PostgreSQL RPC `borrow_book_copy_atomic` and fails closed when that RPC
+ * is unavailable, so checkout never falls back to non-atomic split writes.
  */
 export async function claimCopyAtomically(
   supabase: SupabaseClient,
@@ -661,66 +661,20 @@ export async function claimCopyAtomically(
             409
           );
         }
-        // If function does not exist yet (42883 / PGRST202), fall back to conditional UPDATE
-        if (code !== "42883" && code !== "PGRST202" && !/function .* does not exist/i.test(msg)) {
-          throw mapDatabaseError(rpcRes.error, "Failed to borrow copy.");
-        }
+        // Atomic RPC is required — fail closed instead of falling back to non-atomic split writes
+        throw mapDatabaseError(rpcRes.error, "Atomic borrow RPC failed; checkout requires atomic RPC.");
       }
     } catch (err) {
       if (err instanceof AdminMutationError || err instanceof AppError) throw err;
+      throw mapDatabaseError(err, "Atomic borrow RPC unavailable; checkout requires atomic RPC.");
     }
   }
 
-  // Conditional atomic UPDATE on book_copies.circulation_status = 'Available' & Good/Fair condition
-  const { data: claimed, error: claimErr } = await supabase
-    .from("book_copies")
-    .update({ circulation_status: "Borrowed" })
-    .eq("id", params.copyId)
-    .eq("book_id", params.bookId)
-    .eq("circulation_status", "Available")
-    .in("condition", ["Good", "Fair"])
-    .select("id")
-    .maybeSingle();
-
-  if (claimErr) {
-    throw mapDatabaseError(claimErr, "Failed to reserve copy for borrowing.");
-  }
-  if (!claimed) {
-    throw new AdminMutationError(
-      "This book copy is no longer available or not in borrowable condition.",
-      409
-    );
-  }
-
-  const { data: lcb, error: lcbErr } = await supabase
-    .from("library_card_books")
-    .insert({
-      card_id: params.cardId,
-      book_id: params.bookId,
-      copy_id: params.copyId,
-      book_title: params.bookTitle,
-      book_author: params.bookAuthor,
-      book_isbn: params.bookIsbn,
-      quantity: 1,
-      loan_status: "borrowed",
-    })
-    .select("id")
-    .maybeSingle();
-
-  if (lcbErr) {
-    // Roll back the claimed copy if the loan insert failed
-    await supabase
-      .from("book_copies")
-      .update({ circulation_status: "Available" })
-      .eq("id", params.copyId)
-      .eq("circulation_status", "Borrowed");
-    throw mapDatabaseError(lcbErr, "Failed to record borrowed copy.");
-  }
-
-  return {
-    copyId: params.copyId,
-    cardBookId: lcb ? Number(lcb.id) : null,
-  };
+  // Should not reach here — RPC is required
+  throw new AdminMutationError(
+    "Atomic borrow RPC is required for checkout; migration 011 not applied.",
+    503
+  );
 }
 
 /**
@@ -1779,199 +1733,54 @@ export async function mutateLibraryCards(
     const fineAmount = overdueFine;
     const nowIso = new Date().toISOString();
 
-    let { data: retRow, error } = await supabase
-      .from("book_returns")
-      .insert({
-        card_id: id,
-        return_date: returnDate,
-        processed_by: session.userId,
-        overdue_days: overdueDays,
-        fine_amount: fineAmount,
-        returned_at: nowIso,
-      })
-      .select("id")
-      .single();
+    // Use atomic RPC for return processing
+    const itemsJson = itemsToReturn.map(({ cb, qtyReturned, returnCondition, conditionNotes }) => ({
+      card_book_id: cb.id,
+      qty_returned: qtyReturned,
+      return_condition: returnCondition,
+      condition_notes: conditionNotes ?? "",
+    }));
 
-    if (error) {
-      if (!isMissingColumnError(error)) {
-        throw mapDatabaseError(error, "Failed to log return.");
+    const { data: rpcResult, error: rpcError } = await supabase.rpc(
+      "process_book_return_atomic",
+      {
+        p_card_id: id,
+        p_return_date: returnDate,
+        p_processed_by: session.userId,
+        p_items: itemsJson,
+        p_now: nowIso,
       }
-      // Graceful fallback only if migration 011 columns are not yet applied
-      const fallback = await supabase
-        .from("book_returns")
-        .insert({
-          card_id: id,
-          return_date: returnDate,
-          processed_by: session.userId,
-        })
-        .select("id")
-        .single();
-      if (fallback.error || !fallback.data) {
-        throw mapDatabaseError(fallback.error, "Failed to log return.");
+    );
+
+    if (rpcError) {
+      const msg = String(rpcError.message ?? "");
+      const code = String(rpcError.code ?? "");
+      if (code === "P0001" || /LOAN_NOT_FOUND/i.test(msg)) {
+        throw new AdminMutationError("One or more loan records not found for return.", 404);
       }
-      retRow = fallback.data;
+      if (code === "23505" || /ALREADY_RETURNED|DUPLICATE_RETURN/i.test(msg)) {
+        throw new AdminMutationError("One or more items already returned.", 409);
+      }
+      if (code === "23514" || /INVENTORY_CONSTRAINT_VIOLATION/i.test(msg)) {
+        throw new AdminMutationError(
+          "Inventory constraint violation during return.",
+          400
+        );
+      }
+      if (code === "23503" || /FK_VIOLATION/i.test(msg)) {
+        throw new AdminMutationError("Return failed due to foreign key constraint.", 400);
+      }
+      throw mapDatabaseError(rpcError, "Failed to process return atomically.");
     }
 
-    const touchedBookIds = new Set<number>();
-
-    for (const {
-      cb,
-      qtyReturned,
-      remainingAfterReturn,
-      returnCondition,
-      conditionNotes,
-      affidavitReference,
-    } of itemsToReturn) {
-      const baseItem = {
-        return_id: retRow!.id,
-        card_book_id: cb.id,
-        book_title: cb.book_title,
-        book_author: cb.book_author,
-        book_isbn: cb.book_isbn,
-        qty_returned: qtyReturned,
-      };
-      const itemIns = await supabase.from("book_return_items").insert({
-        ...baseItem,
-        book_id: cb.book_id ?? null,
-        copy_id: cb.copy_id ?? null,
-        return_condition: returnCondition,
-        condition_notes: conditionNotes || null,
-      });
-      if (itemIns.error) {
-        if (!isMissingColumnError(itemIns.error)) {
-          throw mapDatabaseError(itemIns.error, "Failed to record returned book item.");
-        }
-        const fallbackItem = await supabase.from("book_return_items").insert(baseItem);
-        if (fallbackItem.error) {
-          throw mapDatabaseError(fallbackItem.error, "Failed to record returned book item.");
-        }
-      }
-
-      if (remainingAfterReturn === 0) {
-        const isIncident =
-          returnCondition === "Damaged" ||
-          returnCondition === "Destroyed" ||
-          returnCondition === "Lost";
-        const finalStatus = isIncident ? "replacement_pending" : "returned";
-        const fullLcbUpdate: Record<string, unknown> = {
-          loan_status: finalStatus,
-          returned_at: nowIso,
-        };
-        if (isIncident) {
-          fullLcbUpdate.fine_amount = 0;
-          fullLcbUpdate.incident_type = returnCondition === "Lost" ? "lost" : "damaged";
-          fullLcbUpdate.incident_reason = conditionNotes || returnCondition;
-          if (returnCondition === "Lost" && affidavitReference) {
-            fullLcbUpdate.affidavit_reference = affidavitReference;
-          }
-        }
-        const lcbUpd = await supabase
-          .from("library_card_books")
-          .update(fullLcbUpdate)
-          .eq("id", cb.id);
-        if (lcbUpd.error) {
-          if (!isMissingColumnError(lcbUpd.error)) {
-            throw mapDatabaseError(lcbUpd.error, "Failed to update loan status on return.");
-          }
-          const lcbMinimal = await supabase
-            .from("library_card_books")
-            .update({ loan_status: finalStatus, returned_at: nowIso })
-            .eq("id", cb.id);
-          if (lcbMinimal.error) {
-            if (!isMissingColumnError(lcbMinimal.error)) {
-              throw mapDatabaseError(lcbMinimal.error, "Failed to update loan status on return.");
-            }
-            const lcbFallback = await supabase
-              .from("library_card_books")
-              .update({ loan_status: finalStatus })
-              .eq("id", cb.id);
-            if (lcbFallback.error) {
-              throw mapDatabaseError(lcbFallback.error, "Failed to update loan status on return.");
-            }
-          }
-        }
-      }
-
-      if (cb.copy_id) {
-        const isUnusable =
-          returnCondition === "Damaged" ||
-          returnCondition === "Destroyed" ||
-          returnCondition === "Lost";
-        const { error: copyUpdErr } = await supabase
-          .from("book_copies")
-          .update({
-            circulation_status: isUnusable ? "Unusable" : "Available",
-            condition: returnCondition,
-            ...(conditionNotes ? { condition_notes: conditionNotes } : {}),
-          })
-          .eq("id", Number(cb.copy_id));
-        if (copyUpdErr) {
-          throw mapDatabaseError(copyUpdErr, "Failed to update copy circulation status.");
-        }
-      }
-
-      if (cb.book_id) {
-        touchedBookIds.add(Number(cb.book_id));
-      }
-    }
-
-    for (const bid of touchedBookIds) {
-      const { data: hasCopies } = await supabase
-        .from("book_copies")
-        .select("id")
-        .eq("book_id", bid)
-        .limit(1);
-      if (hasCopies && hasCopies.length > 0) {
-        await recomputeBookInventoryCounts(supabase, bid);
-      } else {
-        const itemsForBook = itemsToReturn.filter((it) => Number(it.cb.book_id) === bid);
-        const goodQty = itemsForBook
-          .filter((it) => it.returnCondition === "Good" || it.returnCondition === "Fair")
-          .reduce((s, it) => s + it.qtyReturned, 0);
-        const damagedQty = itemsForBook
-          .filter((it) => it.returnCondition === "Damaged")
-          .reduce((s, it) => s + it.qtyReturned, 0);
-        const destroyedQty = itemsForBook
-          .filter((it) => it.returnCondition === "Destroyed")
-          .reduce((s, it) => s + it.qtyReturned, 0);
-        const lostQty = itemsForBook
-          .filter((it) => it.returnCondition === "Lost")
-          .reduce((s, it) => s + it.qtyReturned, 0);
-
-        const { data: inv } = await supabase
-          .from("book_inventory")
-          .select("id, volumes, available_copies, damaged_copies, destroyed_copies, lost_copies")
-          .eq("book_id", bid)
-          .maybeSingle();
-        if (inv) {
-          const { error: invErr } = await supabase
-            .from("book_inventory")
-            .update({
-              available_copies: Math.min(
-                Number(inv.volumes ?? goodQty),
-                Number(inv.available_copies ?? 0) + goodQty
-              ),
-              damaged_copies: Number(inv.damaged_copies ?? 0) + damagedQty,
-              destroyed_copies: Number(inv.destroyed_copies ?? 0) + destroyedQty,
-              lost_copies: Number(inv.lost_copies ?? 0) + lostQty,
-            })
-            .eq("id", inv.id);
-          if (invErr) throw mapDatabaseError(invErr, "Failed to update book inventory on return.");
-        }
-      }
-    }
-
-    const backdateAudit = isBackdated
-      ? ` backdated=true return_date=${returnDate} backdate_reason=${JSON.stringify(backdateReason)}`
-      : "";
-
+    const result = rpcResult as Record<string, unknown>;
     return {
       ok: true,
-      returnId: retRow!.id,
-      return_id: retRow!.id,
-      overdue_days: overdueDays,
-      fine_amount: fineAmount,
-      audit_details: `action=return_books card_id=${id} return_id=${retRow!.id} overdue_days=${overdueDays} fine=${fineAmount}${backdateAudit}`,
+      returnId: result.return_id as number,
+      return_id: result.return_id as number,
+      overdue_days: result.overdue_days as number,
+      fine_amount: result.fine_amount as number,
+      audit_details: result.audit_details as string,
     };
   }
 

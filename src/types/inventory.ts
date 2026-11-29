@@ -9,7 +9,7 @@ export type CopyCondition =
 export type CirculationStatus =
   | "Available"
   | "Borrowed"
-  | "Reserved"
+  | "Reserved" // Display-only / DB-level status; no mutation path implemented yet. Checked during renewal to block renewal if another patron reserved a copy.
   | "Unusable";
 
 export interface BookCopyRecord {

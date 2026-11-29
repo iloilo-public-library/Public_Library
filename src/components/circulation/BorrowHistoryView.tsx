@@ -14,6 +14,7 @@ import {
   Download,
   Eye,
   Pencil,
+  Printer,
   RotateCw,
   Search,
   ShieldAlert,
@@ -41,6 +42,7 @@ import {
   EditCardModal,
   type EditCardPayload,
   MarkIncidentModal,
+  PrintLibraryCardModal,
   ProcessReturnModal,
   type ProcessReturnPayload,
   RecordPaymentModal,
@@ -113,7 +115,7 @@ export function BorrowHistoryView({
   const [paymentCard, setPaymentCard] = useState<LibraryCardRow | null>(null);
   const [deleteCard, setDeleteCard] = useState<LibraryCardRow | null>(null);
   const [deleteReturnItem, setDeleteReturnItem] = useState<ReturnItemRow | null>(null);
-
+  const [printCard, setPrintCard] = useState<LibraryCardRow | null>(null);
   const [mutating, setMutating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<CirculationToast | null>(null);
@@ -950,12 +952,12 @@ export function BorrowHistoryView({
                               {canReturn && !isClosed && hasActiveBooks && (
                                 <button
                                   type="button"
-                                  className="circ-icon-btn ret"
-                                  onClick={() => setReturnCard(c)}
-                                  aria-label={`Process return for ${c.fullname}`}
-                                  title="Return Book"
+                                  className="circ-icon-btn view"
+                                  onClick={() => setViewCard(c)}
+                                  aria-label={`View details for ${c.fullname}`}
+                                  title="View Details"
                                 >
-                                  <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+                                  <Eye className="h-4 w-4" aria-hidden="true" />
                                 </button>
                               )}
                               {canRenew && !isClosed && hasActiveBooks && renewalsUsed < 2 && (
@@ -977,7 +979,7 @@ export function BorrowHistoryView({
                                   aria-label={`Edit card for ${c.fullname}`}
                                   title="Edit Card"
                                 >
-                                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                                  <Printer className="h-4 w-4" aria-hidden="true" />
                                 </button>
                               )}
                               {effectiveCanMarkLost && !isClosed && hasActiveBooks && (
@@ -1013,6 +1015,15 @@ export function BorrowHistoryView({
                                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                                 </button>
                               )}
+                              <button
+                                type="button"
+                                className="circ-icon-btn print"
+                                onClick={() => setPrintCard(c)}
+                                aria-label={`Print library card for ${c.fullname}`}
+                                title="Print Library Card"
+                              >
+                                <Printer className="h-4 w-4" aria-hidden="true" />
+                              </button>
                               {canDelete && (
                                 <button
                                   type="button"
@@ -1102,6 +1113,9 @@ export function BorrowHistoryView({
                             Waive
                           </button>
                         )}
+                        <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setPrintCard(c)}>
+                          Print Card
+                        </button>
                         {canDelete && (
                           <button type="button" className="circ-btn" style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setDeleteCard(c)}>
                             Delete
@@ -1333,6 +1347,7 @@ export function BorrowHistoryView({
           onConfirm={handleConfirmDeleteReturn}
         />
       )}
+      <PrintLibraryCardModal card={printCard} onClose={() => setPrintCard(null)} />
 
       {toast && (
         <div className="circ-toast" role="status" aria-live="polite">
