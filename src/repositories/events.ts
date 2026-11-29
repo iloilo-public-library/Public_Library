@@ -3,6 +3,7 @@ import type { SessionPayload } from "@/lib/auth/session";
 import { verifyRepositoryActor } from "@/lib/auth/rbac";
 import { STAFF_ROLES } from "@/config/constants";
 import { AdminMutationError } from "@/repositories/shared";
+import { mapDatabaseError } from "@/lib/errors";
 import {
   BUILTIN_EVENT_CATEGORIES,
   eventCategoryCreateSchema,
@@ -578,7 +579,7 @@ export async function mutateEventCategories(
       .insert({ ...parsed.data, is_system: false })
       .select("id, slug, name, color")
       .single();
-    if (error) throw new AdminMutationError(error.message, error.code === "23505" ? 409 : 500);
+    if (error) throw mapDatabaseError(error, "Failed to create event category.");
     return { ok: true, id: data.id, category: data, audit_details: `category_create=${data.slug}` };
   }
 

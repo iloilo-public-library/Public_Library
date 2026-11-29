@@ -120,10 +120,11 @@ export function formatZodError(err: ZodError): {
 }
 
 /**
- * Maps PostgreSQL / PostgREST error codes (unique, foreign key, check, not-null)
- * into safe, user-friendly AppErrors without leaking raw SQL or table details.
- */
-export function mapDatabaseError(
+   * Maps PostgreSQL / PostgREST error codes (unique, foreign key, check, not-null)
+   * into safe, user-friendly AppErrors without leaking raw SQL or table details.
+   * MSSQL equivalents: 23505→2627/2601, 23503→547, 23514→547, 23502→515
+   */
+  export function mapDatabaseError(
   err: unknown,
   fallbackMessage = "A database operation could not be completed."
 ): AppError {

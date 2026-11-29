@@ -13,6 +13,7 @@ import {
   Download,
   Eye,
   Pencil,
+  Printer,
   Search,
   Table as TableIcon,
   Trash2,
@@ -34,6 +35,7 @@ import {
   CardDetailModal,
   DeleteCardModal,
   EditCardModal,
+  PrintLibraryCardModal,
   ProcessReturnModal,
 } from "./BorrowHistoryModals";
 import "./circulation.css";
@@ -76,6 +78,7 @@ export function BorrowHistoryView({
   const [returnCard, setReturnCard] = useState<LibraryCardRow | null>(null);
   const [editCard, setEditCard] = useState<LibraryCardRow | null>(null);
   const [deleteCard, setDeleteCard] = useState<LibraryCardRow | null>(null);
+  const [printCard, setPrintCard] = useState<LibraryCardRow | null>(null);
   const [mutating, setMutating] = useState(false);
   const [toast, setToast] = useState<CirculationToast | null>(null);
 
@@ -648,52 +651,61 @@ export function BorrowHistoryView({
                           </td>
                           <td>{formatCardTypeLabel(c.card_type)}</td>
                           <td style={{ fontSize: "0.76rem", maxWidth: 140 }}>{c.valid_until || "—"}</td>
-                          <td>
-                            <div style={{ display: "flex", gap: 6 }}>
-                              <button
-                                type="button"
-                                className="circ-icon-btn view"
-                                onClick={() => setViewCard(c)}
-                                aria-label={`View details for ${c.fullname}`}
-                                title="View Details"
-                              >
-                                <Eye className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                              {canReturn && !isReturned && hasBooks && (
+<td>
+                              <div style={{ display: "flex", gap: 6 }}>
                                 <button
                                   type="button"
-                                  className="circ-icon-btn ret"
-                                  onClick={() => setReturnCard(c)}
-                                  aria-label={`Process return for ${c.fullname}`}
-                                  title="Return Book"
+                                  className="circ-icon-btn view"
+                                  onClick={() => setViewCard(c)}
+                                  aria-label={`View details for ${c.fullname}`}
+                                  title="View Details"
                                 >
-                                  <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+                                  <Eye className="h-4 w-4" aria-hidden="true" />
                                 </button>
-                              )}
-                              {canRenew && (
+                                {canReturn && !isReturned && hasBooks && (
+                                  <button
+                                    type="button"
+                                    className="circ-icon-btn ret"
+                                    onClick={() => setReturnCard(c)}
+                                    aria-label={`Process return for ${c.fullname}`}
+                                    title="Return Book"
+                                  >
+                                    <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                )}
+                                {canRenew && (
+                                  <button
+                                    type="button"
+                                    className="circ-icon-btn edit"
+                                    onClick={() => setEditCard(c)}
+                                    aria-label={`Edit or renew card for ${c.fullname}`}
+                                    title="Edit / Renew"
+                                  >
+                                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  className="circ-icon-btn edit"
-                                  onClick={() => setEditCard(c)}
-                                  aria-label={`Edit or renew card for ${c.fullname}`}
-                                  title="Edit / Renew"
+                                  className="circ-icon-btn print"
+                                  onClick={() => setPrintCard(c)}
+                                  aria-label={`Print library card for ${c.fullname}`}
+                                  title="Print Library Card"
                                 >
-                                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                                  <Printer className="h-4 w-4" aria-hidden="true" />
                                 </button>
-                              )}
-                              {canDelete && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn del"
-                                  onClick={() => setDeleteCard(c)}
-                                  aria-label={`Delete record for ${c.fullname}`}
-                                  title="Delete"
-                                >
-                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    className="circ-icon-btn del"
+                                    onClick={() => setDeleteCard(c)}
+                                    aria-label={`Delete record for ${c.fullname}`}
+                                    title="Delete"
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
                         </tr>
                       );
                     })}
@@ -731,6 +743,9 @@ export function BorrowHistoryView({
                             Edit
                           </button>
                         )}
+                        <button type="button" className="circ-btn" style={{ minHeight: 38, fontSize: "0.78rem" }} onClick={() => setPrintCard(c)}>
+                          Print Card
+                        </button>
                         {canDelete && (
                           <button type="button" className="circ-btn" style={{ minHeight: 38, fontSize: "0.78rem", color: "var(--circ-danger)" }} onClick={() => setDeleteCard(c)}>
                             Delete
@@ -866,6 +881,7 @@ export function BorrowHistoryView({
         onClose={() => setDeleteCard(null)}
         onConfirm={handleConfirmDelete}
       />
+      <PrintLibraryCardModal card={printCard} onClose={() => setPrintCard(null)} />
 
       {toast && (
         <div className="circ-toast" role="status" aria-live="polite">
