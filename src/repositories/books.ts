@@ -4,6 +4,7 @@ import { STAFF_ROLES } from "@/config/constants";
 import { verifyRepositoryActor } from "@/lib/auth/rbac";
 import { maybeEncryptData, safeDecryptData } from "@/lib/crypto/fernet";
 import { isbnMatches, normalizeIsbn } from "@/lib/books/isbn";
+import { isReferenceSectionBook } from "@/lib/circulation/rules";
 import { mapDatabaseError } from "@/lib/errors";
 import { AdminMutationError } from "@/repositories/shared";
 import {
@@ -24,6 +25,8 @@ export interface BooksQueryOptions {
   category?: string;
   sort?: string;
   order?: "asc" | "desc";
+  actorId?: number | null;
+  sessionToken?: string | null;
 }
 
 const MAX_PAGE_SIZE = 200;
@@ -33,6 +36,12 @@ export async function queryBooks(
   supabase: SupabaseClient,
   options: BooksQueryOptions = {}
 ) {
+  await verifyRepositoryActor(
+    supabase,
+    options.actorId,
+    STAFF_ROLES,
+    options.sessionToken
+  );
   const page = Math.max(1, Math.trunc(options.page ?? 1));
   const pageSize = Math.min(
     MAX_PAGE_SIZE,
@@ -217,7 +226,7 @@ export async function mutateBooks(
   id: number | null,
   payload: Record<string, unknown>
 ) {
-  await verifyRepositoryActor(supabase, session.userId, STAFF_ROLES);
+  await verifyRepositoryActor(supabase, session.userId, STAFF_ROLES, session.sessionToken);
 
   if (action === "delete") {
     const parsedDel = bookDeletePayloadSchema.safeParse(payload);
@@ -353,13 +362,21 @@ export async function mutateBooks(
     String(data.inventory_status ?? data.status ?? "Available").trim() || "Available";
 
   const rawBorrowable = data.is_borrowable;
-  const isBorrowable =
+  const requestedBorrowable =
     rawBorrowable === undefined
       ? true
       : rawBorrowable !== false &&
         rawBorrowable !== "false" &&
         rawBorrowable !== 0 &&
         rawBorrowable !== "0";
+  const isBorrowable = isReferenceSectionBook({
+    is_borrowable: requestedBorrowable,
+    category,
+    class: genreClass,
+    shelf_location: shelfLocation,
+  })
+    ? false
+    : requestedBorrowable;
 
   const bookData: Record<string, unknown> = {
     title,

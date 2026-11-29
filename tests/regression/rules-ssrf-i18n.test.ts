@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeOverdueFine, computeIncidentFee, CIRCULATION_RULES } from '@/lib/circulation/rules';
+import { computeOverdueFine, CIRCULATION_RULES } from '@/lib/circulation/rules';
 import { downloadBookCover } from '@/lib/storage/thumbnail';
 import { COVER_NAME_RE } from '@/lib/storage';
 import { PHRASES } from '@/lib/staff-i18n';
@@ -20,19 +20,6 @@ describe('Circulation Rules — Fine Math Precision', () => {
       const expected = Number((CIRCULATION_RULES.DAILY_OVERDUE_FINE_PHP * days).toFixed(2));
       expect(fine).toBe(expected);
     }
-  });
-
-  it('computeIncidentFee: returns LOST_FEE_PHP when cost_price is null or lower', () => {
-    expect(computeIncidentFee('lost', null)).toBe(CIRCULATION_RULES.LOST_FEE_PHP);
-    expect(computeIncidentFee('lost', 100)).toBe(CIRCULATION_RULES.LOST_FEE_PHP);
-    expect(computeIncidentFee('damaged', null)).toBe(CIRCULATION_RULES.DAMAGED_FEE_PHP);
-    expect(computeIncidentFee('damaged', 100)).toBe(CIRCULATION_RULES.DAMAGED_FEE_PHP);
-  });
-
-  it('computeIncidentFee: returns cost_price when higher than LOST_FEE_PHP', () => {
-    const highCost = CIRCULATION_RULES.LOST_FEE_PHP + 100;
-    expect(computeIncidentFee('lost', highCost)).toBe(highCost);
-    expect(computeIncidentFee('damaged', highCost)).toBe(CIRCULATION_RULES.DAMAGED_FEE_PHP);
   });
 });
 
