@@ -12,10 +12,14 @@ import { AuthCard, type AuthMode } from "./AuthCard";
 import { Lamp } from "./Lamp";
 import {
   LoginPage,
+  getSafeRedirectPath,
+  isSafeRedirectPath,
   type LoginCredentials,
   type LoginNotice,
   type LoginResult,
 } from "./LoginPage";
+
+export { getSafeRedirectPath, isSafeRedirectPath };
 import { SignUpPage } from "./SignUpPage";
 import "./library-login.css";
 

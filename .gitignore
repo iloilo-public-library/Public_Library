@@ -26,3 +26,7 @@ out/
 next-env.d.ts
 .vercel/
 *.tsbuildinfo
+
+# Local AI Agents & Skills (from Axiom)
+agents/
+.agents/

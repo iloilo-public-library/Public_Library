@@ -12,6 +12,11 @@ function createMockSupabase(overrides: Record<string, any> = {}) {
       delete: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       in: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      gt: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      lt: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn(),
       single: vi.fn(),
       limit: vi.fn().mockReturnThis(),
@@ -22,6 +27,17 @@ function createMockSupabase(overrides: Record<string, any> = {}) {
     
     if (overrides[table]) {
       return { ...baseMock, ...overrides[table]() };
+    }
+    if (table === 'login_sessions') {
+      return {
+        ...baseMock,
+        data: [{ id: 1, user_id: 1, session_token: 'test-token', logout_at: null }],
+        error: null,
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { id: 1, user_id: 1, session_token: 'test-token', logout_at: null },
+          error: null,
+        }),
+      };
     }
     return baseMock;
   });

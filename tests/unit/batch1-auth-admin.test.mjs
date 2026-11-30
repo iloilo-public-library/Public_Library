@@ -181,6 +181,7 @@ test("3. Auth validators enforce signup, OTP, PIN, CAPTCHA, QR, and reset rules"
     email: "juan@example.com",
     password: "StrongPassword@1",
     confirm_password: "StrongPassword@1",
+    privacy_consent: true,
   });
   assert.equal(memberSignupOk.success, true);
 

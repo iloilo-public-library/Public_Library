@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeOverdueFine, CIRCULATION_RULES } from '@/lib/circulation/rules';
+import { computeOverdueFine, CIRCULATION_RULES, getMaxOverdueFineCapPhp } from '@/lib/circulation/rules';
 import { downloadBookCover } from '@/lib/storage/thumbnail';
 import { COVER_NAME_RE } from '@/lib/storage';
 import { PHRASES } from '@/lib/staff-i18n';
@@ -7,21 +7,25 @@ import { PHRASES } from '@/lib/staff-i18n';
 describe('Circulation Rules — Fine Math Precision', () => {
   it('computeOverdueFine: exact centavo numbers for edge day counts', () => {
     const daily = CIRCULATION_RULES.DAILY_OVERDUE_FINE_PHP;
+    const cap = getMaxOverdueFineCapPhp();
     expect(computeOverdueFine(0)).toBe(0);
     expect(computeOverdueFine(1)).toBe(daily * 1);
     expect(computeOverdueFine(7)).toBe(daily * 7);
     expect(computeOverdueFine(30)).toBe(daily * 30);
-    expect(computeOverdueFine(365)).toBe(daily * 365);
+    expect(computeOverdueFine(365)).toBe(Math.min(daily * 365, cap));
   });
 
   it('computeOverdueFine: no floating-point drift — uses integer math then toFixed(2) via Number()', () => {
+    const cap = getMaxOverdueFineCapPhp();
     for (let days = 0; days <= 100; days++) {
       const fine = computeOverdueFine(days);
-      const expected = Number((CIRCULATION_RULES.DAILY_OVERDUE_FINE_PHP * days).toFixed(2));
+      const expected = Math.min(
+        cap,
+        Number((CIRCULATION_RULES.DAILY_OVERDUE_FINE_PHP * days).toFixed(2))
+      );
       expect(fine).toBe(expected);
     }
   });
-
 });
 
 describe('Storage — SSRF & Path Traversal Protection', () => {

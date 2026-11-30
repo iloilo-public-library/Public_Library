@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createSessionToken,
+  getSigningSecret,
   signPendingMfaToken,
   signSession,
   type MfaMethod,
@@ -29,6 +30,7 @@ import {
   LockedError,
   UnauthorizedError,
   ValidationError,
+  mapDatabaseError,
 } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import {
@@ -68,11 +70,73 @@ import type {
 const LOCKOUT_THRESHOLD = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 const OTP_TTL_MS = 10 * 60 * 1000;
-const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
-const PIN_RESET_TTL_MS = 30 * 60 * 1000;
+export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+export const PIN_RESET_TTL_MS = 30 * 60 * 1000;
+export const STEP_UP_TOKEN_TTL_MS = 5 * 60 * 1000;
 const PIN_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_VALID_ID_BYTES = 2 * 1024 * 1024;
 const OTP_CLEANUP_COOLDOWN_MS = 60_000;
+
+const REDIRECT_CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/;
+const REDIRECT_SCHEME_RE = /^[a-zA-Z][a-zA-Z\d+.-]*:/;
+
+/**
+ * Validates that a redirect target is a safe relative path starting with a single "/"
+ * (rejecting external URLs, protocol-relative "//", backslashes, and script schemes).
+ */
+export function sanitizeRelativeRedirect(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  if (REDIRECT_CONTROL_CHARS_RE.test(raw)) return null;
+
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (REDIRECT_SCHEME_RE.test(trimmed)) return null;
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  if (trimmed.includes("\\") || trimmed.startsWith("/\\")) return null;
+
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    return null;
+  }
+  if (
+    REDIRECT_CONTROL_CHARS_RE.test(decoded) ||
+    decoded.startsWith("//") ||
+    decoded.includes("\\") ||
+    decoded.startsWith("/\\")
+  ) {
+    return null;
+  }
+
+  try {
+    const baseOrigin = "https://library.local";
+    const resolved = new URL(trimmed, baseOrigin);
+    if (resolved.origin !== baseOrigin) return null;
+    if (!resolved.pathname.startsWith("/") || resolved.pathname.startsWith("//")) {
+      return null;
+    }
+    if (resolved.pathname === "/login") return null;
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+export function isSafeRelativeRedirect(raw: string | null | undefined): boolean {
+  return sanitizeRelativeRedirect(raw) !== null;
+}
+
+export function assertSafeRedirectQueryParams(requestUrl: string): void {
+  const { searchParams } = new URL(requestUrl);
+  for (const key of ["next", "callbackUrl", "redirect"]) {
+    if (!searchParams.has(key)) continue;
+    const raw = searchParams.get(key) ?? "";
+    if (!isSafeRelativeRedirect(raw)) {
+      throw new ValidationError("Invalid redirect target.");
+    }
+  }
+}
 
 let lastOtpCleanupAt = 0;
 let otpCleanupInFlight = false;
@@ -695,6 +759,11 @@ export async function registerUserAccountService(
   const validIdName = (input.valid_id_name ?? "").trim().slice(0, 480);
   const storedValidIdRef = uploadedValidIdPath || validIdName || null;
 
+  const consentGrantedAt =
+    !isStaffCreation || input.privacy_consent === true
+      ? new Date().toISOString()
+      : undefined;
+
   let inserted: { id: number };
   try {
     inserted = await insertNewUserAccount(supabase, {
@@ -718,6 +787,7 @@ export async function registerUserAccountService(
       is_active: isStaffCreation,
       is_approved: isStaffCreation,
       status: "offline",
+      ...(consentGrantedAt ? { consent_granted_at: consentGrantedAt } : {}),
     });
 
     if (!isStaffCreation) {
@@ -1044,6 +1114,27 @@ export async function verifyPinService(
   };
 }
 
+async function consumeResetTokenAtomically(
+  supabase: SupabaseClient,
+  userId: number,
+  tokenColumn: "reset_token" | "pin_reset_token",
+  tokenHash: string,
+  fields: Record<string, unknown>
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("users")
+    .update(fields)
+    .eq("id", userId)
+    .eq(tokenColumn, tokenHash)
+    .select("id");
+
+  if (error) {
+    throw mapDatabaseError(error, "Failed to update account security state.");
+  }
+
+  return Array.isArray(data) ? data.length > 0 : true;
+}
+
 export async function processPasswordResetService(
   supabase: SupabaseClient,
   input: ResetPasswordInput,
@@ -1052,6 +1143,17 @@ export async function processPasswordResetService(
 ): Promise<{ ok: true; message: string }> {
   if (input.action === "request") {
     const email = input.email.trim().toLowerCase();
+
+    await enforceRateLimit(
+      {
+        scope: "auth:reset-password:request-ip",
+        identifier: clientIp,
+        maxAttempts: 12,
+        windowSeconds: 300,
+        blockSeconds: 300,
+      },
+      supabase
+    );
 
     await enforceRateLimit(
       {
@@ -1128,8 +1230,8 @@ export async function processPasswordResetService(
 
   const expiryMs = user.reset_token_expiry
     ? Date.parse(String(user.reset_token_expiry))
-    : 0;
-  if (!expiryMs || expiryMs < Date.now()) {
+    : NaN;
+  if (!Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
     await updateUserAuthFields(supabase, user.id, {
       reset_token: null,
       reset_token_expiry: null,
@@ -1148,17 +1250,27 @@ export async function processPasswordResetService(
   const hashedPassword = await bcrypt.hash(new_password, 12);
   const nowIso = new Date().toISOString();
 
-  await Promise.all([
-    updateUserAuthFields(supabase, user.id, {
+  const consumed = await consumeResetTokenAtomically(
+    supabase,
+    user.id,
+    "reset_token",
+    tokenHash,
+    {
       password: hashedPassword,
       reset_token: null,
       reset_token_expiry: null,
       is_locked: false,
       failed_attempts: 0,
       lock_until: null,
-    }),
-    closeAllUserLoginSessions(supabase, user.id, nowIso),
-  ]);
+    }
+  );
+  if (!consumed) {
+    throw new ValidationError(
+      "Invalid or expired reset link. Please request a new one."
+    );
+  }
+
+  await closeAllUserLoginSessions(supabase, user.id, nowIso);
 
   await recordAuditEvent(
     {
@@ -1187,6 +1299,17 @@ export async function processPinResetService(
 ): Promise<{ ok: true; message: string }> {
   if (input.action === "request") {
     const email = input.email.trim().toLowerCase();
+
+    await enforceRateLimit(
+      {
+        scope: "auth:reset-pin:request-ip",
+        identifier: clientIp,
+        maxAttempts: 12,
+        windowSeconds: 300,
+        blockSeconds: 300,
+      },
+      supabase
+    );
 
     await enforceRateLimit(
       {
@@ -1266,8 +1389,8 @@ export async function processPinResetService(
 
   const expiryMs = user.pin_reset_token_expiry
     ? Date.parse(String(user.pin_reset_token_expiry))
-    : 0;
-  if (!expiryMs || expiryMs < Date.now()) {
+    : NaN;
+  if (!Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
     await updateUserAuthFields(supabase, user.id, {
       pin_reset_token: null,
       pin_reset_token_expiry: null,
@@ -1280,16 +1403,26 @@ export async function processPinResetService(
   const hashedPin = await bcrypt.hash(pin, 12);
   const nowIso = new Date().toISOString();
 
-  await Promise.all([
-    updateUserAuthFields(supabase, user.id, {
+  const consumed = await consumeResetTokenAtomically(
+    supabase,
+    user.id,
+    "pin_reset_token",
+    tokenHash,
+    {
       pin_code: hashedPin,
       pin_enabled: true,
       pin_set_at: nowIso,
       pin_reset_token: null,
       pin_reset_token_expiry: null,
-    }),
-    closeAllUserLoginSessions(supabase, user.id, nowIso),
-  ]);
+    }
+  );
+  if (!consumed) {
+    throw new ValidationError(
+      "Invalid or expired PIN reset link. Please request a new one."
+    );
+  }
+
+  await closeAllUserLoginSessions(supabase, user.id, nowIso);
 
   await recordAuditEvent(
     {
@@ -1308,4 +1441,271 @@ export async function processPinResetService(
     ok: true,
     message: "Your 6-digit security PIN has been updated.",
   };
+}
+
+function signStepUpPayload(payload: {
+  typ: "admin_step_up";
+  uid: number;
+  st: string;
+  jti: string;
+  exp: number;
+}): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSigningSecret())
+    .update(data)
+    .digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verifyAdminStepUpToken(
+  token: string | null | undefined,
+  session: SessionPayload
+): boolean {
+  if (!token || !token.includes(".")) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [data, sig] = parts;
+  if (!data || !sig) return false;
+
+  let expectedSig: string;
+  try {
+    expectedSig = crypto
+      .createHmac("sha256", getSigningSecret())
+      .update(data)
+      .digest("base64url");
+  } catch {
+    return false;
+  }
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return false;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf-8")) as {
+      typ?: unknown;
+      uid?: unknown;
+      st?: unknown;
+      exp?: unknown;
+    };
+    if (parsed.typ !== "admin_step_up") return false;
+    if (parsed.uid !== session.userId) return false;
+    if (typeof parsed.exp !== "number" || parsed.exp <= Date.now()) return false;
+    const expectedSessionHash = hashResetToken(session.sessionToken);
+    if (typeof parsed.st !== "string" || !constantTimeStringEqual(parsed.st, expectedSessionHash)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function verifyAdminReauthCredential(
+  supabase: SupabaseClient,
+  session: SessionPayload,
+  credential: { password?: string; pin?: string }
+): Promise<boolean> {
+  const user = await findUserById(supabase, session.userId);
+  if (!user || !user.is_active || !user.is_approved || user.role !== "admin" || isAccountCurrentlyLocked(user)) {
+    return false;
+  }
+
+  if (credential.password) {
+    return Boolean(user.password && (await bcrypt.compare(credential.password, user.password)));
+  }
+
+  if (credential.pin) {
+    if (!/^\d{6}$/.test(credential.pin) || !user.pin_enabled || !user.pin_code) {
+      return false;
+    }
+    const pinSetMs = user.pin_set_at ? Date.parse(String(user.pin_set_at)) : NaN;
+    if (!Number.isFinite(pinSetMs) || Date.now() - pinSetMs > PIN_EXPIRY_MS) {
+      return false;
+    }
+    const storedPin = String(user.pin_code);
+    return storedPin.startsWith("$2")
+      ? bcrypt.compare(credential.pin, storedPin)
+      : constantTimeStringEqual(storedPin, credential.pin);
+  }
+
+  return false;
+}
+
+/**
+ * Issues a short-lived, session-bound HMAC step-up token after re-verifying the
+ * administrator's password or active 6-digit security PIN.
+ */
+export async function issueAdminStepUpToken(
+  supabase: SupabaseClient,
+  session: SessionPayload,
+  input: { password?: string; pin?: string },
+  clientIp: string
+): Promise<{ ok: true; step_up_token: string; expiresAt: string }> {
+  if (session.role !== "admin") {
+    throw new ForbiddenError("Only Administrators can perform step-up verification.");
+  }
+
+  await verifyRepositoryActor(supabase, session.userId, ["admin"], session.sessionToken);
+
+  await enforceRateLimit(
+    {
+      scope: "auth:step-up",
+      identifier: `${clientIp}:${session.userId}`,
+      maxAttempts: 10,
+      windowSeconds: 300,
+      blockSeconds: 300,
+    },
+    supabase
+  );
+
+  const password = typeof input.password === "string" ? input.password : "";
+  const pin = typeof input.pin === "string" ? input.pin.trim() : "";
+  if (!password && !pin) {
+    throw new ValidationError("Current password or 6-digit security PIN is required.");
+  }
+
+  const verified = await verifyAdminReauthCredential(supabase, session, {
+    password: password || undefined,
+    pin: pin || undefined,
+  });
+
+  if (!verified) {
+    await recordErrorLog(
+      {
+        level: "security",
+        source: "Auth",
+        route: "/api/auth/step-up",
+        method: "POST",
+        status_code: 403,
+        message: `Failed admin step-up re-authentication for user #${session.userId}`,
+        user_email: `user#${session.userId}`,
+      },
+      supabase
+    );
+    throw new ForbiddenError("Step-up re-authentication failed. Invalid password or PIN.");
+  }
+
+  const exp = Date.now() + STEP_UP_TOKEN_TTL_MS;
+  const step_up_token = signStepUpPayload({
+    typ: "admin_step_up",
+    uid: session.userId,
+    st: hashResetToken(session.sessionToken),
+    jti: crypto.randomBytes(16).toString("hex"),
+    exp,
+  });
+
+  await recordAuditEvent(
+    {
+      action: "admin_step_up",
+      resource: "users",
+      actorId: session.userId,
+      targetId: session.userId,
+      actorRole: session.role,
+      route: "/api/auth/step-up",
+      method: "POST",
+    },
+    supabase
+  );
+
+  return {
+    ok: true,
+    step_up_token,
+    expiresAt: new Date(exp).toISOString(),
+  };
+}
+
+/**
+ * Verifies optional or required step-up credentials (`x-step-up-token`, `x-step-up-password`,
+ * `x-step-up-pin`, or matching `payload.step_up_*` fields) and strips step-up keys from payload
+ * so strict downstream Zod schemas stay intact.
+ */
+export async function verifyAdminStepUpFromRequest(
+  supabase: SupabaseClient,
+  session: SessionPayload,
+  options: {
+    tokenHeader?: string | null;
+    passwordHeader?: string | null;
+    pinHeader?: string | null;
+    payload: Record<string, unknown>;
+    required: boolean;
+    route: string;
+  }
+): Promise<{ sanitizedPayload: Record<string, unknown>; verified: boolean }> {
+  const sanitizedPayload = { ...options.payload };
+  const payloadToken =
+    typeof sanitizedPayload.step_up_token === "string"
+      ? sanitizedPayload.step_up_token.trim()
+      : "";
+  const payloadPassword =
+    typeof sanitizedPayload.step_up_password === "string"
+      ? sanitizedPayload.step_up_password
+      : "";
+  const payloadPin =
+    typeof sanitizedPayload.step_up_pin === "string"
+      ? sanitizedPayload.step_up_pin.trim()
+      : "";
+
+  delete sanitizedPayload.step_up_token;
+  delete sanitizedPayload.step_up_password;
+  delete sanitizedPayload.step_up_pin;
+
+  const token = (options.tokenHeader ?? "").trim() || payloadToken;
+  const password = (options.passwordHeader ?? "") || payloadPassword;
+  const pin = (options.pinHeader ?? "").trim() || payloadPin;
+
+  if (!token && !password && !pin) {
+    if (options.required) {
+      throw new AppError(
+        "Step-up re-authentication is required for this high-privilege administrative action.",
+        403,
+        "STEP_UP_REQUIRED"
+      );
+    }
+    return { sanitizedPayload, verified: false };
+  }
+
+  if (token) {
+    if (!verifyAdminStepUpToken(token, session)) {
+      await recordErrorLog(
+        {
+          level: "security",
+          source: "Auth",
+          route: options.route,
+          method: "POST",
+          status_code: 403,
+          message: `Invalid or expired step-up token supplied by user #${session.userId}`,
+          user_email: `user#${session.userId}`,
+        },
+        supabase
+      );
+      throw new ForbiddenError("Step-up verification token is invalid or expired.");
+    }
+    return { sanitizedPayload, verified: true };
+  }
+
+  const credOk = await verifyAdminReauthCredential(supabase, session, {
+    password: password || undefined,
+    pin: pin || undefined,
+  });
+  if (!credOk) {
+    await recordErrorLog(
+      {
+        level: "security",
+        source: "Auth",
+        route: options.route,
+        method: "POST",
+        status_code: 403,
+        message: `Invalid step-up credential supplied by user #${session.userId}`,
+        user_email: `user#${session.userId}`,
+      },
+      supabase
+    );
+    throw new ForbiddenError("Step-up re-authentication failed. Invalid password or PIN.");
+  }
+
+  return { sanitizedPayload, verified: true };
 }

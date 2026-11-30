@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "@/lib/auth/session";
-import { isStaffRole, touchSessionActivity } from "@/lib/auth/rbac";
+import { requireStaff } from "@/lib/auth/rbac";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import { AdminMutationError } from "@/repositories/shared";
 import { toErrorResponse } from "@/lib/errors";
@@ -8,14 +7,12 @@ import { getAdminUsersData } from "@/services/admin.service";
 import { adminUsersQuerySchema } from "@/validators/admin";
 
 export async function GET(request: Request) {
-  const session = await getServerSession();
-  if (!session || !isStaffRole(session.role)) {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden — staff access required." },
-      { status: session ? 403 : 401 }
-    );
+  let session;
+  try {
+    session = await requireStaff();
+  } catch (error) {
+    return toErrorResponse(error);
   }
-  void touchSessionActivity(session);
 
   if (!getSupabaseSecretKey()) {
     return NextResponse.json(

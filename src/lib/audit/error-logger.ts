@@ -35,9 +35,46 @@ interface GlobalWithLogs {
   __icplErrorLogs?: ErrorLogEntry[];
   __icplResolvedIds?: Set<string>;
   __icplDeletedIds?: Set<string>;
+  __icplLastAuditTsMs?: number;
 }
 
 const g = globalThis as unknown as GlobalWithLogs;
+
+const AUDIT_KV_SCRUB_RE =
+  /\b(password|current_password|new_password|confirm_password|pin|pin_code|otp|otp_code|token|reset_token|secret|email|user_email|phone|phone_number|mobile|address|valid_id|valid_id_path)\s*[=:]\s*\S+/gi;
+const AUDIT_EMAIL_SCRUB_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
+const AUDIT_PH_PHONE_SCRUB_RE = /\b(?:\+63|0)9\d{9}\b/g;
+
+/**
+ * Scrubs credentials and Restricted/PII fields from audit/error log payloads.
+ */
+export function scrubAuditText(text: string): string {
+  if (!text) return "";
+  return text
+    .replace(AUDIT_KV_SCRUB_RE, "$1=[REDACTED]")
+    .replace(AUDIT_EMAIL_SCRUB_RE, "[REDACTED_EMAIL]")
+    .replace(AUDIT_PH_PHONE_SCRUB_RE, "[REDACTED_PHONE]");
+}
+
+/**
+ * Generates a strictly monotonic, server-generated UTC ISO-8601 timestamp (`...Z`).
+ */
+export function nextMonotonicUtcIso(): string {
+  const nowMs = Date.now();
+  const prevMs = g.__icplLastAuditTsMs ?? 0;
+  const nextMs = nowMs > prevMs ? nowMs : prevMs + 1;
+  g.__icplLastAuditTsMs = nextMs;
+  return new Date(nextMs).toISOString();
+}
+
+/**
+ * Normalizes any parseable timestamp string into canonical UTC ISO-8601 format (`...Z`).
+ */
+export function toUtcIsoTimestamp(raw: unknown, fallbackIso: string): string {
+  if (typeof raw !== "string" || !raw.trim()) return fallbackIso;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : fallbackIso;
+}
 
 function getMemStore(): ErrorLogEntry[] {
   if (!g.__icplErrorLogs) {
@@ -71,14 +108,14 @@ export async function recordErrorLog(
   input: NewErrorLogInput,
   existingClient?: SupabaseClient
 ): Promise<ErrorLogEntry> {
-  const nowIso = new Date().toISOString();
+  const nowIso = nextMonotonicUtcIso();
   const level: ErrorLogLevel = input.level ?? "error";
   const source = (input.source ?? "API").slice(0, 40);
   const route = (input.route ?? "/").slice(0, 255);
   const method = (input.method ?? "GET").toUpperCase().slice(0, 12);
   const statusCode = Number(input.status_code ?? 500) || 500;
-  const message = (input.message || "Unhandled error").slice(0, 2000);
-  const details = (input.details ?? "").slice(0, 8000);
+  const message = scrubAuditText(input.message || "Unhandled error").slice(0, 2000);
+  const details = scrubAuditText(input.details ?? "").slice(0, 8000);
   const userEmail = (input.user_email ?? "").slice(0, 255);
 
   const memEntry: ErrorLogEntry = {
@@ -118,10 +155,15 @@ export async function recordErrorLog(
         .single();
 
       if (!error && data) {
+        const canonicalCreatedAt = toUtcIsoTimestamp(data.created_at, nowIso);
+        const dbMs = Date.parse(canonicalCreatedAt);
+        if (Number.isFinite(dbMs) && dbMs > (g.__icplLastAuditTsMs ?? 0)) {
+          g.__icplLastAuditTsMs = dbMs;
+        }
         return {
           ...memEntry,
           id: `db-${data.id}`,
-          created_at: String(data.created_at ?? nowIso),
+          created_at: canonicalCreatedAt,
           persistent: true,
         };
       }
@@ -143,11 +185,12 @@ export async function listErrorLogs(supabase: SupabaseClient): Promise<ErrorLogE
   const resolvedMem = getResolvedSet();
   const collected: ErrorLogEntry[] = [];
 
-  // 1. Query persistent public.error_logs table if created
+  // 1. Query persistent public.error_logs table if created (with deterministic id tie-breaker)
   const dbRes = await supabase
     .from("error_logs")
     .select("*")
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(200);
 
   if (!dbRes.error && dbRes.data) {
@@ -163,7 +206,7 @@ export async function listErrorLogs(supabase: SupabaseClient): Promise<ErrorLogE
         details: String(r.details ?? ""),
         user_email: String(r.user_email ?? ""),
         resolved: Boolean(r.resolved),
-        created_at: String(r.created_at ?? ""),
+        created_at: toUtcIsoTimestamp(r.created_at, ""),
         persistent: true,
       });
     }
@@ -238,7 +281,19 @@ export async function listErrorLogs(supabase: SupabaseClient): Promise<ErrorLogE
     }
   }
 
-  collected.sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
+  collected.sort((a, b) => {
+    const rawA = Date.parse(a.created_at || "");
+    const rawB = Date.parse(b.created_at || "");
+    const ta = Number.isFinite(rawA) ? rawA : 0;
+    const tb = Number.isFinite(rawB) ? rawB : 0;
+    if (tb !== ta) return tb - ta;
+    const numA = a.id.startsWith("db-") ? Number(a.id.slice(3)) : Number.NaN;
+    const numB = b.id.startsWith("db-") ? Number(b.id.slice(3)) : Number.NaN;
+    if (Number.isFinite(numA) && Number.isFinite(numB) && numB !== numA) {
+      return numB - numA;
+    }
+    return b.id.localeCompare(a.id);
+  });
   return collected;
 }
 

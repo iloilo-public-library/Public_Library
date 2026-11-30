@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import useSWR from "swr";
@@ -57,6 +57,58 @@ const MEMBER_NAV = [
   { href: "/user/about", label: "About Us" },
 ];
 
+function useDrawerFocusTrap(
+  open: boolean,
+  drawerRef: React.RefObject<HTMLElement | null>,
+  initialFocusRef: React.RefObject<HTMLElement | null>,
+  onClose: () => void
+) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    (initialFocusRef.current ?? drawerRef.current)?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !drawerRef.current) return;
+      const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!drawerRef.current.contains(document.activeElement) || document.activeElement === drawerRef.current) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      prevFocused?.focus();
+    };
+  }, [open, drawerRef, initialFocusRef]);
+}
+
 export function MemberShell({
   children,
   fullBleed = false,
@@ -69,6 +121,14 @@ export function MemberShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const isSettingsActive = pathname === "/user/settings" || pathname === "/user/edit_profile";
+
+  const mobileDrawerRef = useRef<HTMLElement | null>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const notifDrawerRef = useRef<HTMLElement | null>(null);
+  const notifCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useDrawerFocusTrap(mobileOpen, mobileDrawerRef, mobileCloseBtnRef, () => setMobileOpen(false));
+  useDrawerFocusTrap(notifOpen, notifDrawerRef, notifCloseBtnRef, () => setNotifOpen(false));
 
   const { data: notifData, mutate: mutateNotif } = useSWR<{
     ok?: boolean;
@@ -96,6 +156,13 @@ export function MemberShell({
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[1300] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-on-accent focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-white"
+      >
+        Skip to main content
+      </a>
+
       <header className="fixed inset-x-0 top-0 z-[1100] flex h-[64px] items-center justify-between px-4 lg:px-10">
         {/* Base frosted glass header layer */}
         <div
@@ -115,12 +182,13 @@ export function MemberShell({
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open member menu"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/80 transition-colors duration-200 hover:bg-white/12 hover:text-white lg:hidden"
+            aria-expanded={mobileOpen}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/80 transition-colors duration-200 hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <Link href="/user/home" className="flex shrink-0 items-center gap-2.5 text-white">
+          <Link href="/user/home" className="flex shrink-0 items-center gap-2.5 rounded-lg text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             <img
               src="/images/logo.png"
               alt="Iloilo City Public Library Logo"
@@ -132,7 +200,7 @@ export function MemberShell({
           </Link>
         </div>
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Member navigation" className="hidden items-center gap-1 lg:flex">
           {MEMBER_NAV.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -140,8 +208,8 @@ export function MemberShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "relative z-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.875rem] font-medium transition-colors duration-200",
-                  isActive ? "text-accent" : "text-white/70 hover:text-white"
+                  "relative z-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[0.875rem] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                  isActive ? "text-accent" : "text-white/75 hover:text-white"
                 )}
               >
                 {isActive && (
@@ -161,14 +229,15 @@ export function MemberShell({
           <LibraryTooltip label="Events Calendar">
             <Link
               href="/user/event"
+              aria-label="Events Calendar"
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-lg transition",
+                "flex h-11 w-11 items-center justify-center rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                 pathname === "/user/event"
                   ? "bg-accent/15 text-accent"
-                  : "text-white/70 hover:bg-white/8 hover:text-accent"
+                  : "text-white/75 hover:bg-white/8 hover:text-accent"
               )}
             >
-              <CalendarDays className="h-[18px] w-[18px]" />
+              <CalendarDays className="h-[18px] w-[18px]" aria-hidden="true" />
             </Link>
           </LibraryTooltip>
           <LibraryTooltip label="Notifications">
@@ -176,16 +245,17 @@ export function MemberShell({
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label="Open notifications feed"
+              aria-expanded={notifOpen}
               className={cn(
-                "relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition",
+                "relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                 notifOpen || pathname === "/user/notifications"
                   ? "bg-accent/15 text-accent"
-                  : "text-white/70 hover:bg-white/8 hover:text-accent"
+                  : "text-white/75 hover:bg-white/8 hover:text-accent"
               )}
             >
-              <Bell className="h-[18px] w-[18px]" />
+              <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 font-mono text-[0.6rem] font-bold text-white shadow">
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 font-mono text-[0.6rem] font-bold text-white shadow">
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
@@ -194,22 +264,24 @@ export function MemberShell({
           <LibraryTooltip label="Account & Settings">
             <Link
               href="/user/settings"
+              aria-label="Account & Settings"
               className={cn(
-                "flex h-[34px] w-[34px] items-center justify-center rounded-full border-2 transition",
+                "flex h-11 w-11 items-center justify-center rounded-full border-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                 isSettingsActive
                   ? "border-accent bg-accent text-on-accent"
                   : "border-accent/35 bg-accent/15 text-accent hover:border-accent"
               )}
             >
-              <User className="h-4 w-4" />
+              <User className="h-4 w-4" aria-hidden="true" />
             </Link>
           </LibraryTooltip>
           <LibraryTooltip label="Log Out">
             <a
               href="/logout"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-danger/20 bg-danger/10 text-danger/85 transition hover:bg-danger/20 hover:text-danger"
+              aria-label="Log Out"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-danger/20 bg-danger/10 text-danger/90 transition hover:bg-danger/20 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4" aria-hidden="true" />
             </a>
           </LibraryTooltip>
         </div>
@@ -223,10 +295,16 @@ export function MemberShell({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              aria-hidden="true"
               onClick={() => setMobileOpen(false)}
               className="fixed inset-0 z-[1190] bg-black/60 backdrop-blur-[3px] lg:hidden"
             />
             <motion.aside
+              ref={mobileDrawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Member navigation"
+              tabIndex={-1}
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
@@ -235,20 +313,21 @@ export function MemberShell({
             >
               <div className="mb-2 flex h-[60px] shrink-0 items-center justify-between border-b border-accent/10 bg-accent/4 px-3.5">
                 <span className="flex items-center gap-1.5 text-[0.85rem] font-bold text-accent">
-                  <Building2 className="h-4 w-4" />
+                  <Building2 className="h-4 w-4" aria-hidden="true" />
                   Member Portal
                 </span>
                 <button
+                  ref={mobileCloseBtnRef}
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close menu"
-                  className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-[9px] border border-white/10 bg-white/7 text-white/70 transition hover:bg-white/14 hover:text-white"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[9px] border border-white/10 bg-white/7 text-white/80 transition hover:bg-white/14 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-0.5 px-2">
+              <nav aria-label="Member mobile navigation" className="flex flex-col gap-0.5 px-2">
                 {MEMBER_NAV.map((item) => {
                   const isActive = pathname === item.href;
                   return (
@@ -257,10 +336,10 @@ export function MemberShell({
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
                       className={cn(
-                        "rounded-[10px] px-4 py-3 text-[0.92rem] font-medium transition",
+                        "flex min-h-[44px] items-center rounded-[10px] px-4 py-3 text-[0.92rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                         isActive
                           ? "bg-accent/15 text-accent"
-                          : "text-white/75 hover:bg-accent/10 hover:text-white"
+                          : "text-white/80 hover:bg-accent/10 hover:text-white"
                       )}
                     >
                       {item.label}
@@ -271,15 +350,15 @@ export function MemberShell({
                   href="/user/settings"
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    "rounded-[10px] px-4 py-3 text-[0.92rem] font-medium transition",
+                    "flex min-h-[44px] items-center rounded-[10px] px-4 py-3 text-[0.92rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                     isSettingsActive
                       ? "bg-accent/15 text-accent"
-                      : "text-white/75 hover:bg-accent/10 hover:text-white"
+                      : "text-white/80 hover:bg-accent/10 hover:text-white"
                   )}
                 >
                   Account &amp; Settings
                 </Link>
-              </div>
+              </nav>
             </motion.aside>
           </>
         )}
@@ -293,28 +372,33 @@ export function MemberShell({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              aria-hidden="true"
               onClick={() => setNotifOpen(false)}
               className="fixed inset-0 z-[1190] bg-black/55 backdrop-blur-sm"
             />
             <motion.aside
+              ref={notifDrawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notif-drawer-title"
+              tabIndex={-1}
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-              aria-label="Notifications Feed"
               className="fixed inset-y-0 right-0 z-[1200] flex w-[min(420px,92vw)] flex-col border-l border-white/12 bg-[#0d1622]/96 shadow-[-12px_0_40px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
             >
               {/* Drawer Header */}
               <div className="flex shrink-0 items-start justify-between border-b border-white/10 px-5 py-4">
                 <div className="flex items-start gap-2.5">
                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-warn/30 bg-warn/15 text-warn">
-                    <Zap className="h-4 w-4" />
+                    <Zap className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
-                    <h2 className="text-[0.95rem] font-bold tracking-tight text-white">
+                    <h2 id="notif-drawer-title" className="text-[0.95rem] font-bold tracking-tight text-white">
                       Notifications Feed
                     </h2>
-                    <p className="text-[0.73rem] text-tl/65">
+                    <p className="text-[0.73rem] text-tl/75">
                       Real-time library bulletins &amp; updates
                     </p>
                   </div>
@@ -325,18 +409,19 @@ export function MemberShell({
                       type="button"
                       onClick={() => handleMarkNotif("read_all")}
                       title="Mark all read"
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-accent2/30 bg-accent2/12 px-2.5 text-[0.7rem] font-semibold text-accent2 transition hover:bg-accent2/20"
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-accent2/30 bg-accent2/12 px-2.5 text-[0.7rem] font-semibold text-accent2 transition hover:bg-accent2/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      <CheckCheck className="h-3.5 w-3.5" /> Mark all
+                      <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" /> Mark all
                     </button>
                   )}
                   <button
+                    ref={notifCloseBtnRef}
                     type="button"
                     onClick={() => setNotifOpen(false)}
                     aria-label="Close notifications drawer"
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:bg-white/12 hover:text-white"
+                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/80 transition hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -452,9 +537,13 @@ export function MemberShell({
       </AnimatePresence>
 
       {fullBleed ? (
-        children
+        <main id="main-content" tabIndex={-1} className="focus:outline-none">
+          {children}
+        </main>
       ) : (
-        <main className="mx-auto max-w-[1360px] px-4 pb-16 pt-[88px] md:px-10">{children}</main>
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1360px] px-4 pb-16 pt-[88px] focus:outline-none md:px-10">
+          {children}
+        </main>
       )}
     </div>
   );

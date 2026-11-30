@@ -207,11 +207,16 @@ export function StaffSidebar({
       }
       if (e.key !== "Tab" || !drawerRef.current) return;
       const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      if (!drawerRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault();
         last.focus();
@@ -377,9 +382,9 @@ export function StaffSidebar({
                 type="button"
                 onClick={onToggleCollapse}
                 aria-label="Collapse sidebar"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-white/8 bg-white/6 text-white/45 transition hover:bg-white/12 hover:text-white cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-white/8 bg-white/6 text-white/60 transition hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
               >
-                <PanelLeftClose className="h-4 w-4" />
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
               </button>
             </LibraryTooltip>
           )}
@@ -390,7 +395,7 @@ export function StaffSidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close sidebar"
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/6 text-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/6 text-white/75 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -401,22 +406,23 @@ export function StaffSidebar({
         {!isCompact ? (
           <div className="relative px-3 pb-2 pt-3">
             <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-white/35" />
+              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-white/45" aria-hidden="true" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search for..."
-                className="w-full rounded-lg border border-white/8 bg-sidebar-deep py-1.5 pl-8 pr-7 text-xs text-white placeholder:text-white/35 focus:border-accent/40 focus:outline-none"
+                aria-label="Search navigation"
+                className="w-full rounded-lg border border-white/10 bg-sidebar-deep py-1.5 pl-8 pr-7 text-xs text-white placeholder:text-white/45 focus:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className="absolute right-2 text-white/40 hover:text-white cursor-pointer"
+                  className="absolute right-2 text-white/55 hover:text-white focus-visible:outline-2 focus-visible:outline-accent cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -424,7 +430,7 @@ export function StaffSidebar({
             {search.trim().length > 0 && (
               <div className="mt-1.5 max-h-56 overflow-y-auto rounded-lg border border-accent/15 bg-sidebar-deep shadow-lg">
                 {filteredSearch.length === 0 ? (
-                  <div className="px-3 py-2.5 text-center text-xs text-white/40">No matches</div>
+                  <div className="px-3 py-2.5 text-center text-xs text-white/55">No matches</div>
                 ) : (
                   filteredSearch.map((item) => (
                     <Link
@@ -434,11 +440,11 @@ export function StaffSidebar({
                         setSearch("");
                         if (isMobile) onCloseMobile();
                       }}
-                      className="flex items-center justify-between border-b border-white/5 px-3 py-2 text-xs text-white/75 transition last:border-b-0 hover:bg-accent/12 hover:text-white"
+                      className="flex items-center justify-between border-b border-white/5 px-3 py-2 text-xs text-white/80 transition last:border-b-0 hover:bg-accent/12 hover:text-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent"
                     >
                       <span>{item.label}</span>
                       {item.parent && (
-                        <span className="text-[0.65rem] text-white/35">{item.parent}</span>
+                        <span className="text-[0.65rem] text-white/45">{item.parent}</span>
                       )}
                     </Link>
                   ))
@@ -453,9 +459,9 @@ export function StaffSidebar({
                 type="button"
                 onClick={onToggleCollapse}
                 aria-label="Expand sidebar"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/8 bg-white/6 text-white/55 transition hover:bg-white/12 hover:text-white cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/8 bg-white/6 text-white/65 transition hover:bg-white/12 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
               >
-                <PanelLeftOpen className="h-4 w-4" />
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
               </button>
             </LibraryTooltip>
           </div>
@@ -463,7 +469,7 @@ export function StaffSidebar({
 
         {/* Navigation Links */}
         {isAdmin ? (
-          <nav className="flex-1 overflow-y-auto px-2.5 py-2">
+          <nav className="flex-1 overflow-y-auto px-2.5 py-2" aria-label="Admin navigation">
             {/* Main */}
             <div className="mb-3">
               {!isCompact && (
@@ -492,6 +498,8 @@ export function StaffSidebar({
                   const btnEl = (
                     <button
                       type="button"
+                      aria-expanded={!isCompact ? isOpen : undefined}
+                      aria-label={isCompact ? group.label : undefined}
                       onClick={() => {
                         if (isCompact) {
                           onToggleCollapse();
@@ -501,11 +509,11 @@ export function StaffSidebar({
                         setOpenGroup((prev) => (prev === group.id ? "" : group.id));
                       }}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition cursor-pointer",
+                        "flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer",
                         isCompact && "justify-center px-0 py-2.5",
                         hasActiveChild
                           ? "bg-accent/15 text-accent"
-                          : "text-white/65 hover:bg-white/6 hover:text-white"
+                          : "text-white/70 hover:bg-white/6 hover:text-white"
                       )}
                     >
                       <GroupIcon className="h-4 w-4 shrink-0" />
@@ -597,6 +605,8 @@ export function StaffSidebar({
                   const btnEl = (
                     <button
                       type="button"
+                      aria-expanded={!isCompact ? isOpen : undefined}
+                      aria-label={isCompact ? group.label : undefined}
                       onClick={() => {
                         if (isCompact) {
                           onToggleCollapse();
@@ -606,11 +616,11 @@ export function StaffSidebar({
                         setOpenGroup((prev) => (prev === group.id ? "" : group.id));
                       }}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition cursor-pointer",
+                        "flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer",
                         isCompact && "justify-center px-0 py-2.5",
                         hasActiveChild
                           ? "bg-accent/15 text-accent"
-                          : "text-white/65 hover:bg-white/6 hover:text-white"
+                          : "text-white/70 hover:bg-white/6 hover:text-white"
                       )}
                     >
                       <GroupIcon className="h-4 w-4 shrink-0" />
@@ -680,15 +690,16 @@ export function StaffSidebar({
                       key={item.href}
                       href={item.href}
                       onClick={isMobile ? onCloseMobile : undefined}
+                      aria-label={isCompact ? item.label : undefined}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition",
+                        "flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                         isCompact && "justify-center px-0 py-2.5",
                         isActive
                           ? "bg-accent/15 text-accent"
-                          : "text-white/65 hover:bg-white/6 hover:text-white"
+                          : "text-white/70 hover:bg-white/6 hover:text-white"
                       )}
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
                       {!isCompact && showBadge && (
                         <span className="rounded bg-danger px-1.5 py-0.5 text-[0.6rem] font-bold text-white">

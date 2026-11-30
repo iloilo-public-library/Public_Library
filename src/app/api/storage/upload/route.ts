@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getServerSession } from "@/lib/auth/session";
-import { isStaffRole, verifyRepositoryActor } from "@/lib/auth/rbac";
+import { isStaffRole, requireSession, verifyRepositoryActor } from "@/lib/auth/rbac";
 import { STAFF_ROLES } from "@/config/constants";
 import { enforceRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { RateLimitError, toErrorResponse } from "@/lib/errors";
@@ -14,12 +13,11 @@ import { recordErrorLog } from "@/lib/audit/error-logger";
 const folderSchema = z.enum(["book-covers", "event-banners", "card-photos", "valid-ids"]);
 
 export async function POST(request: Request) {
-  const session = await getServerSession();
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, error: "Unauthorized — please sign in first." },
-      { status: 401 }
-    );
+  let session;
+  try {
+    session = await requireSession();
+  } catch (err) {
+    return toErrorResponse(err);
   }
 
   let formData: FormData;

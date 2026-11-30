@@ -84,20 +84,67 @@ export async function touchSessionActivity(
   }
 }
 
-export async function requireSession(): Promise<SessionPayload> {
+/**
+ * Fails closed unless the given sessionToken maps to an active (non-logged-out) row
+ * in `login_sessions` for `userId`.
+ */
+async function assertActiveLoginSession(
+  supabase: SupabaseClient,
+  userId: number,
+  sessionToken: string
+): Promise<void> {
+  if (!sessionToken || !sessionToken.trim()) {
+    throw new UnauthorizedError("Unauthorized — session has been terminated or expired.");
+  }
+
+  const { data: sessionRows, error: sessionError } = await supabase
+    .from("login_sessions")
+    .select("id, logout_at")
+    .eq("user_id", userId)
+    .eq("session_token", sessionToken)
+    .limit(1);
+
+  if (sessionError) {
+    throw new UnauthorizedError("Unauthorized — unable to verify active session.");
+  }
+
+  const activeRow = Array.isArray(sessionRows) ? sessionRows[0] : null;
+  if (!activeRow || activeRow.logout_at !== null) {
+    throw new UnauthorizedError("Unauthorized — session has been terminated or expired.");
+  }
+}
+
+export async function requireSession(
+  supabaseClient?: SupabaseClient
+): Promise<SessionPayload> {
   const session = await getServerSession();
-  if (!session) {
+  if (!session || !session.sessionToken) {
     throw new UnauthorizedError("Unauthorized — please log in.");
   }
-  void touchSessionActivity(session);
+
+  let supabase = supabaseClient;
+  if (!supabase) {
+    if (!getSupabaseSecretKey()) {
+      throw new UnauthorizedError("Unauthorized — unable to verify active session.");
+    }
+    try {
+      supabase = createSupabaseServerClient(true);
+    } catch {
+      throw new UnauthorizedError("Unauthorized — unable to verify active session.");
+    }
+  }
+
+  await assertActiveLoginSession(supabase, session.userId, session.sessionToken);
+  void touchSessionActivity(session, supabase);
   return session;
 }
 
 export async function requireRole(
   allowedRoles: readonly UserRole[],
-  forbiddenMessage = "Forbidden — insufficient permissions."
+  forbiddenMessage = "Forbidden — insufficient permissions.",
+  supabaseClient?: SupabaseClient
 ): Promise<SessionPayload> {
-  const session = await requireSession();
+  const session = await requireSession(supabaseClient);
   if (!allowedRoles.includes(session.role)) {
     throw new ForbiddenError(forbiddenMessage);
   }
@@ -149,22 +196,8 @@ export async function verifyRepositoryActor(
     throw new ForbiddenError("Forbidden — insufficient permissions.");
   }
 
-  if (sessionToken) {
-    const { data: sessionRows, error: sessionError } = await supabase
-      .from("login_sessions")
-      .select("id, logout_at")
-      .eq("user_id", actorId)
-      .eq("session_token", sessionToken)
-      .limit(1);
-
-    if (sessionError) {
-      throw new UnauthorizedError("Unauthorized — unable to verify active session.");
-    }
-
-    const activeRow = Array.isArray(sessionRows) ? sessionRows[0] : null;
-    if (!activeRow || activeRow.logout_at !== null) {
-      throw new UnauthorizedError("Unauthorized — session has been terminated or expired.");
-    }
+  if (sessionToken !== undefined && sessionToken !== null) {
+    await assertActiveLoginSession(supabase, actorId, sessionToken);
   }
 
   // Enforce emergency lockdown & maintenance mode at the repository layer (admins always pass)

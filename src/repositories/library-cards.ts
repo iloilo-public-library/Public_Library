@@ -321,6 +321,22 @@ export async function renewLibraryCardAtomically(
   }
 
   if (existingCard.card_type_category === "member" && existingCard.user_id) {
+    const { data: member, error: memberErr } = await supabase
+      .from("users")
+      .select("id, is_active, is_approved")
+      .eq("id", Number(existingCard.user_id))
+      .maybeSingle();
+
+    if (memberErr || !member) {
+      throw new AdminMutationError("Member account was not found.", 404);
+    }
+    if (!member.is_active) {
+      throw new AdminMutationError("Member account is inactive and cannot renew loans.", 403);
+    }
+    if (!member.is_approved) {
+      throw new AdminMutationError("Member account is pending approval and cannot renew loans.", 403);
+    }
+
     const { storedUnpaid, pendingReplacementCount } = await computeMemberUnpaidFineBalance(
       supabase,
       Number(existingCard.user_id),
@@ -514,8 +530,19 @@ async function resolveBookSnapshots(
       .select("book_id, shelf_location")
       .in("book_id", uniqueIds),
     requestedCopyIds.length > 0
-      ? supabase.from("book_copies").select("id, shelf_location").in("id", requestedCopyIds)
-      : Promise.resolve({ data: [] as Array<{ id: number; shelf_location?: unknown }>, error: null }),
+      ? supabase
+          .from("book_copies")
+          .select("id, condition, circulation_status, shelf_location")
+          .in("id", requestedCopyIds)
+      : Promise.resolve({
+          data: [] as Array<{
+            id: number;
+            condition?: unknown;
+            circulation_status?: unknown;
+            shelf_location?: unknown;
+          }>,
+          error: null,
+        }),
   ]);
 
   if (booksRes.error) {
@@ -551,8 +578,14 @@ async function resolveBookSnapshots(
   }
 
   const copyShelfById = new Map<number, string>();
+  const copyStateById = new Map<number, { condition: string; circulation_status: string }>();
   for (const cp of copiesRes.data ?? []) {
-    copyShelfById.set(Number(cp.id), String(cp.shelf_location ?? ""));
+    const cid = Number(cp.id);
+    copyShelfById.set(cid, String(cp.shelf_location ?? ""));
+    copyStateById.set(cid, {
+      condition: String(cp.condition ?? "Good"),
+      circulation_status: String(cp.circulation_status ?? "Available"),
+    });
   }
 
   const snapshots: BookSnapshot[] = [];
@@ -560,6 +593,23 @@ async function resolveBookSnapshots(
     const b = bookMap.get(req.id);
     if (!b) {
       throw new AdminMutationError(`Book #${req.id} was not found.`, 404);
+    }
+    if (req.copy_id) {
+      const copyState = copyStateById.get(req.copy_id);
+      if (copyState) {
+        if (copyState.circulation_status !== "Available") {
+          throw new AdminMutationError(
+            "Requested book copy is not available for borrowing.",
+            409
+          );
+        }
+        if (copyState.condition !== "Good" && copyState.condition !== "Fair") {
+          throw new AdminMutationError(
+            "Requested book copy is in unusable condition and cannot be borrowed.",
+            409
+          );
+        }
+      }
     }
     const title = safeDecryptData(b.title);
     const category = safeDecryptData(b.category);
@@ -628,6 +678,17 @@ export async function claimCopyAtomically(
       if (!rpcRes.error && rpcRes.data) {
         const row = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
         if (row && row.claimed_copy_id) {
+          const copiesTable =
+            typeof supabase.from === "function" ? supabase.from("book_copies") : null;
+          if (copiesTable && typeof copiesTable.select === "function") {
+            const { data: hasCopies } = await copiesTable
+              .select("id")
+              .eq("book_id", params.bookId)
+              .limit(1);
+            if (hasCopies && hasCopies.length > 0) {
+              await recomputeBookInventoryCounts(supabase, params.bookId);
+            }
+          }
           return {
             copyId: Number(row.claimed_copy_id),
             cardBookId: row.card_book_id ? Number(row.card_book_id) : null,
@@ -682,7 +743,7 @@ export async function claimCopyAtomically(
  * Postgres RPC `borrow_card_books_atomic` when available, with full rollback of
  * claimed copies, inserted loan rows, and legacy `book_inventory` decrements.
  */
-async function borrowSnapshotsAtomically(
+export async function borrowSnapshotsAtomically(
   supabase: SupabaseClient,
   cardId: number,
   snapshots: BookSnapshot[],
@@ -715,13 +776,16 @@ async function borrowSnapshotsAtomically(
         const rows = Array.isArray(rpcRes.data) ? rpcRes.data : [rpcRes.data];
         usedMultiRpc = true;
         for (const bookId of touchedBookIds) {
-          const { data: hasCopies } = await supabase
-            .from("book_copies")
-            .select("id")
-            .eq("book_id", bookId)
-            .limit(1);
-          if (hasCopies && hasCopies.length > 0) {
-            await recomputeBookInventoryCounts(supabase, bookId);
+          const copiesTable =
+            typeof supabase.from === "function" ? supabase.from("book_copies") : null;
+          if (copiesTable && typeof copiesTable.select === "function") {
+            const { data: hasCopies } = await copiesTable
+              .select("id")
+              .eq("book_id", bookId)
+              .limit(1);
+            if (hasCopies && hasCopies.length > 0) {
+              await recomputeBookInventoryCounts(supabase, bookId);
+            }
           }
         }
         return {
@@ -735,6 +799,9 @@ async function borrowSnapshotsAtomically(
       if (rpcRes.error) {
         const msg = String(rpcRes.error.message ?? "");
         const code = String(rpcRes.error.code ?? "");
+        if (code === "P0001" && /INVALID_BORROW_ITEMS/i.test(msg)) {
+          throw new AdminMutationError("Invalid borrow items payload.", 400);
+        }
         if (code === "P0001" && /REPLACEMENT_PENDING/i.test(msg)) {
           throw new AdminMutationError(
             "Member has pending book replacement(s) blocking new borrows until resolved.",
@@ -753,190 +820,35 @@ async function borrowSnapshotsAtomically(
             409
           );
         }
-        if (code === "P0001" && /COPY_NOT_AVAILABLE/i.test(msg)) {
+        if ((code === "P0001" && /COPY_NOT_AVAILABLE/i.test(msg)) || /COPY_NOT_AVAILABLE/i.test(msg)) {
           throw new AdminMutationError(
             "Requested book copy is not available or not in borrowable condition.",
             409
           );
         }
-        if (code !== "42883" && code !== "PGRST202" && !/function .* does not exist/i.test(msg)) {
-          throw mapDatabaseError(rpcRes.error, "Failed to borrow copies.");
-        }
+        // Atomic RPC is required — fail closed instead of falling back to non-atomic split writes
+        throw mapDatabaseError(
+          rpcRes.error,
+          "Atomic borrow RPC failed; checkout requires atomic RPC."
+        );
       }
     } catch (err) {
       if (err instanceof AdminMutationError || err instanceof AppError) throw err;
+      throw mapDatabaseError(
+        err,
+        "Atomic borrow RPC unavailable; checkout requires atomic RPC."
+      );
     }
     if (usedMultiRpc) {
       return { claimedCopyIds: [], touchedBookIds: Array.from(touchedBookIds) };
     }
   }
 
-  const claimedCopyIds: number[] = [];
-  const insertedLcbIds: number[] = [];
-  const decrementedInventory: Array<{ id: number; qty: number }> = [];
-
-  const rollbackClaimed = async () => {
-    if (claimedCopyIds.length > 0) {
-      await supabase
-        .from("book_copies")
-        .update({ circulation_status: "Available" })
-        .in("id", claimedCopyIds);
-    }
-    for (const invEntry of decrementedInventory) {
-      const { data: invNow } = await supabase
-        .from("book_inventory")
-        .select("id, available_copies")
-        .eq("id", invEntry.id)
-        .maybeSingle();
-      if (invNow) {
-        await supabase
-          .from("book_inventory")
-          .update({ available_copies: Number(invNow.available_copies ?? 0) + invEntry.qty })
-          .eq("id", invEntry.id);
-      }
-    }
-    if (insertedLcbIds.length > 0) {
-      await supabase.from("library_card_books").delete().in("id", insertedLcbIds);
-    }
-  };
-
-  try {
-    for (const s of snapshots) {
-      touchedBookIds.add(s.book_id);
-
-      if (s.copy_id) {
-        const res = await claimCopyAtomically(supabase, {
-          cardId,
-          bookId: s.book_id,
-          copyId: s.copy_id,
-          bookTitle: s.title,
-          bookAuthor: s.author,
-          bookIsbn: s.isbn,
-        });
-        claimedCopyIds.push(s.copy_id);
-        if (res.cardBookId) insertedLcbIds.push(res.cardBookId);
-        continue;
-      }
-
-      // Check whether this book has tracked rows in book_copies
-      const { data: anyCopies } = await supabase
-        .from("book_copies")
-        .select("id, circulation_status, condition")
-        .eq("book_id", s.book_id)
-        .order("copy_number", { ascending: true })
-        .limit(500);
-
-      if (anyCopies && anyCopies.length > 0) {
-        const availableCandidates = anyCopies.filter((c) => {
-          const statusOk = String(c.circulation_status) === "Available";
-          const cond = String(c.condition ?? "Good");
-          const condOk = cond === "Good" || cond === "Fair";
-          return statusOk && condOk;
-        });
-        if (availableCandidates.length < s.qty) {
-          throw new AdminMutationError(
-            `Only ${availableCandidates.length} available copy/copies in Good/Fair condition left for "${s.title}".`,
-            409
-          );
-        }
-
-        let claimedForBook = 0;
-        for (const cand of availableCandidates) {
-          if (claimedForBook >= s.qty) break;
-          try {
-            const res = await claimCopyAtomically(supabase, {
-              cardId,
-              bookId: s.book_id,
-              copyId: Number(cand.id),
-              bookTitle: s.title,
-              bookAuthor: s.author,
-              bookIsbn: s.isbn,
-            });
-            claimedCopyIds.push(Number(cand.id));
-            if (res.cardBookId) insertedLcbIds.push(res.cardBookId);
-            claimedForBook++;
-          } catch (err) {
-            if (err instanceof AdminMutationError && err.status === 409) {
-              // Another concurrent request took this copy — try the next available copy
-              continue;
-            }
-            throw err;
-          }
-        }
-
-        if (claimedForBook < s.qty) {
-          throw new AdminMutationError(
-            `Insufficient available copies for "${s.title}" — another borrow completed concurrently.`,
-            409
-          );
-        }
-      } else {
-        // Legacy fallback when a book has no rows in book_copies yet
-        const { data: inv } = await supabase
-          .from("book_inventory")
-          .select("id, available_copies")
-          .eq("book_id", s.book_id)
-          .maybeSingle();
-
-        const currentAvail = Number(inv?.available_copies ?? 0);
-        if (!inv || currentAvail < s.qty) {
-          throw new AdminMutationError(
-            `Only ${currentAvail} available copy/copies left for "${s.title}".`,
-            409
-          );
-        }
-
-        const { data: updatedInv } = await supabase
-          .from("book_inventory")
-          .update({ available_copies: Math.max(0, currentAvail - s.qty) })
-          .eq("id", inv.id)
-          .eq("available_copies", currentAvail)
-          .select("id")
-          .maybeSingle();
-        if (!updatedInv) {
-          throw new AdminMutationError(
-            `Inventory changed concurrently for "${s.title}". Please retry.`,
-            409
-          );
-        }
-        decrementedInventory.push({ id: Number(inv.id), qty: s.qty });
-
-        const { data: lcbRow, error: lcbErr } = await supabase
-          .from("library_card_books")
-          .insert({
-            card_id: cardId,
-            book_id: s.book_id,
-            book_title: s.title,
-            book_author: s.author,
-            book_isbn: s.isbn,
-            quantity: s.qty,
-            loan_status: "borrowed",
-          })
-          .select("id")
-          .maybeSingle();
-        if (lcbErr) {
-          throw mapDatabaseError(lcbErr, "Failed to record borrowed book.");
-        }
-        if (lcbRow?.id) insertedLcbIds.push(Number(lcbRow.id));
-      }
-    }
-  } catch (err) {
-    await rollbackClaimed();
-    throw err;
-  }
-
-  for (const bookId of touchedBookIds) {
-    const { data: hasCopies } = await supabase
-      .from("book_copies")
-      .select("id")
-      .eq("book_id", bookId)
-      .limit(1);
-    if (hasCopies && hasCopies.length > 0) {
-      await recomputeBookInventoryCounts(supabase, bookId);
-    }
-  }
-
-  return { claimedCopyIds, touchedBookIds: Array.from(touchedBookIds) };
+  // Fail closed — never fall back to non-atomic client-side split writes
+  throw new AdminMutationError(
+    "Atomic borrow RPC is required for checkout; migration 017 not applied.",
+    503
+  );
 }
 
 /**
@@ -1066,7 +978,8 @@ export async function queryLibraryCards(
   let cardBooksQuery = supabase.from("library_card_books").select(cardBooksFullSelect);
   let returnsQuery = supabase
     .from("book_returns")
-    .select("id, card_id, return_date, overdue_days, fine_amount, fine_paid, fine_waived");
+    .select("id, card_id, return_date, overdue_days, fine_amount, fine_paid, fine_waived")
+    .order("id", { ascending: true });
 
   if (singleId !== undefined) {
     cardsQuery = cardsQuery.eq("id", singleId).limit(1);
@@ -1393,7 +1306,9 @@ export async function mutateLibraryCards(
       await supabase
         .from("book_copies")
         .update({ circulation_status: "Available" })
-        .in("id", activeCopyIds);
+        .in("id", activeCopyIds)
+        .eq("circulation_status", "Borrowed")
+        .in("condition", ["Good", "Fair"]);
     }
 
     const { error } = await supabase.from("library_cards").delete().eq("id", id);
@@ -1725,21 +1640,17 @@ export async function mutateLibraryCards(
       throw new AdminMutationError("Return quantity must be greater than zero.", 400);
     }
 
-    // Server-side overdue fine computation in Asia/Manila (never trust client, no flat incident fees)
-    const holidayDates = await loadLibraryHolidayDateSet(supabase);
-    const overdueDays = computeOverdueDays(existingCard.date_return, returnDate, holidayDates);
-    const totalQtyReturned = itemsToReturn.reduce((sum, it) => sum + it.qtyReturned, 0);
-    const overdueFine = computeOverdueFine(overdueDays, Math.max(1, totalQtyReturned));
-    const fineAmount = overdueFine;
     const nowIso = new Date().toISOString();
-
-    // Use atomic RPC for return processing
     const itemsJson = itemsToReturn.map(({ cb, qtyReturned, returnCondition, conditionNotes }) => ({
       card_book_id: cb.id,
       qty_returned: qtyReturned,
       return_condition: returnCondition,
       condition_notes: conditionNotes ?? "",
     }));
+
+    if (typeof supabase.rpc !== "function") {
+      throw new AdminMutationError("Atomic return RPC is required; migration 019 not applied.", 503);
+    }
 
     const { data: rpcResult, error: rpcError } = await supabase.rpc(
       "process_book_return_atomic",
@@ -1755,17 +1666,14 @@ export async function mutateLibraryCards(
     if (rpcError) {
       const msg = String(rpcError.message ?? "");
       const code = String(rpcError.code ?? "");
-      if (code === "P0001" || /LOAN_NOT_FOUND/i.test(msg)) {
+      if (code === "P0001" && /LOAN_NOT_FOUND/i.test(msg)) {
         throw new AdminMutationError("One or more loan records not found for return.", 404);
       }
       if (code === "23505" || /ALREADY_RETURNED|DUPLICATE_RETURN/i.test(msg)) {
         throw new AdminMutationError("One or more items already returned.", 409);
       }
       if (code === "23514" || /INVENTORY_CONSTRAINT_VIOLATION/i.test(msg)) {
-        throw new AdminMutationError(
-          "Inventory constraint violation during return.",
-          400
-        );
+        throw new AdminMutationError("Inventory constraint violation during return.", 400);
       }
       if (code === "23503" || /FK_VIOLATION/i.test(msg)) {
         throw new AdminMutationError("Return failed due to foreign key constraint.", 400);
@@ -1774,13 +1682,17 @@ export async function mutateLibraryCards(
     }
 
     const result = rpcResult as Record<string, unknown>;
+    const backdateAudit = isBackdated
+      ? ` backdated=true return_date=${returnDate} backdate_reason=${JSON.stringify(backdateReason)}`
+      : "";
+
     return {
       ok: true,
       returnId: result.return_id as number,
       return_id: result.return_id as number,
       overdue_days: result.overdue_days as number,
       fine_amount: result.fine_amount as number,
-      audit_details: result.audit_details as string,
+      audit_details: `${result.audit_details as string}${backdateAudit}`,
     };
   }
 
@@ -2633,6 +2545,23 @@ export async function mutateLibraryCards(
           ? Number(existingCard.user_id)
           : null;
 
+      if (memberUid) {
+        const { data: member, error: memberErr } = await supabase
+          .from("users")
+          .select("id, is_active, is_approved")
+          .eq("id", memberUid)
+          .maybeSingle();
+        if (memberErr || !member) {
+          throw new AdminMutationError("Selected member account was not found.", 404);
+        }
+        if (!member.is_active) {
+          throw new AdminMutationError("Member account is inactive and cannot borrow books.", 403);
+        }
+        if (!member.is_approved) {
+          throw new AdminMutationError("Member account is pending approval and cannot borrow books.", 403);
+        }
+      }
+
       // Claim new copies BEFORE deleting/releasing old loans so failure preserves existing state
       await borrowSnapshotsAtomically(supabase, id, snapshots, { userId: memberUid });
 
@@ -2644,7 +2573,8 @@ export async function mutateLibraryCards(
           .from("book_copies")
           .update({ circulation_status: "Available" })
           .in("id", oldActiveCopyIds)
-          .eq("circulation_status", "Borrowed");
+          .eq("circulation_status", "Borrowed")
+          .in("condition", ["Good", "Fair"]);
       }
 
       if (oldLcbIds.length > 0) {
@@ -2696,10 +2626,14 @@ export async function mutateLibraryCards(
       if (error) throw mapDatabaseError(error, "Failed to update library card.");
     }
 
+    const dueOverrideAudit = updateFields.date_return
+      ? ` date_return=${String(updateFields.date_return)}`
+      : "";
+
     return {
       ok: true,
       id,
-      audit_details: `action=update_library_card card_id=${id}`,
+      audit_details: `action=update_library_card card_id=${id}${dueOverrideAudit}`,
     };
   }
 

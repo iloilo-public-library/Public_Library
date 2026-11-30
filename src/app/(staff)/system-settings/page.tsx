@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -17,10 +17,12 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Scale,
   Settings,
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Unlock,
   Users,
   Wrench,
   X,
@@ -64,6 +66,45 @@ const SCHEDULE_OPTIONS: { value: string; label: string }[] = [
   { value: "off", label: "Off" },
 ];
 
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "maintenance", label: "Maintenance" },
+  { id: "lockdown", label: "Emergency" },
+  { id: "backup", label: "Backup" },
+];
+
+// Placeholder policy schedule until backend retention/purge endpoints are implemented
+const RETENTION_WINDOWS: {
+  id: string;
+  category: string;
+  windowLabel: string;
+  basis: string;
+}[] = [
+  {
+    id: "circulation",
+    category: "Borrow & Return Records",
+    windowLabel: "5 Years",
+    basis: "LGU financial & audit archive",
+  },
+  {
+    id: "audit_logs",
+    category: "Audit & Security Logs",
+    windowLabel: "1 Year",
+    basis: "Incident & compliance traceability",
+  },
+  {
+    id: "backup_logs",
+    category: "Backup Snapshots & Logs",
+    windowLabel: "90 Days",
+    basis: "Operational recovery window",
+  },
+  {
+    id: "search_history",
+    category: "Patron Search History",
+    windowLabel: "90 Days",
+    basis: "RA 10173 data minimization",
+  },
+];
+
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "—";
   if (bytes < 1024) return `${bytes} B`;
@@ -89,7 +130,56 @@ export default function SystemSettingsPage() {
   const [backingUp, setBackingUp] = useState(false);
   const [confirmLockModal, setConfirmLockModal] = useState<boolean>(false);
   const [pendingLockState, setPendingLockState] = useState<boolean | null>(null);
+  const [legalHoldActive, setLegalHoldActive] = useState<boolean>(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+  const lockModalRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!confirmLockModal) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    lockModalRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) {
+        e.preventDefault();
+        setConfirmLockModal(false);
+        setPendingLockState(null);
+        return;
+      }
+      if (e.key === "Tab" && lockModalRef.current) {
+        const focusable = lockModalRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (
+          !lockModalRef.current.contains(document.activeElement) ||
+          document.activeElement === lockModalRef.current
+        ) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      prevFocused?.focus();
+    };
+  }, [confirmLockModal, saving]);
 
   useEffect(() => {
     if (!data?.settings) return;
@@ -262,59 +352,88 @@ export default function SystemSettingsPage() {
       <div
         role="tablist"
         aria-label="System settings tabs"
+        onKeyDown={(e) => {
+          const idx = SETTINGS_TABS.findIndex((t) => t.id === activeTab);
+          if (idx === -1) return;
+          let nextIdx: number | null = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % SETTINGS_TABS.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = SETTINGS_TABS.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            const nextTab = SETTINGS_TABS[nextIdx].id;
+            setActiveTab(nextTab);
+            document.getElementById(`ss-tab-${nextTab}`)?.focus();
+          }
+        }}
         className="mb-6 flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-white/4 p-1.5"
       >
         <button
+          id="ss-tab-maintenance"
           type="button"
           role="tab"
           aria-selected={activeTab === "maintenance"}
+          aria-controls="ss-panel-maintenance"
+          tabIndex={activeTab === "maintenance" ? 0 : -1}
           onClick={() => setActiveTab("maintenance")}
-          className={`flex flex-1 min-w-[110px] items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
+          className={`flex min-h-[44px] flex-1 min-w-[110px] items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer ${
             activeTab === "maintenance"
               ? "bg-accent/18 text-accent"
               : "text-tl/70 hover:bg-white/6 hover:text-white"
           }`}
         >
-          <Wrench className="h-3.5 w-3.5" />
+          <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Maintenance</span>
-          {maintenanceEnabled && <span className="h-2 w-2 rounded-full bg-warn" />}
+          {maintenanceEnabled && <span className="h-2 w-2 rounded-full bg-warn" aria-hidden="true" />}
         </button>
 
         <button
+          id="ss-tab-lockdown"
           type="button"
           role="tab"
           aria-selected={activeTab === "lockdown"}
+          aria-controls="ss-panel-lockdown"
+          tabIndex={activeTab === "lockdown" ? 0 : -1}
           onClick={() => setActiveTab("lockdown")}
-          className={`flex flex-1 min-w-[110px] items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
+          className={`flex min-h-[44px] flex-1 min-w-[110px] items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer ${
             activeTab === "lockdown"
               ? "bg-accent/18 text-accent"
               : "text-tl/70 hover:bg-white/6 hover:text-white"
           }`}
         >
-          <Lock className="h-3.5 w-3.5" />
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Emergency</span>
-          {lockdownEnabled && <span className="h-2 w-2 rounded-full bg-danger" />}
+          {lockdownEnabled && <span className="h-2 w-2 rounded-full bg-danger" aria-hidden="true" />}
         </button>
 
         <button
+          id="ss-tab-backup"
           type="button"
           role="tab"
           aria-selected={activeTab === "backup"}
+          aria-controls="ss-panel-backup"
+          tabIndex={activeTab === "backup" ? 0 : -1}
           onClick={() => setActiveTab("backup")}
-          className={`flex flex-1 min-w-[110px] items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
+          className={`flex min-h-[44px] flex-1 min-w-[110px] items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer ${
             activeTab === "backup"
               ? "bg-accent/18 text-accent"
               : "text-tl/70 hover:bg-white/6 hover:text-white"
           }`}
         >
-          <Archive className="h-3.5 w-3.5" />
-          <span>Backup</span>
+          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Backup &amp; Retention</span>
         </button>
       </div>
 
       {/* TAB 1: MAINTENANCE */}
       {activeTab === "maintenance" && (
-        <div className="rounded-2xl border border-white/10 bg-card-glass overflow-hidden">
+        <div
+          id="ss-panel-maintenance"
+          role="tabpanel"
+          aria-labelledby="ss-tab-maintenance"
+          className="rounded-2xl border border-white/10 bg-card-glass overflow-hidden"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 px-6 py-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
@@ -365,16 +484,20 @@ export default function SystemSettingsPage() {
 
             {/* Message + Preview */}
             <div>
-              <label className="mb-2 block font-mono text-[0.68rem] font-bold uppercase tracking-wider text-accent/75">
+              <label
+                htmlFor="ss-maint-msg"
+                className="mb-2 block font-mono text-[0.68rem] font-bold uppercase tracking-wider text-accent/75"
+              >
                 Maintenance Page Message
               </label>
               <textarea
+                id="ss-maint-msg"
                 rows={3}
                 maxLength={300}
                 value={maintenanceMessage}
                 onChange={(e) => setMaintenanceMessage(e.target.value)}
                 placeholder="e.g. The library system is currently under maintenance."
-                className="w-full rounded-xl border border-white/12 bg-bg1/80 px-3.5 py-2.5 text-xs text-white placeholder:text-tl/45 focus:border-accent/55 focus:outline-none"
+                className="w-full rounded-xl border border-white/12 bg-bg1/80 px-3.5 py-2.5 text-xs text-white placeholder:text-tl/45 focus:border-accent/55 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               />
               <div className="mt-1 text-right font-mono text-[0.7rem] text-tl/50">
                 {maintenanceMessage.length} / 300
@@ -548,7 +671,12 @@ export default function SystemSettingsPage() {
 
       {/* TAB 2: EMERGENCY */}
       {activeTab === "lockdown" && (
-        <div className="space-y-5">
+        <div
+          id="ss-panel-lockdown"
+          role="tabpanel"
+          aria-labelledby="ss-tab-lockdown"
+          className="space-y-5"
+        >
           <div className="rounded-2xl border border-danger/25 bg-card-glass overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-danger/15 px-6 py-4">
               <div className="flex items-center gap-3">
@@ -682,9 +810,14 @@ export default function SystemSettingsPage() {
         </div>
       )}
 
-      {/* TAB 3: BACKUP */}
+      {/* TAB 3: BACKUP & RETENTION */}
       {activeTab === "backup" && (
-        <div className="space-y-5">
+        <div
+          id="ss-panel-backup"
+          role="tabpanel"
+          aria-labelledby="ss-tab-backup"
+          className="space-y-5"
+        >
           {/* System Backup Card */}
           <div className="rounded-2xl border border-white/10 bg-card-glass overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 px-6 py-4">
@@ -760,11 +893,22 @@ export default function SystemSettingsPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled
-                  title="Clear Log History is not available yet"
+                  disabled={legalHoldActive || true}
+                  aria-disabled="true"
+                  title={
+                    legalHoldActive
+                      ? "Locked while Legal Hold is active (Not available yet)"
+                      : "Clear Log History is not available yet"
+                  }
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Clear Log History (Not available yet)
+                  {legalHoldActive ? (
+                    <Lock className="h-3.5 w-3.5 text-warn" aria-hidden="true" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {legalHoldActive
+                    ? "Clear Log History (Locked by Legal Hold · Not available yet)"
+                    : "Clear Log History (Not available yet)"}
                 </Button>
               </div>
             </div>
@@ -866,6 +1010,145 @@ export default function SystemSettingsPage() {
             </div>
           </div>
 
+          {/* Data Retention & Legal Hold Card (Test 93) */}
+          <section
+            aria-labelledby="retention-legal-hold-title"
+            className="rounded-2xl border border-white/10 bg-card-glass overflow-hidden"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                    legalHoldActive
+                      ? "bg-warn/15 text-warn"
+                      : "bg-accent2/15 text-accent2"
+                  }`}
+                >
+                  <Scale className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 id="retention-legal-hold-title" className="text-sm font-bold text-white">
+                    Data Retention &amp; Legal Hold
+                  </h2>
+                  <p className="text-xs text-tl/75">
+                    Active retention windows and Legal Hold lock for destructive purge operations.
+                  </p>
+                </div>
+              </div>
+              <span
+                role="status"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.68rem] font-bold uppercase tracking-wider ${
+                  legalHoldActive
+                    ? "border border-warn/35 bg-warn/15 text-warn"
+                    : "border border-accent2/30 bg-accent2/12 text-accent2"
+                }`}
+              >
+                {legalHoldActive ? (
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Unlock className="h-3 w-3" aria-hidden="true" />
+                )}
+                {legalHoldActive ? "Legal Hold Active — Purge Locked" : "No Active Legal Hold"}
+              </span>
+            </div>
+
+            <div className="space-y-5 p-6">
+              {legalHoldActive && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-xs leading-relaxed text-warn"
+                >
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong>Legal Hold Active:</strong> Destructive purge actions (Purge Expired
+                    Records and Clear Log History) are locked and disabled to preserve records for
+                    compliance and audit review.
+                  </div>
+                </div>
+              )}
+
+              <label
+                htmlFor="ss-legal-hold-toggle"
+                className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/4 px-4 py-3 cursor-pointer"
+              >
+                <div>
+                  <div className="text-xs font-semibold text-white">
+                    Enforce Legal Hold Protection
+                  </div>
+                  <div className="mt-0.5 text-[0.74rem] text-tl/70">
+                    When enabled, all automated and manual data purge actions are locked. (Preview
+                    control — backend retention persistence not available yet.)
+                  </div>
+                </div>
+                <input
+                  id="ss-legal-hold-toggle"
+                  type="checkbox"
+                  checked={legalHoldActive}
+                  onChange={(e) => setLegalHoldActive(e.target.checked)}
+                  aria-label="Enforce Legal Hold Protection"
+                  className="h-4 w-4 shrink-0 accent-[var(--warn)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </label>
+
+              <div>
+                <div className="mb-2.5 font-mono text-[0.68rem] font-bold uppercase tracking-wider text-accent/80">
+                  Active Retention Windows
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {RETENTION_WINDOWS.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/4 p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-white">{item.category}</div>
+                        <div className="mt-0.5 text-[0.72rem] text-tl/70">{item.basis}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className="inline-flex rounded-full border border-accent/25 bg-accent/12 px-2.5 py-0.5 font-mono text-[0.68rem] font-bold text-accent">
+                          {item.windowLabel}
+                        </span>
+                        <div className="mt-1 text-[0.66rem] font-semibold text-tl/65">
+                          {legalHoldActive ? "Held (Purge Locked)" : "Retention Active"}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4">
+                <div className="flex items-center gap-2 text-xs text-tl/75">
+                  <Info className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <span>
+                    Purge execution requires backend retention APIs (not available yet).
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={legalHoldActive || true}
+                  aria-disabled="true"
+                  title={
+                    legalHoldActive
+                      ? "Purge Expired Records is locked while Legal Hold is active"
+                      : "Purge Expired Records is not available yet"
+                  }
+                >
+                  {legalHoldActive ? (
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {legalHoldActive
+                    ? "Purge Expired Records (Locked by Legal Hold · Not available yet)"
+                    : "Purge Expired Records (Not available yet)"}
+                </Button>
+              </div>
+            </div>
+          </section>
+
           {/* Backup Log Table */}
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-card-glass">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/8 px-6 py-4">
@@ -949,21 +1232,33 @@ export default function SystemSettingsPage() {
       {/* Confirmation Modal for Emergency Lockdown */}
       {confirmLockModal && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="lockdown-confirm-title"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) {
+              setConfirmLockModal(false);
+              setPendingLockState(null);
+            }
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md rounded-2xl border border-accent/25 bg-modal p-6 shadow-2xl">
+          <div
+            ref={lockModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lockdown-confirm-title"
+            aria-describedby="lockdown-confirm-desc"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border border-accent/25 bg-modal p-6 shadow-2xl focus:outline-none"
+          >
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-danger/15 text-danger">
-              <ShieldAlert className="h-5 w-5" />
+              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
             </div>
             <h3 id="lockdown-confirm-title" className="text-base font-bold text-white">
               {pendingLockState
                 ? "Activate Emergency Lockdown?"
                 : "Disable Emergency Lockdown?"}
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-tl/75">
+            <p id="lockdown-confirm-desc" className="mt-2 text-xs leading-relaxed text-tl/80">
               {pendingLockState
                 ? "This will immediately log out all librarians and members. They will not be able to log back in until lockdown is disabled. Admin access is unaffected. Are you sure you want to proceed?"
                 : "Disabling lockdown will restore normal login access for librarians and members. Are you sure you want to proceed?"}
@@ -973,15 +1268,16 @@ export default function SystemSettingsPage() {
                 type="button"
                 variant="secondary"
                 size="sm"
+                disabled={saving}
                 onClick={() => {
                   setConfirmLockModal(false);
                   setPendingLockState(null);
                 }}
               >
-                <X className="h-3.5 w-3.5" /> Cancel
+                <X className="h-3.5 w-3.5" aria-hidden="true" /> Cancel
               </Button>
-              <Button type="button" variant="danger" size="sm" onClick={executeLockdown}>
-                <Lock className="h-3.5 w-3.5" />
+              <Button type="button" variant="danger" size="sm" disabled={saving} onClick={executeLockdown}>
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                 {pendingLockState ? "Yes, Activate" : "Yes, Disable"}
               </Button>
             </div>

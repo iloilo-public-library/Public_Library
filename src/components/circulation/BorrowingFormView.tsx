@@ -178,6 +178,8 @@ export function BorrowingFormView({
   useEffect(() => {
     if (!confirmOpen) return;
     const prev = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     confirmModalRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -188,11 +190,16 @@ export function BorrowingFormView({
       }
       if (e.key === "Tab" && confirmModalRef.current) {
         const focusable = confirmModalRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         if (!focusable.length) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
+        if (!confirmModalRef.current.contains(document.activeElement) || document.activeElement === confirmModalRef.current) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+          return;
+        }
         if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
@@ -206,6 +213,7 @@ export function BorrowingFormView({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
       prev?.focus();
     };
   }, [confirmOpen, submitting]);
@@ -754,11 +762,33 @@ export function BorrowingFormView({
         )}
 
         {/* Mode Tabs */}
-        <div className="circ-tabs no-print" role="tablist" aria-label="Registration type">
+        <div
+          className="circ-tabs no-print"
+          role="tablist"
+          aria-label="Registration type"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
+              e.preventDefault();
+              const next =
+                e.key === "Home"
+                  ? "member"
+                  : e.key === "End"
+                    ? "borrower"
+                    : tab === "member"
+                      ? "borrower"
+                      : "member";
+              handleSwitchTab(next);
+              document.getElementById(next === "member" ? "bf-tab-member" : "bf-tab-borrower")?.focus();
+            }
+          }}
+        >
           <button
+            id="bf-tab-member"
             type="button"
             role="tab"
             aria-selected={tab === "member"}
+            aria-controls="bf-form-panel"
+            tabIndex={tab === "member" ? 0 : -1}
             className={`circ-tab-btn ${tab === "member" ? "active" : ""}`}
             onClick={() => handleSwitchTab("member")}
           >
@@ -766,9 +796,12 @@ export function BorrowingFormView({
             Member Form
           </button>
           <button
+            id="bf-tab-borrower"
             type="button"
             role="tab"
             aria-selected={tab === "borrower"}
+            aria-controls="bf-form-panel"
+            tabIndex={tab === "borrower" ? 0 : -1}
             className={`circ-tab-btn green ${tab === "borrower" ? "active" : ""}`}
             onClick={() => handleSwitchTab("borrower")}
           >
@@ -826,7 +859,13 @@ export function BorrowingFormView({
           </div>
         )}
 
-        <form onSubmit={handleOpenConfirm} className="no-print">
+        <form
+          id="bf-form-panel"
+          role="tabpanel"
+          aria-labelledby={tab === "member" ? "bf-tab-member" : "bf-tab-borrower"}
+          onSubmit={handleOpenConfirm}
+          className="no-print"
+        >
           <div className="circ-form-cols">
             {/* LEFT COLUMN */}
             <div>
@@ -848,8 +887,14 @@ export function BorrowingFormView({
                       <input
                         type="text"
                         role="combobox"
-                        aria-expanded={memberDropOpen}
+                        aria-expanded={memberDropOpen && debouncedMemberQ.length > 0}
                         aria-autocomplete="list"
+                        aria-controls="bf-member-listbox"
+                        aria-activedescendant={
+                          memberDropOpen && memberResults[memberHighlight]
+                            ? `bf-member-opt-${memberResults[memberHighlight].id}`
+                            : undefined
+                        }
                         aria-label="Search registered members by name"
                         value={memberQuery}
                         onChange={(e) => {
@@ -872,6 +917,7 @@ export function BorrowingFormView({
                             e.preventDefault();
                             handleSelectMember(memberResults[memberHighlight]);
                           } else if (e.key === "Escape") {
+                            e.preventDefault();
                             setMemberDropOpen(false);
                           }
                         }}
@@ -890,7 +936,7 @@ export function BorrowingFormView({
                     </div>
 
                     {memberDropOpen && debouncedMemberQ.length > 0 && (
-                      <div className="circ-drop" role="listbox" aria-label="Member search results">
+                      <div id="bf-member-listbox" className="circ-drop" role="listbox" aria-label="Member search results">
                         {memberLoading ? (
                           <div style={{ padding: 14, textAlign: "center", fontSize: "0.82rem", color: "var(--circ-accent)" }}>
                             Searching members…
@@ -903,6 +949,7 @@ export function BorrowingFormView({
                           memberResults.map((m, idx) => (
                             <button
                               key={m.id}
+                              id={`bf-member-opt-${m.id}`}
                               type="button"
                               role="option"
                               aria-selected={idx === memberHighlight}
@@ -1141,8 +1188,14 @@ export function BorrowingFormView({
                       ref={bookInputRef}
                       type="text"
                       role="combobox"
-                      aria-expanded={bookDropOpen}
+                      aria-expanded={bookDropOpen && debouncedBookQ.length > 0}
                       aria-autocomplete="list"
+                      aria-controls="bf-book-listbox"
+                      aria-activedescendant={
+                        bookDropOpen && filteredBooks[bookHighlight]
+                          ? `bf-book-opt-${filteredBooks[bookHighlight].id}`
+                          : undefined
+                      }
                       aria-label="Search books by ID, title, author, ISBN, or accession number"
                       value={bookQuery}
                       onChange={(e) => {
@@ -1193,6 +1246,7 @@ export function BorrowingFormView({
                           e.preventDefault();
                           setBookHighlight((i) => Math.max(0, i - 1));
                         } else if (e.key === "Escape") {
+                          e.preventDefault();
                           setBookDropOpen(false);
                         }
                       }}
@@ -1213,7 +1267,7 @@ export function BorrowingFormView({
                   </div>
 
                   {bookDropOpen && debouncedBookQ.length > 0 && (
-                    <div className="circ-drop" role="listbox" aria-label="Book search results">
+                    <div id="bf-book-listbox" className="circ-drop" role="listbox" aria-label="Book search results">
                       {booksLoading && filteredBooks.length === 0 ? (
                         <div style={{ padding: 14, textAlign: "center", fontSize: "0.82rem", color: "var(--circ-accent)" }}>
                           Searching books…
@@ -1236,8 +1290,10 @@ export function BorrowingFormView({
                           return (
                             <div
                               key={b.id}
+                              id={`bf-book-opt-${b.id}`}
                               role="option"
                               aria-selected={idx === bookHighlight}
+                              aria-disabled={outOfStock}
                               className={`circ-drop-item ${idx === bookHighlight ? "highlighted" : ""}`}
                               style={{ flexDirection: "column", alignItems: "stretch", gap: 6, cursor: outOfStock ? "not-allowed" : "pointer" }}
                               onClick={() => {
@@ -1269,6 +1325,7 @@ export function BorrowingFormView({
                                     <button
                                       key={cp.id ?? ci}
                                       type="button"
+                                      aria-label={`Select ${cp.accession_number || `Copy #${cp.copy_number ?? ci + 1}`} of ${b.title}`}
                                       onClick={(ev) => {
                                         ev.stopPropagation();
                                         handleAddBook(b, cp);

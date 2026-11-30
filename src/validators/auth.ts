@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { USER_ROLES } from "@/lib/circulation/policy";
 import { emailSchema, passwordSchema } from "@/validators/common";
 
 export const loginSchema = z
@@ -46,7 +47,10 @@ export const signupSchema = z
     email: emailSchema,
     password: passwordSchema,
     confirm_password: z.string().optional(),
-    role: z.enum(["user", "librarian", "admin"]).optional().default("user"),
+    role: z.enum(USER_ROLES).optional().default("user"),
+    privacy_consent: z.boolean().refine((val) => val === true, {
+      message: "Privacy consent under RA 10173 is required.",
+    }),
   })
   .strict()
   .superRefine((data, ctx) => {

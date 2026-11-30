@@ -273,6 +273,7 @@ function makeValidPatronInput(overrides = {}) {
     password: TEST_PASSWORD,
     confirm_password: TEST_PASSWORD,
     role: "user",
+    privacy_consent: true,
     ...overrides,
   };
 }
@@ -565,6 +566,7 @@ test(
       email: "elena.reyes@iloilolibrary.gov.ph",
       password: TEST_PASSWORD,
       role: "librarian",
+      privacy_consent: true,
     });
     const staffRes = await registerUserAccountService(
       supabase,

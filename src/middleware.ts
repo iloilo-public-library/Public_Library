@@ -40,10 +40,84 @@ const ALWAYS_ALLOWED_PREFIXES = [
 const STATIC_ASSET_RE =
   /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|woff|woff2|ttf|eot)$/i;
 
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function extractHttpHost(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function forbiddenCsrfResponse(): NextResponse {
+  return NextResponse.json(
+    { ok: false, error: "Forbidden — cross-origin request rejected." },
+    { status: 403 }
+  );
+}
+
+/**
+ * Enforces same-origin `Origin` (or fallback `Referer`) host validation for
+ * state-changing `/api/*` requests. Cron routes and Bearer-authenticated
+ * requests are exempt.
+ */
+export function verifyCsrfOrigin(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  if (!pathname.startsWith("/api/")) return null;
+  if (!MUTATION_METHODS.has(request.method.toUpperCase())) return null;
+
+  if (pathname === "/api/cron" || pathname.startsWith("/api/cron/")) {
+    return null;
+  }
+
+  const authHeader = request.headers.get("authorization")?.trim() ?? "";
+  if (/^Bearer\s+\S+/i.test(authHeader)) {
+    return null;
+  }
+
+  const requestHost = (
+    request.headers.get("host") ||
+    request.nextUrl.host ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!requestHost) {
+    return forbiddenCsrfResponse();
+  }
+
+  const originHeader = request.headers.get("origin")?.trim();
+  if (originHeader) {
+    const originHost = extractHttpHost(originHeader);
+    return originHost === requestHost ? null : forbiddenCsrfResponse();
+  }
+
+  const refererHeader = request.headers.get("referer")?.trim();
+  if (refererHeader) {
+    const refererHost = extractHttpHost(refererHeader);
+    return refererHost === requestHost ? null : forbiddenCsrfResponse();
+  }
+
+  return forbiddenCsrfResponse();
+}
+
 let cachedSystemMode: {
   settings: EdgeSystemModeSettings | null;
   expiresAt: number;
 } | null = null;
+
+export function clearSystemModeCacheEdge(): void {
+  cachedSystemMode = null;
+}
+
+type SystemModeFetchResult =
+  | { ok: true; settings: EdgeSystemModeSettings | null }
+  | { ok: false; reason: string };
 
 function getSigningSecret(): string {
   if (process.env.NODE_ENV === "production") {
@@ -154,10 +228,10 @@ function isAlwaysAllowedPath(pathname: string): boolean {
   return false;
 }
 
-async function getSystemModeSettingsEdge(): Promise<EdgeSystemModeSettings | null> {
+async function getSystemModeSettingsEdge(): Promise<SystemModeFetchResult> {
   const now = Date.now();
   if (cachedSystemMode && cachedSystemMode.expiresAt > now) {
-    return cachedSystemMode.settings;
+    return { ok: true, settings: cachedSystemMode.settings };
   }
 
   const supabaseUrl = (
@@ -174,7 +248,7 @@ async function getSystemModeSettingsEdge(): Promise<EdgeSystemModeSettings | nul
   ).trim();
 
   if (!supabaseUrl || !serviceKey || serviceKey.startsWith("REPLACE_")) {
-    return null;
+    return { ok: false, reason: "missing_config" };
   }
 
   const controller = new AbortController();
@@ -196,26 +270,60 @@ async function getSystemModeSettingsEdge(): Promise<EdgeSystemModeSettings | nul
     );
 
     if (!res.ok) {
-      return null;
+      return { ok: false, reason: `http_${res.status}` };
     }
 
     const rows = (await res.json()) as unknown;
+    if (!Array.isArray(rows)) {
+      return { ok: false, reason: "invalid_response" };
+    }
+
     const settings =
-      Array.isArray(rows) && rows.length > 0
-        ? (rows[0] as EdgeSystemModeSettings)
-        : null;
+      rows.length > 0 ? (rows[0] as EdgeSystemModeSettings) : null;
 
     cachedSystemMode = {
       settings,
       expiresAt: now + SYSTEM_MODE_CACHE_TTL_MS,
     };
-    return settings;
+    return { ok: true, settings };
   } catch {
-    // Fail open cleanly if Supabase is unreachable or offline
-    return null;
+    // Fail closed if Supabase is unreachable or offline
+    return { ok: false, reason: "network_error" };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function serviceUnavailableResponse(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  const accept = request.headers.get("accept") ?? "";
+  if (pathname.startsWith("/api/") || accept.includes("application/json")) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Service unavailable — unable to verify system maintenance or lockdown state.",
+      },
+      {
+        status: 503,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": "30",
+        },
+      }
+    );
+  }
+
+  return new NextResponse(
+    '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>503 Service Unavailable</title></head><body><h1>503 Service Unavailable</h1><p>The library system is temporarily unable to verify service availability. Please try again shortly.</p></body></html>',
+    {
+      status: 503,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Retry-After": "30",
+      },
+    }
+  );
 }
 
 function clearSessionCookie(response: NextResponse): void {
@@ -239,10 +347,20 @@ function setSessionCookie(response: NextResponse, signedToken: string): void {
 }
 
 export async function middleware(request: NextRequest) {
+  const csrfBlocked = verifyCsrfOrigin(request);
+  if (csrfBlocked) {
+    return csrfBlocked;
+  }
+
   const { pathname } = request.nextUrl;
 
   if (isAlwaysAllowedPath(pathname)) {
     return NextResponse.next();
+  }
+
+  const systemModeResult = await getSystemModeSettingsEdge();
+  if (!systemModeResult.ok) {
+    return serviceUnavailableResponse(request);
   }
 
   const rawCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
@@ -250,7 +368,7 @@ export async function middleware(request: NextRequest) {
 
   // Enforce emergency lockdown & maintenance mode on page navigations
   if (!pathname.startsWith("/api/")) {
-    const systemMode = await getSystemModeSettingsEdge();
+    const systemMode = systemModeResult.settings;
     if (systemMode?.lockdown_enabled) {
       if (session?.role !== "admin") {
         if (session) {

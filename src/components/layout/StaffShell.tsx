@@ -20,6 +20,13 @@ export function StaffShell({ role = "admin", children }: StaffShellProps) {
 
   return (
     <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[1300] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-on-accent focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-white"
+      >
+        Skip to main content
+      </a>
+
       <StaffSidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((c) => !c)}
@@ -39,8 +46,10 @@ export function StaffShell({ role = "admin", children }: StaffShellProps) {
       </button>
 
       <main
+        id="main-content"
+        tabIndex={-1}
         className={cn(
-          "flex-1 px-4 pb-16 pt-16 transition-[padding-left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] lg:px-8 lg:pt-8",
+          "flex-1 px-4 pb-16 pt-16 transition-[padding-left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] focus:outline-none lg:px-8 lg:pt-8",
           collapsed ? "lg:pl-[88px]" : "lg:pl-[264px]"
         )}
       >

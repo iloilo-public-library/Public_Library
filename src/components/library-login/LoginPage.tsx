@@ -21,6 +21,9 @@ import {
   StatusBanner,
   type SubmitButtonState,
 } from "./forms";
+import { getSafeRedirectPath } from "./redirect";
+
+export { getSafeRedirectPath, isSafeRedirectPath } from "./redirect";
 
 export interface LoginCredentials {
   email: string;
@@ -333,7 +336,11 @@ export function LoginPage({
       }
 
       onAnnounce("Signed in");
-      result.onCompleteRedirect?.();
+      const safeResult =
+        result.redirectTo && !getSafeRedirectPath(result.redirectTo)
+          ? { ...result, redirectTo: undefined }
+          : result;
+      safeResult.onCompleteRedirect?.();
     } catch {
       const msg = "Network error while connecting to authentication.";
       setError(msg);
@@ -415,7 +422,7 @@ export function LoginPage({
       }
 
       onAnnounce("Signed in");
-      onMfaComplete?.(data.redirectUrl);
+      onMfaComplete?.(getSafeRedirectPath(data.redirectUrl) ?? undefined);
     } catch {
       const msg = "Network error while verifying code.";
       setError(msg);
@@ -517,7 +524,7 @@ export function LoginPage({
       }
 
       onAnnounce("Signed in");
-      onMfaComplete?.(data.redirectUrl);
+      onMfaComplete?.(getSafeRedirectPath(data.redirectUrl) ?? undefined);
     } catch {
       const msg = "Network error while verifying PIN.";
       setError(msg);

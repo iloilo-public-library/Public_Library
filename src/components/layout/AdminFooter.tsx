@@ -115,7 +115,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
                   rel="noreferrer"
                   title="Facebook"
                   aria-label="Facebook"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-xs font-bold text-white/55 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-xs font-bold text-white/75 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   f
                 </a>
@@ -123,9 +123,9 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
                   href="mailto:iloilocitypubliclibrary@gmail.com"
                   title="Email"
                   aria-label="Email"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/55 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/75 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  <Mail className="h-4 w-4" />
+                  <Mail className="h-4 w-4" aria-hidden="true" />
                 </a>
               </div>
             </div>
@@ -256,30 +256,30 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
 
           {/* Bottom Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 py-5 text-[0.75rem]">
-            <div className="text-white/30">
-              &copy; <strong className="text-white/45">{year}</strong>{" "}
-              <strong className="text-white/45">Iloilo City Public Library</strong> — Dr. Graciano
+            <div className="text-white/65">
+              &copy; <strong className="text-white/80">{year}</strong>{" "}
+              <strong className="text-white/80">Iloilo City Public Library</strong> — Dr. Graciano
               Lopez Jaena Learning Resource Center &amp; Museum. All rights reserved.
             </div>
-            <div className="flex flex-wrap items-center gap-3.5 text-white/35">
+            <div className="flex flex-wrap items-center gap-3.5 text-white/70">
               <button
                 type="button"
                 onClick={() => setLegalModal("privacy")}
-                className="transition hover:text-white/75 cursor-pointer"
+                className="min-h-[44px] rounded px-1 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
               >
                 Privacy Policy
               </button>
-              <span className="h-1 w-1 rounded-full bg-white/15" />
+              <span className="h-1 w-1 rounded-full bg-white/25" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => setLegalModal("terms")}
-                className="transition hover:text-white/75 cursor-pointer"
+                className="min-h-[44px] rounded px-1 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer"
               >
                 Terms of Use
               </button>
-              <span className="h-1 w-1 rounded-full bg-white/15" />
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/8 bg-white/4 px-2.5 py-0.5 text-[0.7rem] font-semibold text-white/30">
-                <MapPin className="h-3 w-3 text-accent/60" /> Iloilo, Philippines
+              <span className="h-1 w-1 rounded-full bg-white/25" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/6 px-2.5 py-0.5 text-[0.7rem] font-semibold text-white/70">
+                <MapPin className="h-3 w-3 text-accent/80" aria-hidden="true" /> Iloilo, Philippines
               </span>
             </div>
           </div>

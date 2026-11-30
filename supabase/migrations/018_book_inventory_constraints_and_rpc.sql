@@ -1,5 +1,5 @@
 -- ============================================================================
--- Iloilo City Public Library — Migration 010: Book Inventory Constraints & Atomic Creation RPC
+-- Iloilo City Public Library — Migration 018: Book Inventory Constraints & Atomic Creation RPC
 -- Adds CHECK constraints on book_inventory counters, replaces catalog_code index with
 -- unique partial index, and creates atomic create_book_with_copies RPC.
 -- Run in Supabase Dashboard -> SQL Editor (idempotent; safe to run multiple times)
@@ -22,6 +22,9 @@ DROP INDEX IF EXISTS public.idx_books_catalog_code;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_books_catalog_code
   ON public.books (catalog_code)
   WHERE catalog_code IS NOT NULL;
+
+ALTER TABLE public.book_inventory
+  ADD COLUMN IF NOT EXISTS destroyed_copies INTEGER NOT NULL DEFAULT 0;
 
 -- 3. ADD CHECK CONSTRAINTS to book_inventory to prevent negative counters and
 --    ensure sum of status counters never exceeds volumes
@@ -93,22 +96,49 @@ BEGIN
       CHECK (volumes >= 0);
   END IF;
 
-  -- Sum of status counters <= volumes (with tolerance for drift; recomputed by RPC)
-  IF NOT EXISTS (
+  -- Reconcile existing book_inventory rows from physical book_copies before tightening constraint
+  UPDATE public.book_inventory bi
+  SET
+    volumes = counts.total_copies,
+    available_copies = counts.avail_count,
+    borrowed_copies = counts.borrowed_count,
+    damaged_copies = counts.damaged_count,
+    destroyed_copies = counts.destroyed_count,
+    lost_copies = counts.lost_count,
+    updated_at = NOW()
+  FROM (
+    SELECT
+      bc.book_id,
+      COUNT(*)::INTEGER AS total_copies,
+      COUNT(*) FILTER (WHERE bc.circulation_status = 'Available' AND bc.condition NOT IN ('Damaged', 'Under Repair', 'Destroyed', 'Lost'))::INTEGER AS avail_count,
+      COUNT(*) FILTER (WHERE bc.circulation_status = 'Borrowed')::INTEGER AS borrowed_count,
+      COUNT(*) FILTER (WHERE bc.circulation_status <> 'Borrowed' AND bc.condition IN ('Damaged', 'Under Repair'))::INTEGER AS damaged_count,
+      COUNT(*) FILTER (WHERE bc.circulation_status <> 'Borrowed' AND bc.condition = 'Destroyed')::INTEGER AS destroyed_count,
+      COUNT(*) FILTER (WHERE bc.circulation_status <> 'Borrowed' AND bc.condition = 'Lost')::INTEGER AS lost_count
+    FROM public.book_copies bc
+    GROUP BY bc.book_id
+  ) AS counts
+  WHERE bi.book_id = counts.book_id;
+
+  -- Sum of status counters <= volumes (strict parity; zero drift tolerance)
+  IF EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conname = 'chk_book_inventory_status_sum_le_volumes'
       AND conrelid = 'public.book_inventory'::regclass
   ) THEN
     ALTER TABLE public.book_inventory
-      ADD CONSTRAINT chk_book_inventory_status_sum_le_volumes
-      CHECK (
-        COALESCE(available_copies, 0) +
-        COALESCE(borrowed_copies, 0) +
-        COALESCE(damaged_copies, 0) +
-        COALESCE(destroyed_copies, 0) +
-        COALESCE(lost_copies, 0) <= volumes + 10
-      );
+      DROP CONSTRAINT chk_book_inventory_status_sum_le_volumes;
   END IF;
+
+  ALTER TABLE public.book_inventory
+    ADD CONSTRAINT chk_book_inventory_status_sum_le_volumes
+    CHECK (
+      COALESCE(available_copies, 0) +
+      COALESCE(borrowed_copies, 0) +
+      COALESCE(damaged_copies, 0) +
+      COALESCE(destroyed_copies, 0) +
+      COALESCE(lost_copies, 0) <= volumes
+    );
 END $$;
 
 -- 4. ATOMIC RPC: create_book_with_copies

@@ -283,7 +283,9 @@ export function SignupWizard({
       return;
     }
     if (!acceptedTerms) {
-      onError("Please accept the Terms & Conditions and Privacy Policy to continue.");
+      onError(
+        "Please accept the Terms of Use, Privacy Policy, and RA 10173 data privacy consent to continue."
+      );
       return;
     }
 
@@ -306,6 +308,7 @@ export function SignupWizard({
       formData.append("email", trimmedEmail);
       formData.append("password", password);
       formData.append("confirm_password", confirmPassword);
+      formData.append("privacy_consent", "true");
       if (validIdFile) {
         formData.append("valid_id", validIdFile);
       }
@@ -865,8 +868,11 @@ export function SignupWizard({
             <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
               <button
                 type="button"
+                role="checkbox"
+                aria-checked={acceptedTerms}
+                aria-required="true"
                 onClick={() => setAcceptedTerms((v) => !v)}
-                aria-label="Accept Terms & Conditions"
+                aria-label="Accept Terms of Use, Privacy Policy, and RA 10173 Data Privacy Consent"
                 className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border cursor-pointer ${
                   acceptedTerms
                     ? "border-accent bg-accent text-on-accent"
@@ -892,7 +898,7 @@ export function SignupWizard({
                 >
                   Privacy Policy
                 </button>
-                .
+                , and I consent to the processing of my personal data under Republic Act No. 10173 (Data Privacy Act of 2012).
               </span>
             </div>
 

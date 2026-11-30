@@ -5,6 +5,7 @@ import {
   signVerifiedCaptchaToken,
   verifyCaptchaChallengeToken,
 } from "@/lib/auth/captcha";
+import { enforceRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { toErrorResponse } from "@/lib/errors";
 import { verifyCaptchaSchema } from "@/validators/auth";
 
@@ -43,6 +44,14 @@ export async function POST(request: Request) {
   }
 
   try {
+    await enforceRateLimit({
+      scope: "auth:verify-captcha",
+      identifier: getClientIp(request),
+      maxAttempts: 30,
+      windowSeconds: 60,
+      blockSeconds: 120,
+    });
+
     const parsed = verifyCaptchaSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(

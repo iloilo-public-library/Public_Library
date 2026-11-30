@@ -1,8 +1,54 @@
 import { toManilaDateKey } from "@/lib/errors";
-import { CIRCULATION_POLICY } from "./policy";
+import {
+  ACTIVE_LOAN_STATUSES,
+  BOOK_COPY_CIRCULATION_STATUSES,
+  BOOK_COPY_CONDITIONS,
+  BOOK_COPY_RETIRE_CONDITIONS,
+  BOOK_RETURN_CONDITIONS,
+  CIRCULATION_POLICY,
+  getMaxOverdueFineCapPhp,
+  LOAN_STATUSES,
+  PAYMENT_METHODS,
+  REPLACEMENT_RESOLUTIONS,
+  TERMINAL_LOAN_STATUSES,
+  USER_ROLES,
+  type ActiveLoanStatus,
+  type BookCopyCirculationStatus,
+  type BookCopyCondition,
+  type BookCopyRetireCondition,
+  type BookReturnCondition,
+  type LoanStatus,
+  type PaymentMethod,
+  type ReplacementResolution,
+  type TerminalLoanStatus,
+  type UserRoleContract,
+} from "./policy";
 
 export const CIRCULATION_RULES = CIRCULATION_POLICY;
-export { CIRCULATION_POLICY };
+export {
+  CIRCULATION_POLICY,
+  getMaxOverdueFineCapPhp,
+  LOAN_STATUSES,
+  ACTIVE_LOAN_STATUSES,
+  TERMINAL_LOAN_STATUSES,
+  REPLACEMENT_RESOLUTIONS,
+  BOOK_COPY_CONDITIONS,
+  BOOK_COPY_RETIRE_CONDITIONS,
+  BOOK_COPY_CIRCULATION_STATUSES,
+  BOOK_RETURN_CONDITIONS,
+  PAYMENT_METHODS,
+  USER_ROLES,
+  type LoanStatus,
+  type ActiveLoanStatus,
+  type TerminalLoanStatus,
+  type ReplacementResolution,
+  type BookCopyCondition,
+  type BookCopyRetireCondition,
+  type BookCopyCirculationStatus,
+  type BookReturnCondition,
+  type PaymentMethod,
+  type UserRoleContract,
+};
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -12,8 +58,15 @@ export function getManilaTodayISO(now: Date = new Date()): string {
 
 export function isIsoDate(value: string): boolean {
   if (!ISO_DATE_RE.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  return Number.isFinite(ms);
+  const [y, m, d] = value.split("-").map(Number);
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() + 1 === m &&
+    dt.getUTCDate() === d
+  );
 }
 
 const MONTH_INDEX_MAP: Record<string, number> = {
@@ -94,17 +147,25 @@ export function isCardExpired(
   return parsedIso < todayIso;
 }
 
+function isoToUtcMs(isoDate: string): number {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
 export function addDaysToIsoDate(isoDate: string, days: number): string {
-  const baseMs = Date.parse(`${isoDate}T00:00:00Z`);
-  if (!Number.isFinite(baseMs)) return isoDate;
-  const next = new Date(baseMs + days * 24 * 60 * 60 * 1000);
+  const trimmed = String(isoDate ?? "").trim();
+  if (!isIsoDate(trimmed) || !Number.isFinite(days)) return isoDate;
+  const [y, m, d] = trimmed.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + Math.trunc(days)));
   return next.toISOString().slice(0, 10);
 }
 
 export function diffIsoDays(laterIso: string, earlierIso: string): number {
-  const laterMs = Date.parse(`${laterIso}T00:00:00Z`);
-  const earlierMs = Date.parse(`${earlierIso}T00:00:00Z`);
-  if (!Number.isFinite(laterMs) || !Number.isFinite(earlierMs)) return 0;
+  const later = String(laterIso ?? "").trim();
+  const earlier = String(earlierIso ?? "").trim();
+  if (!isIsoDate(later) || !isIsoDate(earlier)) return 0;
+  const laterMs = isoToUtcMs(later);
+  const earlierMs = isoToUtcMs(earlier);
   return Math.floor((laterMs - earlierMs) / (24 * 60 * 60 * 1000));
 }
 
@@ -160,7 +221,7 @@ function toHolidaySet(holidays?: HolidayCollection): ReadonlySet<string> {
   const normalized = new Set<string>();
   for (const item of holidays as readonly string[]) {
     const iso = String(item ?? "").trim().slice(0, 10);
-    if (iso) normalized.add(iso);
+    if (isIsoDate(iso)) normalized.add(iso);
   }
   return normalized;
 }
@@ -176,9 +237,7 @@ export function isLibraryClosedDay(
 ): boolean {
   const trimmed = String(isoDate ?? "").trim();
   if (!trimmed || !isIsoDate(trimmed)) return false;
-  const ms = Date.parse(`${trimmed}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  const dow = new Date(ms).getUTCDay();
+  const dow = new Date(isoToUtcMs(trimmed)).getUTCDay();
   if (dow === 0) return true;
   const holidaySet = toHolidaySet(holidays);
   return holidaySet.has(trimmed);
@@ -210,9 +269,10 @@ function countWorkingDaysBetween(
   laterIso: string,
   holidays?: HolidayCollection
 ): number {
-  const startMs = Date.parse(`${earlierIso}T00:00:00Z`);
-  const endMs = Date.parse(`${laterIso}T00:00:00Z`);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 0;
+  if (!isIsoDate(earlierIso) || !isIsoDate(laterIso)) return 0;
+  const startMs = isoToUtcMs(earlierIso);
+  const endMs = isoToUtcMs(laterIso);
+  if (endMs <= startMs) return 0;
   const holidaySet = toHolidaySet(holidays);
   let working = 0;
   const dayMs = 24 * 60 * 60 * 1000;
@@ -239,26 +299,107 @@ export function computeOverdueDays(
   holidays?: HolidayCollection
 ): number {
   const due = String(dueDateIso ?? "").trim();
-  if (!due || !isIsoDate(due) || !isIsoDate(referenceDateIso)) return 0;
+  const ref = String(referenceDateIso ?? "").trim();
+  if (!due || !isIsoDate(due) || !isIsoDate(ref)) return 0;
   if (CIRCULATION_RULES.FINE_DAY_MODE === "working") {
     const effectiveDue = resolveEffectiveDueDate(due, holidays);
-    if (referenceDateIso <= effectiveDue) return 0;
-    const rawLate = countWorkingDaysBetween(effectiveDue, referenceDateIso, holidays);
+    if (ref <= effectiveDue) return 0;
+    const rawLate = countWorkingDaysBetween(effectiveDue, ref, holidays);
     return Math.max(0, rawLate - CIRCULATION_RULES.GRACE_PERIOD_DAYS);
   }
-  const rawLate = diffIsoDays(referenceDateIso, due);
+  const rawLate = diffIsoDays(ref, due);
   return Math.max(0, rawLate - CIRCULATION_RULES.GRACE_PERIOD_DAYS);
 }
 
 /**
+ * Converts a PHP Peso amount (number or numeric string) into integer centavos
+ * without binary floating-point accumulation drift.
+ */
+export function pesosToCentavos(pesos: number | string | null | undefined): number {
+  if (pesos === null || pesos === undefined || pesos === "") return 0;
+  const numeric = typeof pesos === "number" ? pesos : Number(String(pesos).trim());
+  if (!Number.isFinite(numeric)) return 0;
+
+  const normalizedStr = typeof pesos === "string" ? pesos.trim() : String(numeric);
+  const decimalMatch = normalizedStr.match(/^([+-])?(\d+)(?:\.(\d+))?$/);
+  if (decimalMatch) {
+    const sign = decimalMatch[1] === "-" ? -1 : 1;
+    const whole = Number(decimalMatch[2]);
+    const frac = decimalMatch[3] ?? "";
+    const baseCentavos = Number((frac + "00").slice(0, 2));
+    const roundUp = frac.length > 2 && Number(frac[2]) >= 5 ? 1 : 0;
+    const total = sign * (whole * 100 + baseCentavos + roundUp);
+    return total === 0 ? 0 : total;
+  }
+
+  const rounded = Math.round(numeric * 100);
+  return rounded === 0 ? 0 : rounded;
+}
+
+/**
+ * Converts integer centavos to a 2-decimal PHP Peso number using integer division
+ * and remainder formatting so no IEEE-754 rounding drift occurs.
+ */
+export function centavosToPesos(centavos: number): number {
+  if (!Number.isFinite(centavos)) return 0;
+  const safeCentavos = Math.round(centavos);
+  if (safeCentavos === 0) return 0;
+  const sign = safeCentavos < 0 ? "-" : "";
+  const abs = Math.abs(safeCentavos);
+  const whole = Math.floor(abs / 100);
+  const rem = abs % 100;
+  return Number(`${sign}${whole}.${String(rem).padStart(2, "0")}`);
+}
+
+/**
+ * Sums integer centavo values using exact integer addition.
+ */
+export function addCentavos(...values: number[]): number {
+  let total = 0;
+  for (const val of values) {
+    if (typeof val === "number" && Number.isFinite(val)) {
+      total += Math.round(val);
+    }
+  }
+  return total === 0 ? 0 : total;
+}
+
+/**
+ * Computes the overdue fine in integer centavos using
+ * min(overdueDays * DAILY_OVERDUE_FINE_PHP_CENTAVOS * quantity, capCentavos).
+ */
+export function computeOverdueFineCentavos(
+  overdueDays: number,
+  quantity: number = 1
+): number {
+  const safeDays = Math.max(0, Math.trunc(Number(overdueDays) || 0));
+  const safeQty = Math.max(1, Math.trunc(Number(quantity) || 1));
+  const dailyRateCentavos = pesosToCentavos(CIRCULATION_RULES.DAILY_OVERDUE_FINE_PHP);
+  const maxCapCentavos = pesosToCentavos(getMaxOverdueFineCapPhp());
+  const rawTotal = safeDays * dailyRateCentavos * safeQty;
+  const total = Math.min(rawTotal, maxCapCentavos);
+  return total === 0 ? 0 : total;
+}
+
+/**
+ * Formats integer centavos as a PHP Peso string (e.g. "₱10.05").
+ */
+export function formatCentavosPhp(centavos: number): string {
+  const safeCentavos = Number.isFinite(centavos) ? Math.round(centavos) : 0;
+  const sign = safeCentavos < 0 ? "-" : "";
+  const abs = Math.abs(safeCentavos);
+  const whole = Math.floor(abs / 100);
+  const rem = String(abs % 100).padStart(2, "0");
+  return `${sign}₱${whole}.${rem}`;
+}
+
+/**
  * Computes overdue fine on the server using a single shared formula
- * (overdueDays * DAILY_OVERDUE_FINE_PHP * quantity) with no cap.
+ * routed through integer centavos and capped at `getMaxOverdueFineCapPhp()`.
  * Never trust client-supplied fines.
  */
 export function computeOverdueFine(overdueDays: number, quantity: number = 1): number {
-  const safeDays = Math.max(0, Math.trunc(overdueDays));
-  const safeQty = Math.max(1, Math.trunc(Number(quantity) || 1));
-  return Number((safeDays * CIRCULATION_RULES.DAILY_OVERDUE_FINE_PHP * safeQty).toFixed(2));
+  return centavosToPesos(computeOverdueFineCentavos(overdueDays, quantity));
 }
 
 const REFERENCE_SECTION_RE = /\b(general\s+)?reference(\s+section)?\b/i;

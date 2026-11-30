@@ -6,8 +6,8 @@
   --circ-danger: #ff6363;
   --circ-tl: #dae8f5;
   --circ-text: #ffffff;
-  --circ-muted: rgba(255, 255, 255, 0.55);
-  --circ-faint: rgba(255, 255, 255, 0.34);
+  --circ-muted: rgba(218, 232, 245, 0.82);
+  --circ-faint: rgba(218, 232, 245, 0.72);
   --circ-card: rgba(255, 255, 255, 0.055);
   --circ-card-hover: rgba(255, 255, 255, 0.09);
   --circ-border: rgba(159, 193, 225, 0.14);
@@ -23,22 +23,22 @@
   overflow-x: clip;
 }
 
-html[data-theme="light"] .admin-circulation-page {
-  --circ-accent: #1d4ed8;
-  --circ-accent2: #15803d;
-  --circ-warn: #b45309;
-  --circ-danger: #b91c1c;
-  --circ-tl: #475569;
-  --circ-text: #0f172a;
-  --circ-muted: #475569;
-  --circ-faint: #64748b;
-  --circ-card: #ffffff;
-  --circ-card-hover: #f8fafc;
-  --circ-border: rgba(15, 23, 42, 0.12);
-  --circ-surface: #f8fafc;
-  --circ-input-bg: #f8fafc;
-  --circ-drop-bg: #ffffff;
-  --circ-modal-bg: #ffffff;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .admin-circulation-page {
+  --circ-accent: var(--accent, #0f5c64);
+  --circ-accent2: var(--accent2, #147a6e);
+  --circ-warn: var(--warn, #b45309);
+  --circ-danger: var(--danger, #b91c1c);
+  --circ-tl: var(--tl, #2b545b);
+  --circ-text: var(--fg, #0c2b30);
+  --circ-muted: var(--tl, #2b545b);
+  --circ-faint: var(--tl, #2b545b);
+  --circ-card: var(--card, #ffffff);
+  --circ-card-hover: var(--card-b, #f8fafc);
+  --circ-border: rgba(var(--fg-rgb, 15, 23, 42), 0.14);
+  --circ-surface: var(--card, #f8fafc);
+  --circ-input-bg: var(--card-b, #f8fafc);
+  --circ-drop-bg: var(--modal-bg, #ffffff);
+  --circ-modal-bg: var(--modal-bg, #ffffff);
 }
 
 /* Header */
@@ -239,20 +239,20 @@ html[data-theme="light"] .admin-circulation-page {
   color: #ffffff;
 }
 
-html[data-theme="light"] .circ-fg label {
-  color: #475569;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-fg label {
+  color: var(--tl, #2b545b);
 }
 
-html[data-theme="light"] .circ-fg input,
-html[data-theme="light"] .circ-fg select {
-  background: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.14);
-  color: #0f172a;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-fg input,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-fg select {
+  background: var(--card-b, #f8fafc);
+  border-color: rgba(var(--fg-rgb, 15, 23, 42), 0.16);
+  color: var(--fg, #0f172a);
 }
 
-html[data-theme="light"] .circ-fg select option {
-  background: #ffffff;
-  color: #0f172a;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-fg select option {
+  background: var(--modal-bg, #ffffff);
+  color: var(--fg, #0f172a);
 }
 
 /* Search Combobox Dropdown */
@@ -410,8 +410,8 @@ html[data-theme="light"] .circ-fg select option {
   overflow-x: auto;
 }
 
-html[data-theme="light"] .admin-circulation-page .circ-rec-tabs {
-  background: #f8fafc;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .admin-circulation-page .circ-rec-tabs {
+  background: var(--card, #f8fafc);
 }
 
 .admin-circulation-page .circ-rec-tab {
@@ -593,44 +593,44 @@ html[data-theme="light"] .admin-circulation-page .circ-rec-tabs {
   color: #9fc1e1;
 }
 
-html[data-theme="light"] .circ-btn {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.15);
-  color: #334155;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn {
+  background: var(--card-b, #ffffff);
+  border-color: rgba(var(--fg-rgb, 15, 23, 42), 0.16);
+  color: var(--fg, #334155);
 }
 
-html[data-theme="light"] .circ-btn:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: rgba(15, 23, 42, 0.26);
-  color: #0f172a;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn:hover:not(:disabled) {
+  background: var(--bg2, #f1f5f9);
+  border-color: rgba(var(--fg-rgb, 15, 23, 42), 0.28);
+  color: var(--fg, #0f172a);
 }
 
-html[data-theme="light"] .circ-btn.primary {
-  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn.primary {
+  background: var(--accent, #0f5c64);
+  color: var(--on-accent, #ffffff);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn.green {
+  background: var(--accent2, #147a6e);
+  color: var(--on-accent, #ffffff);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn.danger {
+  background: rgba(var(--danger-rgb, 185, 28, 28), 0.1);
+  border-color: rgba(var(--danger-rgb, 185, 28, 28), 0.32);
+  color: var(--danger, #b91c1c);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn.danger:hover:not(:disabled) {
+  background: var(--danger, #b91c1c);
   color: #ffffff;
 }
 
-html[data-theme="light"] .circ-btn.green {
-  background: linear-gradient(135deg, #15803d, #16a34a);
-  color: #ffffff;
-}
-
-html[data-theme="light"] .circ-btn.danger {
-  background: rgba(185, 28, 28, 0.08);
-  border-color: rgba(185, 28, 28, 0.28);
-  color: #b91c1c;
-}
-
-html[data-theme="light"] .circ-btn.danger:hover:not(:disabled) {
-  background: #b91c1c;
-  color: #ffffff;
-}
-
-html[data-theme="light"] .circ-btn.export,
-html[data-theme="light"] .circ-btn.active {
-  background: rgba(29, 78, 216, 0.08);
-  border-color: rgba(29, 78, 216, 0.3);
-  color: #1d4ed8;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn.export,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-btn.active {
+  background: rgba(var(--accent-rgb, 15, 92, 100), 0.1);
+  border-color: rgba(var(--accent-rgb, 15, 92, 100), 0.35);
+  color: var(--accent, #0f5c64);
 }
 
 /* Action Icon Buttons */
@@ -707,34 +707,34 @@ html[data-theme="light"] .circ-btn.active {
   color: #ff9999;
 }
 
-html[data-theme="light"] .circ-icon-btn {
-  background: #f1f5f9;
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #475569;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-icon-btn {
+  background: var(--card, #f1f5f9);
+  border-color: rgba(var(--fg-rgb, 15, 23, 42), 0.14);
+  color: var(--tl, #475569);
 }
 
-html[data-theme="light"] .circ-icon-btn.view {
-  background: rgba(21, 128, 61, 0.08);
-  border-color: rgba(21, 128, 61, 0.24);
-  color: #15803d;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-icon-btn.view {
+  background: rgba(var(--accent2-rgb, 21, 128, 61), 0.1);
+  border-color: rgba(var(--accent2-rgb, 21, 128, 61), 0.28);
+  color: var(--accent2, #15803d);
 }
 
-html[data-theme="light"] .circ-icon-btn.ret {
-  background: rgba(180, 83, 9, 0.08);
-  border-color: rgba(180, 83, 9, 0.24);
-  color: #b45309;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-icon-btn.ret {
+  background: rgba(var(--warn-rgb, 180, 83, 9), 0.1);
+  border-color: rgba(var(--warn-rgb, 180, 83, 9), 0.28);
+  color: var(--warn, #b45309);
 }
 
-html[data-theme="light"] .circ-icon-btn.edit {
-  background: rgba(29, 78, 216, 0.08);
-  border-color: rgba(29, 78, 216, 0.24);
-  color: #1d4ed8;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-icon-btn.edit {
+  background: rgba(var(--accent-rgb, 29, 78, 216), 0.1);
+  border-color: rgba(var(--accent-rgb, 29, 78, 216), 0.28);
+  color: var(--accent, #1d4ed8);
 }
 
-html[data-theme="light"] .circ-icon-btn.del {
-  background: rgba(185, 28, 28, 0.08);
-  border-color: rgba(185, 28, 28, 0.24);
-  color: #b91c1c;
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-icon-btn.del {
+  background: rgba(var(--danger-rgb, 185, 28, 28), 0.1);
+  border-color: rgba(var(--danger-rgb, 185, 28, 28), 0.28);
+  color: var(--danger, #b91c1c);
 }
 
 /* Mobile stacked cards (<640px) */
@@ -782,10 +782,19 @@ html[data-theme="light"] .circ-icon-btn.del {
   overflow: hidden;
 }
 
-html[data-theme="light"] .circ-modal-box {
-  background: #ffffff;
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.14);
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-modal-box {
+  --circ-accent: var(--accent, #0f5c64);
+  --circ-accent2: var(--accent2, #147a6e);
+  --circ-warn: var(--warn, #b45309);
+  --circ-danger: var(--danger, #b91c1c);
+  --circ-tl: var(--tl, #2b545b);
+  --circ-text: var(--fg, #0f172a);
+  --circ-border: rgba(var(--fg-rgb, 15, 23, 42), 0.14);
+  --circ-input-bg: var(--card-b, #f8fafc);
+  --circ-drop-bg: var(--modal-bg, #ffffff);
+  background: var(--modal-bg, #ffffff);
+  color: var(--fg, #0f172a);
+  border-color: rgba(var(--fg-rgb, 15, 23, 42), 0.16);
 }
 
 .circ-modal-box.sm {
@@ -801,8 +810,8 @@ html[data-theme="light"] .circ-modal-box {
   gap: 12px;
 }
 
-html[data-theme="light"] .circ-modal-hdr {
-  border-bottom-color: rgba(15, 23, 42, 0.08);
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-modal-hdr {
+  border-bottom-color: rgba(var(--fg-rgb, 15, 23, 42), 0.1);
 }
 
 .circ-modal-body {
@@ -819,8 +828,8 @@ html[data-theme="light"] .circ-modal-hdr {
   gap: 10px;
 }
 
-html[data-theme="light"] .circ-modal-foot {
-  border-top-color: rgba(15, 23, 42, 0.08);
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-modal-foot {
+  border-top-color: rgba(var(--fg-rgb, 15, 23, 42), 0.1);
 }
 
 /* Toast */
@@ -842,13 +851,15 @@ html[data-theme="light"] .circ-modal-foot {
   gap: 10px;
 }
 
-/* Printable Receipt */
+/* Printable Receipt & Library Card */
 @media print {
   body * {
     visibility: hidden;
   }
   .circ-print-receipt,
-  .circ-print-receipt * {
+  .circ-print-receipt *,
+  .print-library-card,
+  .print-library-card * {
     visibility: visible;
   }
   .circ-print-receipt {
@@ -861,6 +872,14 @@ html[data-theme="light"] .circ-modal-foot {
     border: none !important;
     padding: 24px !important;
   }
+  .print-library-card {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
   .no-print {
     display: none !important;
   }
@@ -868,7 +887,17 @@ html[data-theme="light"] .circ-modal-foot {
 
 /* Focus rings & Reduced motion */
 .admin-circulation-page button:focus-visible,
-.circ-modal-box button:focus-visible {
+.admin-circulation-page a:focus-visible,
+.admin-circulation-page input:focus-visible,
+.admin-circulation-page select:focus-visible,
+.admin-circulation-page textarea:focus-visible,
+.admin-circulation-page [tabindex]:focus-visible,
+.circ-modal-box button:focus-visible,
+.circ-modal-box a:focus-visible,
+.circ-modal-box input:focus-visible,
+.circ-modal-box select:focus-visible,
+.circ-modal-box textarea:focus-visible,
+.circ-modal-box [tabindex]:focus-visible {
   outline: 2px solid var(--circ-accent, #9fc1e1);
   outline-offset: 2px;
 }

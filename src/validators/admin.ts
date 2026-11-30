@@ -1,6 +1,34 @@
 import { z } from "zod";
 import { validateOptionalIsbn } from "@/lib/books/isbn";
+import {
+  BOOK_COPY_CIRCULATION_STATUSES,
+  BOOK_COPY_CONDITIONS,
+  BOOK_COPY_RETIRE_CONDITIONS,
+  BOOK_RETURN_CONDITIONS,
+  LOAN_STATUSES,
+  PAYMENT_METHODS,
+  REPLACEMENT_RESOLUTIONS,
+  USER_ROLES,
+} from "@/lib/circulation/policy";
+import { isIsoDate } from "@/lib/circulation/rules";
 import { nullableIdSchema } from "@/validators/common";
+
+export {
+  BOOK_COPY_CIRCULATION_STATUSES,
+  BOOK_COPY_CONDITIONS,
+  BOOK_COPY_RETIRE_CONDITIONS,
+  BOOK_RETURN_CONDITIONS,
+  LOAN_STATUSES,
+  PAYMENT_METHODS,
+  REPLACEMENT_RESOLUTIONS,
+  USER_ROLES,
+};
+
+export const loanStatusSchema = z.enum(LOAN_STATUSES);
+export const copyConditionSchema = z.enum(BOOK_COPY_CONDITIONS);
+export const copyCirculationStatusSchema = z.enum(BOOK_COPY_CIRCULATION_STATUSES);
+export const returnConditionSchema = z.enum(BOOK_RETURN_CONDITIONS);
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 
 export const ADMIN_RESOURCES = [
   "inventory",
@@ -246,22 +274,6 @@ const nullableOptStr = z
   .union([z.string(), z.number(), z.null(), z.undefined()])
   .transform((v) => (v === null || v === undefined ? "" : String(v).trim()));
 
-export const BOOK_COPY_CONDITIONS = [
-  "Good",
-  "Fair",
-  "Damaged",
-  "Destroyed",
-  "Lost",
-  "Under Repair",
-] as const;
-
-export const BOOK_COPY_CIRCULATION_STATUSES = [
-  "Available",
-  "Borrowed",
-  "Reserved",
-  "Unusable",
-] as const;
-
 export const bookCopyInputSchema = z
   .object({
     id: z.coerce.number().int().positive().optional(),
@@ -381,7 +393,7 @@ export const bookCopyRetirePayloadSchema = z
     copy_id: z.coerce.number().int().positive().optional(),
     book_id: z.coerce.number().int().positive().optional(),
     condition: z
-      .enum(["Damaged", "Destroyed", "Lost", "Under Repair"])
+      .enum(BOOK_COPY_RETIRE_CONDITIONS)
       .optional()
       .default("Destroyed"),
     condition_notes: nullableOptStr.optional(),
@@ -424,7 +436,7 @@ export const accountCreateSchema = z
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_#^]).{8,64}$/,
         "Password must be 8-64 chars with uppercase, lowercase, number, and symbol (@$!%*?&_#^)."
       ),
-    role: z.enum(["admin", "librarian", "user"]).optional(),
+    role: z.enum(USER_ROLES).optional(),
     gender: nullableOptStr.optional(),
     phone_number: nullableOptStr.optional(),
     phone: nullableOptStr.optional(),
@@ -537,7 +549,7 @@ export const libraryCardReturnItemSchema = z
     card_book_id: z.coerce.number().int().positive().optional(),
     qty_returned: z.coerce.number().int().min(0).max(100),
     return_condition: z
-      .enum(["Good", "Fair", "Damaged", "Destroyed", "Lost"])
+      .enum(BOOK_RETURN_CONDITIONS)
       .optional()
       .default("Good"),
     condition_notes: nullableOptStr.optional(),
@@ -576,14 +588,20 @@ export const libraryCardMarkIncidentSchema = z
 export const libraryCardResolveReplacementSchema = z
   .object({
     card_book_id: z.coerce.number().int().positive(),
-    resolution: z.enum(["replaced", "paid_equivalent", "waived"]),
+    resolution: z.enum(REPLACEMENT_RESOLUTIONS),
     reason: z.string().trim().min(3).max(300),
     replacement_accession_number: nullableOptStr.optional(),
     replacement_condition: z.enum(["Good", "Fair"]).optional(),
     replacement_notes: nullableOptStr.optional(),
     shelf_location: nullableOptStr.optional(),
-    amount: z.coerce.number().positive().max(100000).optional(),
-    payment_method: z.enum(["cash", "gcash", "bank", "other"]).optional(),
+    amount: z.coerce
+      .number()
+      .finite("Payment amount must be a valid number.")
+      .positive("Payment amount must be greater than zero.")
+      .max(100000, "Payment amount is too large.")
+      .refine((v) => Math.round(v * 100) >= 1, "Payment amount must be at least PHP 0.01.")
+      .optional(),
+    payment_method: z.enum(PAYMENT_METHODS).optional(),
     idempotency_key: z.string().trim().min(8).max(128).optional(),
     approved_by_city_librarian: z.boolean().optional(),
     note: nullableOptStr.optional(),
@@ -608,9 +626,11 @@ export const libraryCardRecordFinePaymentSchema = z
     card_book_id: z.coerce.number().int().positive().optional(),
     amount: z.coerce
       .number()
+      .finite("Payment amount must be a valid number.")
       .positive("Payment amount must be greater than zero.")
-      .max(100000, "Payment amount is too large."),
-    payment_method: z.enum(["cash", "gcash", "bank", "other"]).optional().default("cash"),
+      .max(100000, "Payment amount is too large.")
+      .refine((v) => Math.round(v * 100) >= 1, "Payment amount must be at least PHP 0.01."),
+    payment_method: z.enum(PAYMENT_METHODS).optional().default("cash"),
     idempotency_key: z
       .string()
       .trim()
@@ -679,22 +699,11 @@ export const backupRestoreSchema = z
   })
   .strict();
 
-function isValidCalendarIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [y, m, d] = value.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return (
-    dt.getUTCFullYear() === y &&
-    dt.getUTCMonth() + 1 === m &&
-    dt.getUTCDate() === d
-  );
-}
-
 const holidayIsoDateSchema = z
   .string()
   .trim()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Holiday date must use YYYY-MM-DD format.")
-  .refine(isValidCalendarIsoDate, "Holiday date must be a valid calendar date.");
+  .refine(isIsoDate, "Holiday date must be a valid calendar date.");
 
 export const libraryHolidayCreateSchema = z
   .object({

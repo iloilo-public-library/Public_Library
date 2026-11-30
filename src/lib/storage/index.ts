@@ -441,9 +441,138 @@ export async function uploadFileToDropboxFolder(
   return { name, dropboxPath, url };
 }
 
+/**
+ * Validates that a Dropbox asset path is an absolute normalized path
+ * without directory traversal, backslashes, URL schemes, control bytes,
+ * or encoded path separators.
+ */
+export function isSafeDropboxPath(dropboxPath: string): boolean {
+  if (typeof dropboxPath !== "string") return false;
+  if (dropboxPath.length === 0 || dropboxPath.length > 512) return false;
+  if (/[\x00-\x1f\x7f\\?#]/.test(dropboxPath)) return false;
+  if (dropboxPath.includes("://")) return false;
+  if (/%(?:2e|2f|5c)/i.test(dropboxPath)) return false;
+  if (!dropboxPath.startsWith("/") || dropboxPath.endsWith("/") || dropboxPath.includes("//")) {
+    return false;
+  }
+  const segments = dropboxPath.slice(1).split("/");
+  if (segments.length === 0) return false;
+  return segments.every((seg) => seg.length > 0 && seg !== "." && seg !== "..");
+}
+
+function resolveExportSigningSecret(explicitSecret?: string): string {
+  const provided = explicitSecret?.trim();
+  if (provided) return provided;
+  const exportSecret = process.env.EXPORT_SIGNING_SECRET?.trim();
+  if (exportSecret) return exportSecret;
+  const secretKey = process.env.SECRET_KEY?.trim();
+  if (secretKey) return secretKey;
+  if (process.env.NODE_ENV !== "production") {
+    const devFallback = process.env.SUPABASE_SECRET_KEY?.trim();
+    if (devFallback) return devFallback;
+  }
+  throw new Error(
+    "EXPORT_SIGNING_SECRET or SECRET_KEY environment variable is required to sign export paths."
+  );
+}
+
+/**
+ * Signs an export/asset path with an HMAC-SHA256 signature and short-lived TTL.
+ */
+export function signExportPath(
+  dropboxPath: string,
+  ttlSeconds = 300,
+  options: { nowMs?: number; secret?: string } = {}
+): string {
+  if (!isSafeDropboxPath(dropboxPath)) {
+    throw new Error("Unsafe or invalid export path.");
+  }
+  if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > 86_400) {
+    throw new Error("Export token TTL must be between 1 and 86400 seconds.");
+  }
+  const nowSec = Math.floor((options.nowMs ?? Date.now()) / 1000);
+  const exp = nowSec + Math.trunc(ttlSeconds);
+  const secret = resolveExportSigningSecret(options.secret);
+  const data = Buffer.from(JSON.stringify({ path: dropboxPath, exp }), "utf-8").toString(
+    "base64url"
+  );
+  const sig = crypto.createHmac("sha256", secret).update(data, "utf-8").digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export type VerifiedExportPathResult =
+  | { valid: true; path: string; exp: number }
+  | {
+      valid: false;
+      reason: "malformed" | "invalid_signature" | "expired" | "unsafe_path" | "missing_secret";
+    };
+
+/**
+ * Verifies an HMAC-signed export path token, enforcing constant-time signature
+ * comparison, TTL expiry, and safe Dropbox path validation.
+ */
+export function verifySignedExportPath(
+  token: string,
+  options: { nowMs?: number; secret?: string } = {}
+): VerifiedExportPathResult {
+  if (typeof token !== "string" || !token.includes(".")) {
+    return { valid: false, reason: "malformed" };
+  }
+  const parts = token.split(".");
+  if (parts.length !== 2) return { valid: false, reason: "malformed" };
+  const [data, sig] = parts;
+  if (!data || !sig) return { valid: false, reason: "malformed" };
+
+  let secret: string;
+  try {
+    secret = resolveExportSigningSecret(options.secret);
+  } catch {
+    return { valid: false, reason: "missing_secret" };
+  }
+
+  const expectedSig = crypto
+    .createHmac("sha256", secret)
+    .update(data, "utf-8")
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig, "utf-8");
+  const expectedBuf = Buffer.from(expectedSig, "utf-8");
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return { valid: false, reason: "invalid_signature" };
+  }
+
+  let parsed: { path?: unknown; exp?: unknown };
+  try {
+    parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf-8")) as {
+      path?: unknown;
+      exp?: unknown;
+    };
+  } catch {
+    return { valid: false, reason: "malformed" };
+  }
+
+  if (typeof parsed.exp !== "number" || !Number.isFinite(parsed.exp)) {
+    return { valid: false, reason: "malformed" };
+  }
+
+  const nowSec = Math.floor((options.nowMs ?? Date.now()) / 1000);
+  if (nowSec > parsed.exp) {
+    return { valid: false, reason: "expired" };
+  }
+
+  if (typeof parsed.path !== "string" || !isSafeDropboxPath(parsed.path)) {
+    return { valid: false, reason: "unsafe_path" };
+  }
+
+  return { valid: true, path: parsed.path, exp: parsed.exp };
+}
+
 export async function downloadDropboxAsset(
   dropboxPath: string
 ): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  if (!isSafeDropboxPath(dropboxPath)) {
+    return null;
+  }
   const bytes = await downloadFromDropbox(dropboxPath);
   if (!bytes) return null;
   return { bytes, contentType: guessMimeType(dropboxPath) };

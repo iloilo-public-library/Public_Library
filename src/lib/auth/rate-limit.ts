@@ -30,14 +30,20 @@ function getMemLimiter(): Map<string, RateLimitMemEntry> {
 }
 
 export function getClientIp(request: Request): string {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first.slice(0, 64);
-  }
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp.slice(0, 64);
-  return "127.0.0.1";
+
+  const xff = request.headers.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost.slice(0, 64);
+  }
+
+  return "unknown";
 }
 
 function checkInMemoryLimit(
@@ -106,7 +112,8 @@ function checkInMemoryLimit(
 
 /**
  * Enforces rate limiting using `public.auth_rate_limits` in Supabase when available,
- * with an automatic in-memory fallback so tests and unmigrated environments stay protected.
+ * falling back to a conservative (50%) in-memory limiter with a warning log when the
+ * DB client is unavailable or the DB query fails.
  */
 export async function enforceRateLimit(
   options: RateLimitOptions,
@@ -118,15 +125,8 @@ export async function enforceRateLimit(
   const blockMs = (options.blockSeconds ?? options.windowSeconds) * 1000;
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
-
-  // Always check/update in-memory first for instant zero-latency protection
-  const memResult = checkInMemoryLimit(
-    key,
-    options.maxAttempts,
-    windowMs,
-    blockMs,
-    nowMs
-  );
+  const conservativeMaxAttempts = Math.max(1, Math.floor(options.maxAttempts * 0.5));
+  let fallbackReason: string | null = supabase ? null : "missing_supabase_client";
 
   if (supabase) {
     try {
@@ -136,7 +136,9 @@ export async function enforceRateLimit(
         .eq("key", key)
         .maybeSingle();
 
-      if (!selErr) {
+      if (selErr) {
+        fallbackReason = selErr.message || "supabase_select_error";
+      } else {
         if (row?.blocked_until) {
           const blockedMs = Date.parse(String(row.blocked_until));
           if (Number.isFinite(blockedMs) && blockedMs > nowMs) {
@@ -172,7 +174,7 @@ export async function enforceRateLimit(
           );
         }
 
-        await supabase.from("auth_rate_limits").upsert(
+        const upsertRes = (await supabase.from("auth_rate_limits").upsert(
           {
             key,
             attempts: nextAttempts,
@@ -181,14 +183,33 @@ export async function enforceRateLimit(
             updated_at: nowIso,
           },
           { onConflict: "key" }
-        );
-        return;
+        )) as { error?: { message?: string } | null } | undefined;
+
+        if (!upsertRes?.error) {
+          return;
+        }
+        fallbackReason = upsertRes.error.message || "supabase_upsert_error";
       }
     } catch (err) {
       if (err instanceof RateLimitError) throw err;
-      // If table is not yet migrated, fall through to in-memory result
+      fallbackReason = err instanceof Error ? err.message : String(err);
     }
   }
+
+  logger.warn("Rate limiter using conservative in-memory fallback", {
+    scope: options.scope,
+    reason: fallbackReason ?? "db_unavailable",
+    configuredMaxAttempts: options.maxAttempts,
+    conservativeMaxAttempts,
+  });
+
+  const memResult = checkInMemoryLimit(
+    key,
+    conservativeMaxAttempts,
+    windowMs,
+    blockMs,
+    nowMs
+  );
 
   if (!memResult.allowed) {
     logger.security("Rate limit triggered (memory)", {
