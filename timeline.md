@@ -137,6 +137,7 @@
 
 #### December 1, 2026
 - Removed ISBN uniqueness constraints (`022_allow_shared_isbn.sql`), duplicate-ISBN errors, and ISBN-based loan/lookup fallbacks across backend repositories, APIs, Zod validators, and borrowing UI pickers so canonical `books.id` and `copy_id` govern all identity operations while preserving shared ISBN search and auto-fill. (`f9cd807`)
+- Replaced `/admin/records-returns` icon rows with a Radix dropdown menu in `BorrowHistoryView.tsx`, matched `PrintLibraryCardModal` to the legacy `ICPL Form 2 - 11/04` physical library card design, and redesigned Admin Home into an institutional civic library console across all 6 themes. (`0fd9866`)
 
 ### Git Commit History
 
@@ -153,6 +154,7 @@
 | 2026-11-24 | 08:40 | `db485f2` | `ui: refine login card layout and overhaul public topbar with glassmorphism and scroll blur` |
 | 2026-11-24 | 14:30 | `12816ff` | `feat(ui): overhaul member portal, about us, 6 themes, i18n translations, and transparent logo` |
 | 2026-12-01 | 10:41 | `f9cd807` | `fix: allow shared ISBNs and enforce canonical book_id/copy_id identity` |
+| 2026-12-01 | 13:10 | `0fd9866` | `ui(admin): convert borrow history actions to dropdown, match legacy ICPL Form 2 card, and polish Admin Home` |
 
 
 
