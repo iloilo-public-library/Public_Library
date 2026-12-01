@@ -154,9 +154,6 @@ export function formatZodError(err: ZodError): {
     if (/email|username/i.test(rawMessage)) {
       return new ConflictError("An account with this email already exists.");
     }
-    if (/isbn/i.test(rawMessage)) {
-      return new ConflictError("A book with this ISBN already exists.");
-    }
     if (/accession_number/i.test(rawMessage)) {
       return new ConflictError("A book copy with this accession number already exists.");
     }

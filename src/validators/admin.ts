@@ -477,12 +477,14 @@ export const libraryCardBookItemSchema = z.union([
     .object({
       id: z.coerce.number().int().positive().optional(),
       book_id: z.coerce.number().int().positive().optional(),
-      isbn: nullableOptStr.optional(),
       copy_id: z.coerce.number().int().positive().optional(),
       qty: z.coerce.number().int().min(1).max(100).optional(),
       quantity: z.coerce.number().int().min(1).max(100).optional(),
     })
-    .strict(),
+    .strict()
+    .refine((item) => Boolean(item.id || item.book_id || item.copy_id), {
+      message: "Each loan item requires book_id or copy_id.",
+    }),
 ]);
 
 export const libraryCardCreateSchema = z
@@ -504,8 +506,6 @@ export const libraryCardCreateSchema = z
     renewal2_checked: z.union([z.boolean(), z.string(), z.number()]).optional(),
     renewal2_date: nullableOptStr.optional(),
     book_id: nullableIdSchema,
-    book_isbn: nullableOptStr.optional(),
-    isbn: nullableOptStr.optional(),
     copy_id: nullableIdSchema,
     quantity: z.coerce.number().int().min(1).max(100).optional().default(1),
     book_ids: z.array(libraryCardBookItemSchema).optional(),

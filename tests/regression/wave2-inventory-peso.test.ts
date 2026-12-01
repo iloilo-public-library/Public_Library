@@ -157,7 +157,7 @@ describe("Wave 2 — BookConflictError & Atomic Book Mutations (Tests 45 & 46)",
     expect((caught as BookConflictError).name).toBe("BookConflictError");
   });
 
-  it("duplicate ISBN pre-check throws BookConflictError", async () => {
+  it("allows creating another distinct book sharing the same ISBN without throwing BookConflictError", async () => {
     const mockSupabase = createBookTestSupabase({
       books: () => ({
         limit: vi.fn().mockResolvedValue({
@@ -167,23 +167,26 @@ describe("Wave 2 — BookConflictError & Atomic Book Mutations (Tests 45 & 46)",
       }),
     });
 
+    mockSupabase.rpc.mockResolvedValue({
+      data: { id: 10, book_id: 10, created_copies: 1, volumes: 1 },
+      error: null,
+    });
+
     const session = { userId: 1, role: "admin", sessionToken: "test-token" } as any;
     const payload = {
-      title: "Duplicate ISBN Book",
+      title: "Shared ISBN Second Edition",
       author: "Author",
       isbn: "9780134685991",
+      volumes: 1,
     };
 
-    let caught: unknown;
-    try {
-      await mutateBooks(mockSupabase as any, session, "create", null, payload);
-    } catch (e) {
-      caught = e;
-    }
+    const result = await mutateBooks(mockSupabase as any, session, "create", null, payload);
 
-    expect(caught).toBeInstanceOf(BookConflictError);
-    expect(caught).toBeInstanceOf(AdminMutationError);
-    expect((caught as BookConflictError).status).toBe(409);
+    expect(result).toMatchObject({ ok: true, id: 10, book_id: 10 });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith(
+      "create_book_with_copies",
+      expect.objectContaining({ p_isbn: "9780134685991", p_title: "Shared ISBN Second Edition" })
+    );
   });
 });
 

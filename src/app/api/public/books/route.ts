@@ -131,7 +131,7 @@ export async function GET(request?: Request) {
     return NextResponse.json(
       {
         books,
-        ...(rawId || rawIsbn ? { id: books[0]?.id ?? null } : {}),
+        ...(rawId ? { id: books[0]?.id ?? null } : {}),
         source: "supabase",
       },
       {

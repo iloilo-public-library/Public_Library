@@ -226,8 +226,6 @@ const LIBRARY_CARD_CREATE_ALLOWED_KEYS = [
   "renewal2_checked",
   "renewal2_date",
   "book_id",
-  "book_isbn",
-  "isbn",
   "copy_id",
   "quantity",
   "book_ids",

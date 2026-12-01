@@ -19,11 +19,13 @@ describe('Database Error Mapping (mapDatabaseError)', () => {
     expect(String(mapped.message).toLowerCase()).toContain('email');
   });
 
-  it('maps 23505 with isbn to user-friendly message', () => {
+  it('maps 23505 with legacy books_isbn_key to generic ConflictError without claiming ISBN uniqueness', () => {
     const err = { code: '23505', message: 'duplicate key value violates unique constraint books_isbn_key' };
     const mapped = mapDatabaseError(err, 'fallback');
     expect(mapped).toBeInstanceOf(ConflictError);
-    expect(String(mapped.message).toLowerCase()).toContain('isbn');
+    expect(mapped.status).toBe(409);
+    expect(String(mapped.message).toLowerCase()).not.toContain('isbn');
+    expect(String(mapped.message)).toBe('A record with those details already exists.');
   });
 
   it('maps 23505 with accession_number to user-friendly message', () => {

@@ -1222,18 +1222,41 @@ export function BorrowingFormView({
                               return;
                             }
                           }
-                          // Exact ISBN, catalog_code, or Book ID match
+                          // Exact catalog_code or canonical Book ID match
                           const cleanIdQ = rawQ.replace(/^#/, "");
                           const exactBook = allBooks.find(
                             (b) =>
                               getAvailableCopyCount(b) > 0 &&
-                              ((b.isbn || "").toLowerCase() === rawQ ||
-                                (b.catalog_code || "").toLowerCase() === rawQ ||
+                              ((b.catalog_code || "").toLowerCase() === rawQ ||
                                 (/^\d+$/.test(cleanIdQ) && String(b.id) === cleanIdQ))
                           );
                           if (exactBook) {
                             handleAddBook(exactBook);
                             return;
+                          }
+                          // ISBN lookup only auto-adds when uniquely resolving to a single title
+                          const cleanIsbnQ = rawQ.replace(/[-\s]/g, "");
+                          if (cleanIsbnQ.length >= 10) {
+                            const isbnMatchesList = allBooks.filter((b) => {
+                              if (getAvailableCopyCount(b) <= 0) return false;
+                              const bIsbn = (b.isbn || "").trim().toLowerCase();
+                              const bIsbnClean = bIsbn.replace(/[-\s]/g, "");
+                              return bIsbn === rawQ || (bIsbnClean.length > 0 && bIsbnClean === cleanIsbnQ);
+                            });
+                            if (isbnMatchesList.length === 1) {
+                              handleAddBook(isbnMatchesList[0]);
+                              return;
+                            }
+                            if (isbnMatchesList.length > 1) {
+                              setDebouncedBookQ(rawQ);
+                              setBookDropOpen(true);
+                              setBookHighlight(0);
+                              showToast(
+                                "Multiple titles share this ISBN — select the exact Book #ID from the list.",
+                                "info"
+                              );
+                              return;
+                            }
                           }
                           const picked = filteredBooks[bookHighlight];
                           if (picked && getAvailableCopyCount(picked) > 0) {

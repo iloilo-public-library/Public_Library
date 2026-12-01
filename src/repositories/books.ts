@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SessionPayload } from "@/lib/auth/session";
 import { STAFF_ROLES } from "@/config/constants";
 import { verifyRepositoryActor } from "@/lib/auth/rbac";
-import { maybeEncryptData, safeDecryptData } from "@/lib/crypto/fernet";
+import { safeDecryptData } from "@/lib/crypto/fernet";
 import { isbnMatches, normalizeIsbn } from "@/lib/books/isbn";
 import { isReferenceSectionBook } from "@/lib/circulation/rules";
 import { mapDatabaseError } from "@/lib/errors";
@@ -17,7 +17,7 @@ import { bookDeletePayloadSchema, bookMutationPayloadSchema } from "@/validators
 
 /**
  * Structured conflict error thrown when a book insert/update violates a
- * uniqueness constraint (catalog code, ISBN, or generated accession number).
+ * uniqueness constraint (catalog code or generated accession number).
  */
 export class BookConflictError extends AdminMutationError {
   constructor(
@@ -44,9 +44,6 @@ function isBookUniqueViolation(err: unknown): boolean {
 function mapBookConflictError(err: unknown): BookConflictError {
   const rec = (err && typeof err === "object" ? err : {}) as { message?: unknown };
   const rawMessage = String(rec.message ?? "");
-  if (!rawMessage.includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION") && /isbn/i.test(rawMessage)) {
-    return new BookConflictError("A book with this ISBN already exists.");
-  }
   if (
     !rawMessage.includes("DUPLICATE_CATALOG_CODE_OR_ACCESSION") &&
     /accession_number/i.test(rawMessage) &&
@@ -337,51 +334,8 @@ export async function mutateBooks(
   const data = parsed.data;
   const title = data.title;
   const author = data.author;
+  // Descriptive metadata only: multiple distinct titles/editions may share an ISBN
   const isbn: string | null = data.isbn ?? null;
-
-  // Duplicate ISBN check ONLY when a non-empty ISBN is provided (blank/null ISBNs are allowed)
-  if (isbn) {
-    const isbnCandidates = Array.from(
-      new Set([isbn, maybeEncryptData(isbn)].filter(Boolean))
-    );
-    let dupQuery = supabase
-      .from("books")
-      .select("id, isbn")
-      .in("isbn", isbnCandidates);
-    if (action === "update" && id) {
-      dupQuery = dupQuery.neq("id", id);
-    }
-    const { data: dupRows } = await dupQuery.limit(1);
-    let duplicateBookId: number | null =
-      dupRows && dupRows.length > 0 ? Number(dupRows[0].id) : null;
-
-    // Also catch hyphenated/formatted legacy ISBN variants
-    if (duplicateBookId === null) {
-      let scanQuery = supabase
-        .from("books")
-        .select("id, isbn")
-        .not("isbn", "is", null)
-        .limit(DB_FETCH_CAP);
-      if (action === "update" && id) {
-        scanQuery = scanQuery.neq("id", id);
-      }
-      const { data: existingWithIsbn } = await scanQuery;
-      const match = (existingWithIsbn ?? []).find((row) =>
-        isbnMatches(safeDecryptData(row.isbn), isbn)
-      );
-      if (match) {
-        duplicateBookId = Number(match.id);
-      }
-    }
-
-    if (duplicateBookId !== null) {
-      throw new BookConflictError(
-        action === "update"
-          ? `Another book with this ISBN already exists (Book #${duplicateBookId}).`
-          : `A book with this ISBN already exists (Book #${duplicateBookId}).`
-      );
-    }
-  }
 
   const callNumber =
     String(data.call_number ?? data.catalog_code ?? "").trim() || null;

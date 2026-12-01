@@ -3,7 +3,6 @@ import type { SessionPayload } from "@/lib/auth/session";
 import { verifyRepositoryActor } from "@/lib/auth/rbac";
 import { STAFF_ROLES } from "@/config/constants";
 import { safeDecryptData, safeDecryptPii } from "@/lib/crypto/fernet";
-import { isbnMatches, normalizeIsbn } from "@/lib/books/isbn";
 import { AppError, mapDatabaseError } from "@/lib/errors";
 import { deleteFromDropbox, isDropboxConfigured } from "@/lib/storage/dropbox";
 import { DROPBOX_FOLDERS } from "@/lib/storage";
@@ -443,38 +442,12 @@ interface BookSnapshot {
   qty: number;
 }
 
-async function resolveBookIdByIsbn(
-  supabase: SupabaseClient,
-  rawIsbn: string
-): Promise<number> {
-  const normalized = normalizeIsbn(rawIsbn);
-  if (!normalized) {
-    throw new AdminMutationError("A valid book ID or ISBN is required.", 400);
-  }
-  const { data: candidates, error } = await supabase
-    .from("books")
-    .select("id, isbn")
-    .not("isbn", "is", null)
-    .limit(DB_FETCH_CAP);
-  if (error) {
-    throw mapDatabaseError(error, "Failed to resolve book by ISBN.");
-  }
-  const match = (candidates ?? []).find((b) =>
-    isbnMatches(safeDecryptData(b.isbn), normalized)
-  );
-  if (!match) {
-    throw new AdminMutationError(`No book found matching ISBN ${normalized}.`, 404);
-  }
-  return Number(match.id);
-}
-
 async function resolveBookSnapshots(
   supabase: SupabaseClient,
   singleBookId: number | null,
   singleCopyId: number | null,
   singleQty: number,
-  rawBookIds?: unknown[],
-  singleIsbn?: string | null
+  rawBookIds?: unknown[]
 ): Promise<BookSnapshot[]> {
   const requested: Array<{ id: number; copy_id: number | null; qty: number }> = [];
 
@@ -482,20 +455,23 @@ async function resolveBookSnapshots(
     for (const item of rawBookIds) {
       if (typeof item === "number" || typeof item === "string") {
         const bid = Number(item);
-        if (Number.isInteger(bid) && bid > 0) {
-          requested.push({ id: bid, copy_id: null, qty: 1 });
+        if (!Number.isInteger(bid) || bid <= 0) {
+          throw new AdminMutationError("Each loan item requires a canonical book_id or copy_id.", 400);
         }
+        requested.push({ id: bid, copy_id: null, qty: 1 });
       } else if (item && typeof item === "object") {
         const obj = item as Record<string, unknown>;
-        let bid = Number(obj.id ?? obj.book_id ?? 0);
-        if ((!Number.isInteger(bid) || bid <= 0) && typeof obj.isbn === "string" && obj.isbn.trim()) {
-          bid = await resolveBookIdByIsbn(supabase, obj.isbn);
-        }
+        const bid = Number(obj.id ?? obj.book_id ?? 0);
         const cid = obj.copy_id ? Number(obj.copy_id) : null;
-        const qty = Math.max(1, Number(obj.qty ?? obj.quantity ?? 1) || 1);
-        if (Number.isInteger(bid) && bid > 0) {
-          requested.push({ id: bid, copy_id: cid, qty: cid ? 1 : qty });
+        const hasValidBookId = Number.isInteger(bid) && bid > 0;
+        const hasValidCopyId = cid !== null && Number.isInteger(cid) && cid > 0;
+        if (!hasValidBookId && !hasValidCopyId) {
+          throw new AdminMutationError("Each loan item requires a canonical book_id or copy_id.", 400);
         }
+        const qty = Math.max(1, Number(obj.qty ?? obj.quantity ?? 1) || 1);
+        requested.push({ id: hasValidBookId ? bid : 0, copy_id: hasValidCopyId ? cid : null, qty: hasValidCopyId ? 1 : qty });
+      } else {
+        throw new AdminMutationError("Each loan item requires a canonical book_id or copy_id.", 400);
       }
     }
   } else if (singleBookId && singleBookId > 0) {
@@ -504,16 +480,47 @@ async function resolveBookSnapshots(
       copy_id: singleCopyId && singleCopyId > 0 ? singleCopyId : null,
       qty: singleCopyId ? 1 : Math.max(1, singleQty || 1),
     });
-  } else if (singleIsbn && singleIsbn.trim()) {
-    const resolvedId = await resolveBookIdByIsbn(supabase, singleIsbn);
+  } else if (singleCopyId && singleCopyId > 0) {
     requested.push({
-      id: resolvedId,
-      copy_id: singleCopyId && singleCopyId > 0 ? singleCopyId : null,
-      qty: singleCopyId ? 1 : Math.max(1, singleQty || 1),
+      id: 0,
+      copy_id: singleCopyId,
+      qty: 1,
     });
   }
 
   if (requested.length === 0) return [];
+
+  const copyIdsNeedingBook = Array.from(
+    new Set(
+      requested
+        .filter((r) => (!Number.isInteger(r.id) || r.id <= 0) && r.copy_id && r.copy_id > 0)
+        .map((r) => r.copy_id as number)
+    )
+  );
+  if (copyIdsNeedingBook.length > 0) {
+    const { data: resolvedCopies, error: copyLookupErr } = await supabase
+      .from("book_copies")
+      .select("id, book_id")
+      .in("id", copyIdsNeedingBook);
+    if (copyLookupErr) {
+      throw mapDatabaseError(copyLookupErr, "Failed to look up book copy.");
+    }
+    const bookByCopy = new Map<number, number>();
+    for (const row of resolvedCopies ?? []) {
+      const cid = Number(row.id);
+      const bid = Number(row.book_id);
+      if (cid > 0 && bid > 0) bookByCopy.set(cid, bid);
+    }
+    for (const r of requested) {
+      if ((!Number.isInteger(r.id) || r.id <= 0) && r.copy_id && r.copy_id > 0) {
+        const resolvedBookId = bookByCopy.get(r.copy_id);
+        if (!resolvedBookId) {
+          throw new AdminMutationError(`Book copy #${r.copy_id} was not found.`, 404);
+        }
+        r.id = resolvedBookId;
+      }
+    }
+  }
 
   const uniqueIds = Array.from(new Set(requested.map((r) => r.id)));
   const requestedCopyIds = Array.from(
@@ -1423,7 +1430,6 @@ export async function mutateLibraryCards(
     const ren2Date = String(data.renewal2_date || "").trim() || null;
 
     const bookId = data.book_id ? Number(data.book_id) : null;
-    const legacyIsbn = String(data.isbn || data.book_isbn || "").trim() || null;
     const copyId = data.copy_id ? Number(data.copy_id) : null;
     const quantity = Math.max(1, Number(data.quantity ?? 1) || 1);
     const snapshots = await resolveBookSnapshots(
@@ -1431,8 +1437,7 @@ export async function mutateLibraryCards(
       bookId,
       copyId,
       quantity,
-      data.book_ids,
-      legacyIsbn
+      data.book_ids
     );
     const totalRequestedQty = snapshots.reduce((sum, s) => sum + s.qty, 0);
 
