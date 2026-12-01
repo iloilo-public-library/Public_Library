@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import bcrypt from "bcryptjs";
 import type { SessionPayload } from "@/lib/auth/session";
 import { verifyRepositoryActor } from "@/lib/auth/rbac";
+import { enforceRateLimit } from "@/lib/auth/rate-limit";
 import { STAFF_ROLES } from "@/config/constants";
 import { safeDecryptPii } from "@/lib/crypto/fernet";
 import { mapDatabaseError } from "@/lib/errors";
@@ -199,6 +200,17 @@ export async function mutateAdminProfile(
     }
 
     const { current_password, new_password } = parsed.data;
+    await enforceRateLimit(
+      {
+        scope: "user:change_password",
+        identifier: `staff:${session.userId}`,
+        maxAttempts: 8,
+        windowSeconds: 300,
+        blockSeconds: 300,
+      },
+      supabase
+    );
+
     const { data: user } = await supabase
       .from("users")
       .select("password")
@@ -296,6 +308,17 @@ export async function mutateAdminProfile(
     }
 
     const { password, pin } = parsed.data;
+    await enforceRateLimit(
+      {
+        scope: "user:set_pin",
+        identifier: `staff:${session.userId}`,
+        maxAttempts: 8,
+        windowSeconds: 300,
+        blockSeconds: 300,
+      },
+      supabase
+    );
+
     const { data: user } = await supabase
       .from("users")
       .select("password")

@@ -526,7 +526,7 @@
 .ilpl-card {
   position: relative;
   border-radius: 1.15rem;
-  padding: clamp(22px, 2.4vw, 36px) clamp(24px, 2.8vw, 40px);
+  padding: clamp(18px, 2vh, 30px) clamp(22px, 2.5vw, 36px);
   border: 1px solid rgba(245, 207, 122, 0.36);
   box-shadow:
     0 0 36px rgba(245, 207, 122, 0.14),
@@ -537,7 +537,47 @@
 /* Fit card cleanly between top bar and viewport bottom (>=16px top & bottom margin) */
 @media (min-width: 1024px) and (min-height: 700px) {
   .ilpl-card {
-    max-height: calc(100dvh - var(--ilpl-header-h) - 32px);
+    max-height: calc(100dvh - var(--ilpl-header-h) - 24px);
+    overflow-y: auto;
+  }
+}
+
+/* Tighten login card vertical rhythm on 1366x768 laptop viewports so QR Login row never clips */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .ilpl-card {
+    padding: 16px 26px 14px;
+  }
+
+  .ilpl-card-header {
+    margin-bottom: 0.75rem;
+  }
+
+  .ilpl-headline-roll {
+    font-size: clamp(1.65rem, 2vw, 2.05rem);
+  }
+
+  .ilpl-card-desc {
+    margin-top: 0.3rem;
+    font-size: 0.9rem;
+    line-height: 1.38;
+  }
+
+  .ilpl-form-fields {
+    gap: 13px;
+  }
+
+  .ilpl-input,
+  .ilpl-submit {
+    height: 50px;
+  }
+
+  .ilpl-card-footer {
+    margin-top: 0.75rem;
+    padding-top: 0.6rem;
+  }
+
+  .ilpl-mode-switch {
+    margin-top: 0.25rem;
   }
 }
 
@@ -1011,8 +1051,522 @@ html[data-theme="light"] .ilpl-header .ilpl-brand {
   color: #f4f8fd;
 }
 
+/* ── Security Verification Trivia CAPTCHA Modal ───────────────────────────── */
+.ilpl-captcha-overlay {
+  --captcha-ok-ms: 300ms;
+  --captcha-check-ms: 400ms;
+  --captcha-burst-ms: 600ms;
+  --captcha-shake-ms: 400ms;
+  --captcha-fade-ms: 180ms;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 13, 24, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--font-sans, "Plus Jakarta Sans", "DM Sans", sans-serif);
+  opacity: 1;
+  transition: opacity var(--captcha-fade-ms) ease;
+}
+
+.ilpl-captcha-overlay[data-closing="true"] {
+  opacity: 0;
+}
+
+.ilpl-captcha-dialog {
+  position: relative;
+  width: min(92vw, 520px);
+  max-width: 520px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(245, 207, 122, 0.48);
+  background: #132033;
+  color: #f4f8fd;
+  padding: 24px;
+  box-shadow:
+    0 0 36px rgba(245, 207, 122, 0.16),
+    0 24px 60px rgba(3, 8, 16, 0.72);
+  transition: border-color 0.22s ease;
+}
+
+.ilpl-captcha-dialog[data-status="correct"] {
+  border-color: #48c78e;
+}
+
+.ilpl-captcha-dialog[data-status="correct"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid rgba(72, 199, 142, 0.8);
+  animation: ilpl-captcha-burst var(--captcha-burst-ms) ease-out forwards;
+}
+
+.ilpl-captcha-dialog[data-status="wrong"] {
+  animation: ilpl-captcha-shake var(--captcha-shake-ms) ease;
+}
+
+.ilpl-captcha-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.ilpl-captcha-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.ilpl-captcha-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(245, 207, 122, 0.42);
+  background: rgba(245, 207, 122, 0.14);
+  color: #f5cf7a;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.ilpl-captcha-badge[data-status="correct"] {
+  border-color: rgba(72, 199, 142, 0.7);
+  background: rgba(72, 199, 142, 0.22);
+  color: #48c78e;
+}
+
+.ilpl-captcha-title {
+  font-family: var(--font-serif, "Source Serif 4", Georgia, serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f5cf7a;
+}
+
+.ilpl-captcha-subtitle {
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #9fc3ea;
+}
+
+.ilpl-captcha-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #c2d4e7;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.ilpl-captcha-close:hover:not(:disabled) {
+  border-color: rgba(245, 207, 122, 0.55);
+  background: rgba(245, 207, 122, 0.15);
+  color: #ffffff;
+}
+
+.ilpl-captcha-close:focus-visible {
+  outline: 2px solid #f5cf7a;
+  outline-offset: 2px;
+}
+
+.ilpl-captcha-error {
+  margin-bottom: 0.85rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 107, 107, 0.48);
+  background: rgba(59, 18, 25, 0.92);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.84rem;
+  line-height: 1.38;
+  color: #ffd2d2;
+}
+
+.ilpl-captcha-question {
+  margin-bottom: 0.9rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.48;
+  color: #f4f8fd;
+}
+
+.ilpl-captcha-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 479px) {
+  .ilpl-captcha-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ilpl-captcha-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(159, 193, 234, 0.28);
+  background: #0d192b;
+  color: #dce8f5;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.ilpl-captcha-option:hover:not(:disabled) {
+  border-color: rgba(245, 207, 122, 0.6);
+  background: rgba(245, 207, 122, 0.12);
+  color: #ffffff;
+}
+
+.ilpl-captcha-option[data-selected="true"] {
+  border-color: #f5cf7a;
+  background: rgba(245, 207, 122, 0.2);
+  color: #fff6db;
+  box-shadow: 0 0 0 2px rgba(245, 207, 122, 0.28);
+}
+
+.ilpl-captcha-options-fade {
+  animation: ilpl-captcha-options-in var(--captcha-fade-ms) ease both;
+}
+
+.ilpl-captcha-option[data-state="correct"] {
+  border-color: #48c78e;
+  background: rgba(72, 199, 142, 0.2);
+  color: #dffcf0;
+  box-shadow: 0 0 18px rgba(72, 199, 142, 0.32);
+  animation: ilpl-captcha-pop var(--captcha-ok-ms) ease forwards;
+}
+
+.ilpl-captcha-option[data-state="wrong"] {
+  border-color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.18);
+  color: #ffd9d9;
+  box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.26);
+  animation: ilpl-captcha-shake var(--captcha-shake-ms) ease;
+}
+
+.ilpl-captcha-option:disabled {
+  cursor: default;
+}
+
+.ilpl-captcha-option:focus-visible {
+  outline: 2px solid #f5cf7a;
+  outline-offset: 2px;
+}
+
+.ilpl-captcha-radio-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(159, 193, 234, 0.55);
+  color: #f5cf7a;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.ilpl-captcha-option[data-selected="true"] .ilpl-captcha-radio-dot {
+  border-color: #f5cf7a;
+}
+
+.ilpl-captcha-option[data-state="correct"] .ilpl-captcha-radio-dot {
+  border-color: #48c78e;
+  background: rgba(72, 199, 142, 0.18);
+  color: #48c78e;
+}
+
+.ilpl-captcha-option[data-state="wrong"] .ilpl-captcha-radio-dot {
+  border-color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.16);
+  color: #ff6b6b;
+}
+
+.ilpl-captcha-radio-inner {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #f5cf7a;
+}
+
+.ilpl-captcha-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 2px solid rgba(245, 207, 122, 0.28);
+  border-top-color: #f5cf7a;
+  animation: ilpl-spin 0.7s linear infinite;
+}
+
+.ilpl-captcha-svg-draw {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: ilpl-captcha-draw var(--captcha-check-ms) ease forwards;
+}
+
+.ilpl-captcha-inline-error {
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #ff9c9c;
+  animation: ilpl-captcha-options-in var(--captcha-fade-ms) ease both;
+}
+
+@keyframes ilpl-captcha-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ilpl-captcha-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes ilpl-captcha-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes ilpl-captcha-burst {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes ilpl-captcha-options-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ilpl-captcha-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ilpl-captcha-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(159, 193, 234, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: #c2d4e7;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.ilpl-captcha-refresh:hover:not(:disabled) {
+  border-color: rgba(245, 207, 122, 0.55);
+  color: #f5cf7a;
+}
+
+.ilpl-captcha-refresh:focus-visible {
+  outline: 2px solid #f5cf7a;
+  outline-offset: 2px;
+}
+
+.ilpl-captcha-verify {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 120px;
+  padding: 0 1.35rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(196, 224, 252, 0.65);
+  background: linear-gradient(180deg, #b5d5f5 0%, var(--ilpl-blue, #9fc3ea) 100%);
+  color: #0c1926;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.18s ease, opacity 0.18s ease;
+}
+
+.ilpl-captcha-verify:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.ilpl-captcha-verify:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ilpl-captcha-verify:focus-visible {
+  outline: 2px solid #f5cf7a;
+  outline-offset: 2px;
+}
+
+html[data-theme="light"] .ilpl-captcha-dialog {
+  background: #ffffff;
+  color: #132134;
+  border-color: rgba(28, 42, 58, 0.24);
+  box-shadow: 0 24px 60px rgba(15, 28, 46, 0.28);
+}
+
+html[data-theme="light"] .ilpl-captcha-title {
+  color: #132134;
+}
+
+html[data-theme="light"] .ilpl-captcha-subtitle {
+  color: #3e5b7c;
+}
+
+html[data-theme="light"] .ilpl-captcha-badge {
+  border-color: rgba(180, 122, 18, 0.35);
+  background: rgba(245, 207, 122, 0.28);
+  color: #7c5106;
+}
+
+html[data-theme="light"] .ilpl-captcha-close {
+  border-color: rgba(28, 42, 58, 0.16);
+  background: rgba(28, 42, 58, 0.05);
+  color: #2d4157;
+}
+
+html[data-theme="light"] .ilpl-captcha-question {
+  color: #132134;
+}
+
+html[data-theme="light"] .ilpl-captcha-option {
+  background: #ffffff;
+  border-color: rgba(28, 42, 58, 0.22);
+  color: #1c2a3a;
+}
+
+html[data-theme="light"] .ilpl-captcha-option:hover:not(:disabled) {
+  border-color: #1c2a3a;
+  background: #edf3fa;
+  color: #0c1926;
+}
+
+html[data-theme="light"] .ilpl-captcha-option[data-selected="true"] {
+  border-color: #b47a12;
+  background: rgba(245, 207, 122, 0.3);
+  color: #0c1926;
+  box-shadow: 0 0 0 2px rgba(180, 122, 18, 0.25);
+}
+
+html[data-theme="light"] .ilpl-captcha-refresh {
+  background: #eef3f9;
+  border-color: rgba(28, 42, 58, 0.2);
+  color: #1c2a3a;
+}
+
+html[data-theme="light"] .ilpl-captcha-error {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+html[data-theme="light"] .ilpl-captcha-badge[data-status="correct"] {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+html[data-theme="light"] .ilpl-captcha-option[data-state="correct"] {
+  border-color: #16a34a;
+  background: #ecfdf5;
+  color: #14532d;
+  box-shadow: 0 0 16px rgba(22, 163, 74, 0.2);
+}
+
+html[data-theme="light"] .ilpl-captcha-option[data-state="wrong"] {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #7f1d1d;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+
+html[data-theme="light"] .ilpl-captcha-option[data-state="correct"] .ilpl-captcha-radio-dot {
+  border-color: #16a34a;
+  color: #15803d;
+}
+
+html[data-theme="light"] .ilpl-captcha-option[data-state="wrong"] .ilpl-captcha-radio-dot {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+html[data-theme="light"] .ilpl-captcha-inline-error {
+  color: #b91c1c;
+}
+
 /* ── Reduced Motion (0.01ms durations, no shake/spin, static Loading..., crossfade) */
 @media (prefers-reduced-motion: reduce) {
+  .ilpl-captcha-overlay {
+    --captcha-ok-ms: 150ms;
+    --captcha-check-ms: 1ms;
+    --captcha-burst-ms: 1ms;
+    --captcha-shake-ms: 1ms;
+    --captcha-fade-ms: 150ms;
+  }
+
+  .ilpl-captcha-dialog[data-status="correct"]::after {
+    display: none;
+  }
+
+  .ilpl-captcha-dialog[data-status="wrong"],
+  .ilpl-captcha-option[data-state="correct"],
+  .ilpl-captcha-option[data-state="wrong"],
+  .ilpl-captcha-spinner {
+    animation: none !important;
+  }
+
+  .ilpl-captcha-svg-draw {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
   .ilpl {
     --dur: 0.01ms;
     --dur-tab: 0.01ms;

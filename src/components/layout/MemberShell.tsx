@@ -119,6 +119,7 @@ export function MemberShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifError, setNotifError] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const isSettingsActive = pathname === "/user/settings" || pathname === "/user/edit_profile";
 
@@ -140,11 +141,18 @@ export function MemberShell({
   const unreadCount = notifData?.unreadCount ?? 0;
 
   const handleMarkNotif = async (action: "read" | "read_all", announcementId?: number) => {
-    await apiMutate("/api/user/notifications", {
-      method: "PUT",
-      body: action === "read_all" ? { action } : { action, announcement_id: announcementId },
-    });
-    await mutateNotif();
+    setNotifError(null);
+    try {
+      await apiMutate("/api/user/notifications", {
+        method: "PUT",
+        body: action === "read_all" ? { action } : { action, announcement_id: announcementId },
+      });
+      await mutateNotif();
+    } catch (err) {
+      setNotifError(
+        err instanceof Error ? err.message : "Unable to update notification right now."
+      );
+    }
   };
 
   useEffect(() => {
@@ -428,6 +436,22 @@ export function MemberShell({
 
               {/* Scrollable Feed Items */}
               <div className="flex-1 divide-y divide-white/8 overflow-y-auto px-5 py-2">
+                {notifError && (
+                  <div
+                    role="alert"
+                    className="my-2 flex items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/12 px-3 py-2 text-[0.72rem] text-danger"
+                  >
+                    <span>{notifError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setNotifError(null)}
+                      aria-label="Dismiss notification error"
+                      className="cursor-pointer rounded p-0.5 text-danger/80 hover:text-danger"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
                 {notifications.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-14 text-center">
                     <Bell className="mb-2.5 h-8 w-8 text-accent/45" />

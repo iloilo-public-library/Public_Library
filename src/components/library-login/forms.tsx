@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 export type SubmitButtonState = "idle" | "loading" | "success" | "error";
@@ -122,6 +122,7 @@ interface MorphSubmitButtonProps {
   idleLabel: string;
   shakeKey?: number;
   icon: ReactNode;
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -135,6 +136,7 @@ export function MorphSubmitButton({
   idleLabel,
   shakeKey = 0,
   icon,
+  buttonRef,
 }: MorphSubmitButtonProps) {
   const isLoading = state === "loading";
   const isSuccess = state === "success";
@@ -143,6 +145,7 @@ export function MorphSubmitButton({
   return (
     <div className="ilpl-submit-slot">
       <button
+        ref={buttonRef}
         key={isError ? `btn-err-${shakeKey}` : "btn-ok"}
         type="submit"
         aria-disabled={locked || isLoading || isSuccess}

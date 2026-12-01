@@ -63,6 +63,8 @@ function getRenewBlockLabel(reason?: string | null): string {
       return "Reserved by another patron";
     case "returned":
       return "Loan already closed";
+    case "replacement_pending":
+      return "Replacement pending";
     default:
       return reason || "Not eligible for renewal";
   }
@@ -331,6 +333,10 @@ export default function UserBorrowedPage() {
                         <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-danger/35 bg-danger/12 px-2.5 py-0.5 font-mono text-[0.68rem] font-semibold text-danger">
                           <AlertTriangle className="h-3 w-3" />
                           {overdueDays > 0 ? `${overdueDays}d Overdue` : "Overdue"}
+                        </span>
+                      ) : item.loan_status === "replacement_pending" ? (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warn/35 bg-warn/12 px-2.5 py-0.5 font-mono text-[0.68rem] font-semibold text-warn">
+                          Replacement Pending
                         </span>
                       ) : (
                         <span className="whitespace-nowrap rounded-full border border-accent2/30 bg-accent2/10 px-2.5 py-0.5 font-mono text-[0.68rem] font-semibold text-accent2">

@@ -31,8 +31,8 @@ export class ValidationError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = "Unauthorized — please log in.") {
-    super(message, 401, "UNAUTHORIZED");
+  constructor(message = "Unauthorized — please log in.", details?: unknown) {
+    super(message, 401, "UNAUTHORIZED", details);
     this.name = "UnauthorizedError";
   }
 }
@@ -59,8 +59,8 @@ export class ConflictError extends AppError {
 }
 
 export class LockedError extends AppError {
-  constructor(message = "Account temporarily locked. Try again later.") {
-    super(message, 423, "ACCOUNT_LOCKED");
+  constructor(message = "Account temporarily locked. Try again later.", details?: unknown) {
+    super(message, 423, "ACCOUNT_LOCKED", details);
     this.name = "LockedError";
   }
 }

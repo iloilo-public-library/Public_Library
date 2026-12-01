@@ -11,7 +11,7 @@ const clientErrorLogSchema = z
     level: z.enum(["error", "warning", "security", "info"]).optional().default("error"),
     source: z.enum(["Client", "404"]).optional().default("Client"),
     route: z.string().trim().max(240).optional().default("/"),
-    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]).optional().default("GET"),
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "RENDER"]).optional().default("GET"),
     status_code: z.coerce.number().int().min(100).max(599).optional().default(500),
     message: z.string().trim().min(1, "Message is required.").max(1000),
     details: z.string().trim().max(4000).optional().default(""),

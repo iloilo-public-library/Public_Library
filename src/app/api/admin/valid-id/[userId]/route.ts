@@ -4,7 +4,7 @@ import { toErrorResponse } from "@/lib/errors";
 import { createSupabaseServerClient, getSupabaseSecretKey } from "@/lib/supabase/server";
 import { safeDecryptPii } from "@/lib/crypto/fernet";
 import { isDropboxConfigured } from "@/lib/storage/dropbox";
-import { downloadDropboxAsset, DROPBOX_FOLDERS } from "@/lib/storage";
+import { downloadDropboxAsset, resolvePinnedValidIdPath } from "@/lib/storage";
 import { recordAuditEvent } from "@/lib/audit/audit-logger";
 
 export async function GET(
@@ -79,10 +79,13 @@ export async function GET(
     return NextResponse.json({ error: "Valid ID path is unavailable." }, { status: 404 });
   }
 
-  // Support both full Dropbox path ("/Iloilo_Public_Library_Uploads/valid_ids/...") and bare filename
-  const dropboxPath = decryptedPath.startsWith("/")
-    ? decryptedPath
-    : `${DROPBOX_FOLDERS["valid-ids"]().replace(/\/+$/, "")}/${decryptedPath.replace(/^.*[\\/]/, "")}`;
+  const dropboxPath = resolvePinnedValidIdPath(decryptedPath);
+  if (!dropboxPath) {
+    return NextResponse.json(
+      { error: "Invalid valid ID storage path." },
+      { status: 403 }
+    );
+  }
 
   const asset = await downloadDropboxAsset(dropboxPath);
   if (!asset) {
@@ -108,6 +111,7 @@ export async function GET(
     headers: {
       "Content-Type": asset.contentType,
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

@@ -370,11 +370,15 @@ export function BorrowHistoryView({
             ...(payload.condition_notes ? { condition_notes: payload.condition_notes } : {}),
           },
         },
-      })) as { fee_amount?: number };
+      })) as { loan_status?: string; fee_amount?: number };
       await revalidateAll();
       setIncidentCard(null);
+      const isReplacementPending =
+        res.loan_status === "replacement_pending" || res.fee_amount === undefined;
       showToast(
-        `Marked ${payload.kind} — assessed fee: ${formatPhp(res.fee_amount ?? 0)}.`,
+        isReplacementPending
+          ? `Marked ${payload.kind} — replacement pending. Borrowing is paused until replacement is resolved.`
+          : `Marked ${payload.kind} — assessed fee: ${formatPhp(res.fee_amount ?? 0)}.`,
         "success"
       );
     } catch (err) {
@@ -873,6 +877,9 @@ export function BorrowHistoryView({
                       const hasBooks = books.length > 0;
                       const isReturned = Boolean(c.is_returned || c.status === "returned");
                       const isLost = c.status === "lost";
+                      const hasReplacementPending =
+                        c.status === "replacement_pending" ||
+                        books.some((b) => String(b.loan_status ?? "") === "replacement_pending");
                       const isClosed = isReturned || isLost;
                       const hasActiveBooks = books.some((b) => {
                         const ls = String(b.loan_status ?? "borrowed");
@@ -884,7 +891,10 @@ export function BorrowHistoryView({
                           : isReturned
                             ? 0
                             : getDaysOverdue(c.date_return, todayISO);
-                      const status = c.status ?? (isReturned ? "returned" : overdueDays > 0 ? "overdue" : "active");
+                      const status =
+                        hasReplacementPending && !isReturned && !isLost
+                          ? "replacement_pending"
+                          : (c.status ?? (isReturned ? "returned" : overdueDays > 0 ? "overdue" : "active"));
                       const fineVal = Number(c.fine_amount ?? 0);
                       const renewalsUsed = (c.renewal1_checked ? 1 : 0) + (c.renewal2_checked ? 1 : 0);
 
@@ -944,6 +954,10 @@ export function BorrowHistoryView({
                             {status === "returned" ? (
                               <span className="circ-badge" style={{ background: "rgba(72, 199, 142, 0.15)", color: "var(--circ-accent2)" }}>
                                 <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> Returned
+                              </span>
+                            ) : status === "replacement_pending" ? (
+                              <span className="circ-badge" style={{ background: "rgba(255, 152, 0, 0.16)", color: "var(--circ-warn)" }}>
+                                <ShieldAlert className="h-3 w-3" aria-hidden="true" /> Replacement Pending
                               </span>
                             ) : status === "lost" ? (
                               <span className="circ-badge" style={{ background: "rgba(255, 99, 99, 0.18)", color: "var(--circ-danger)" }}>
@@ -1082,6 +1096,11 @@ export function BorrowHistoryView({
                 {pagedCards.map((c) => {
                   const books = c.books ?? [];
                   const isReturned = Boolean(c.is_returned || c.status === "returned");
+                  const isReplacementPending =
+                    !isReturned &&
+                    c.status !== "lost" &&
+                    (c.status === "replacement_pending" ||
+                      books.some((b) => String(b.loan_status ?? "") === "replacement_pending"));
                   const isClosed = isReturned || c.status === "lost";
                   const hasActiveBooks = books.some((b) => {
                     const ls = String(b.loan_status ?? "borrowed");
@@ -1100,8 +1119,8 @@ export function BorrowHistoryView({
                     <div key={c.id} className="circ-mobile-card">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                         <strong>{c.fullname}</strong>
-                        <span style={{ fontSize: "0.75rem", fontWeight: 700, color: overdueDays > 0 || c.status === "lost" ? "var(--circ-danger)" : "var(--circ-accent2)" }}>
-                          {isReturned ? "Returned" : c.status === "lost" ? "Lost" : overdueDays > 0 ? `Overdue (${overdueDays}d)` : "Active"}
+                        <span style={{ fontSize: "0.75rem", fontWeight: 700, color: isReplacementPending ? "var(--circ-warn)" : overdueDays > 0 || c.status === "lost" ? "var(--circ-danger)" : "var(--circ-accent2)" }}>
+                          {isReturned ? "Returned" : isReplacementPending ? "Replacement Pending" : c.status === "lost" ? "Lost" : overdueDays > 0 ? `Overdue (${overdueDays}d)` : "Active"}
                         </span>
                       </div>
                       <div style={{ fontSize: "0.78rem", color: "var(--circ-tl)" }}>

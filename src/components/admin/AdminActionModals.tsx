@@ -125,6 +125,319 @@ const INSPECT_LABELS: Record<string, string> = {
   reviewed_at: "Reviewed At",
 };
 
+const BOOK_COPY_ALLOWED_KEYS = [
+  "id",
+  "book_id",
+  "copy_number",
+  "accession_number",
+  "condition",
+  "circulation_status",
+  "condition_notes",
+  "shelf_location",
+] as const;
+
+const BOOK_COPY_NUMERIC_KEYS = new Set<string>(["id", "book_id", "copy_number"]);
+
+const BOOK_MUTATION_ALLOWED_KEYS = [
+  "title",
+  "author",
+  "isbn",
+  "call_number",
+  "catalog_code",
+  "accession_prefix",
+  "category",
+  "class",
+  "genre",
+  "publisher",
+  "edition",
+  "published_date",
+  "subtitle",
+  "description",
+  "language",
+  "thumbnail_url",
+  "api_source",
+  "source_of_fund",
+  "copy_right",
+  "cost_price",
+  "page_count",
+  "date_received",
+  "is_borrowable",
+  "copies_to_add",
+  "total_copies",
+  "volumes",
+  "available_copies",
+  "borrowed_copies",
+  "damaged_copies",
+  "destroyed_copies",
+  "lost_copies",
+  "condition_status",
+  "damage_notes",
+  "shelf_location",
+  "inventory_status",
+  "status",
+  "copies",
+  "sync_counts_from_copies",
+] as const;
+
+const INVENTORY_UPDATE_ALLOWED_KEYS = [
+  "book_id",
+  "total_copies",
+  "volumes",
+  "available_copies",
+  "borrowed_copies",
+  "damaged_copies",
+  "destroyed_copies",
+  "lost_copies",
+  "condition_status",
+  "damage_notes",
+  "shelf_location",
+  "status",
+  "is_borrowable",
+  "copies",
+  "sync_counts_from_copies",
+] as const;
+
+const ACCOUNT_CREATE_ALLOWED_KEYS = [
+  "firstname",
+  "lastname",
+  "email",
+  "password",
+  "role",
+  "gender",
+  "phone_number",
+  "phone",
+] as const;
+
+const LIBRARY_CARD_CREATE_ALLOWED_KEYS = [
+  "card_type_category",
+  "user_id",
+  "firstname",
+  "lastname",
+  "phone_number",
+  "phone",
+  "address",
+  "date_issued",
+  "date_return",
+  "card_type",
+  "valid_until",
+  "photo_path",
+  "renewal1_checked",
+  "renewal1_date",
+  "renewal2_checked",
+  "renewal2_date",
+  "book_id",
+  "book_isbn",
+  "isbn",
+  "copy_id",
+  "quantity",
+  "book_ids",
+  "backdate_reason",
+] as const;
+
+const LIBRARY_CARD_UPDATE_ALLOWED_KEYS = [
+  "firstname",
+  "lastname",
+  "phone_number",
+  "phone",
+  "address",
+  "card_type",
+  "date_return",
+  "valid_until",
+  "photo_path",
+  "renewal1_checked",
+  "renewal1_date",
+  "renewal2_checked",
+  "renewal2_date",
+  "book_ids",
+  "backdate_reason",
+] as const;
+
+const RETURNS_CREATE_ALLOWED_KEYS = [
+  "return_date",
+  "card_id",
+  "items",
+  "backdate_reason",
+] as const;
+
+const EVENT_MUTATION_ALLOWED_KEYS = [
+  "title",
+  "description",
+  "event_date",
+  "end_date",
+  "start_time",
+  "end_time",
+  "all_day",
+  "timezone",
+  "location",
+  "category",
+  "audience",
+  "cover_image",
+  "image",
+  "reminders",
+  "recurrence",
+  "scope",
+  "occurrence_date",
+] as const;
+
+const ANNOUNCEMENT_CREATE_ALLOWED_KEYS = [
+  "title",
+  "body",
+  "category",
+  "pinned",
+  "target_user_id",
+] as const;
+
+const ANNOUNCEMENT_UPDATE_ALLOWED_KEYS = [
+  "title",
+  "body",
+  "category",
+  "pinned",
+] as const;
+
+const NON_NEGATIVE_INT_KEYS = new Set<string>([
+  "copies_to_add",
+  "total_copies",
+  "volumes",
+  "available_copies",
+  "borrowed_copies",
+  "damaged_copies",
+  "destroyed_copies",
+  "lost_copies",
+  "book_id",
+  "quantity",
+]);
+
+function getManilaIsoDate(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86400_000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+function sanitizeCopyItem(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of BOOK_COPY_ALLOWED_KEYS) {
+    const val = raw[key];
+    if (val === undefined) continue;
+    if (BOOK_COPY_NUMERIC_KEYS.has(key)) {
+      if (val === null || val === "") continue;
+      const num = Number(val);
+      if (Number.isInteger(num) && num > 0) {
+        out[key] = num;
+      }
+      continue;
+    }
+    if ((key === "condition" || key === "circulation_status") && (val === null || val === "")) {
+      continue;
+    }
+    out[key] = val;
+  }
+  return out;
+}
+
+function getAllowedKeysForResource(
+  resource: string,
+  mode: "create" | "edit"
+): readonly string[] | null {
+  switch (resource) {
+    case "books":
+      return BOOK_MUTATION_ALLOWED_KEYS;
+    case "inventory":
+      return INVENTORY_UPDATE_ALLOWED_KEYS;
+    case "users":
+    case "librarians":
+    case "admins":
+      return ACCOUNT_CREATE_ALLOWED_KEYS;
+    case "library_cards":
+      return mode === "create"
+        ? LIBRARY_CARD_CREATE_ALLOWED_KEYS
+        : LIBRARY_CARD_UPDATE_ALLOWED_KEYS;
+    case "returns":
+      return RETURNS_CREATE_ALLOWED_KEYS;
+    case "events":
+      return EVENT_MUTATION_ALLOWED_KEYS;
+    case "announcements":
+      return mode === "create"
+        ? ANNOUNCEMENT_CREATE_ALLOWED_KEYS
+        : ANNOUNCEMENT_UPDATE_ALLOWED_KEYS;
+    default:
+      return null;
+  }
+}
+
+function pickAllowedFields(
+  source: Record<string, unknown>,
+  allowedKeys: readonly string[] | null
+): Record<string, unknown> {
+  if (!allowedKeys) return { ...source };
+  const out: Record<string, unknown> = {};
+  for (const key of allowedKeys) {
+    if (!(key in source)) continue;
+    const val = source[key];
+    if (val === undefined) continue;
+    if (NON_NEGATIVE_INT_KEYS.has(key)) {
+      if (val === null || val === "") continue;
+      const num = Number(val);
+      if (!Number.isFinite(num)) continue;
+      out[key] = num;
+      continue;
+    }
+    out[key] = val;
+  }
+  return out;
+}
+
+function buildInitialCreateForm(resource: string): Record<string, unknown> {
+  const today = getManilaIsoDate(0);
+  const nextWeek = getManilaIsoDate(7);
+  switch (resource) {
+    case "books":
+      return {
+        is_borrowable: true,
+        volumes: 1,
+        available_copies: 1,
+        damaged_copies: 0,
+        destroyed_copies: 0,
+        lost_copies: 0,
+        inventory_status: "Available",
+        language: "en",
+      };
+    case "users":
+    case "librarians":
+    case "admins":
+      return {
+        role: resource === "admins" ? "admin" : resource === "librarians" ? "librarian" : "user",
+      };
+    case "library_cards":
+      return {
+        card_type_category: "member",
+        card_type: "regular",
+        date_issued: today,
+        date_return: nextWeek,
+        quantity: 1,
+      };
+    case "returns":
+      return {
+        return_date: today,
+      };
+    case "events":
+      return {
+        event_date: today,
+        category: "general",
+      };
+    case "announcements":
+      return {
+        category: "general",
+        pinned: false,
+      };
+    default:
+      return {};
+  }
+}
+
 function s(val: unknown): string {
   if (val === null || val === undefined) return "";
   return String(val);
@@ -201,64 +514,68 @@ export function AdminActionModals({
     setShowPassword(false);
     setConfirmPassword("");
 
-    if (
-      modal.type === "edit" ||
-      modal.type === "inspect" ||
-      modal.type === "review" ||
-      modal.type === "return_card"
-    ) {
-      setForm({
-        ...modal.row,
-        destroyed_copies: Number(modal.row.destroyed_copies ?? 0),
-        admin_note: s(modal.row.admin_note),
-        return_date: new Date().toISOString().slice(0, 10),
-      });
+    if (modal.type === "edit") {
+      const allowedKeys = getAllowedKeysForResource(resource, "edit");
+      const baseForm = pickAllowedFields(modal.row, allowedKeys);
+      if (resource === "books" || resource === "inventory") {
+        baseForm.destroyed_copies = Number(modal.row.destroyed_copies ?? 0);
+      }
+      setForm(baseForm);
       const rawCopies = Array.isArray(modal.row.copies)
-        ? (modal.row.copies as Record<string, unknown>[]).map((c) => ({ ...c }))
+        ? (modal.row.copies as Record<string, unknown>[]).map((c) => sanitizeCopyItem(c))
         : [];
       setEditableCopies(rawCopies);
+    } else if (modal.type === "inspect") {
+      setForm({ ...modal.row });
+      setEditableCopies([]);
+    } else if (modal.type === "review") {
+      setForm({ admin_note: s(modal.row.admin_note) });
+      setEditableCopies([]);
+    } else if (modal.type === "return_card") {
+      setForm({ return_date: getManilaIsoDate(0) });
+      setEditableCopies([]);
     } else if (modal.type === "create") {
-      const today = new Date().toISOString().slice(0, 10);
-      const nextWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
-      setForm({
-        is_borrowable: true,
-        volumes: 1,
-        available_copies: 1,
-        damaged_copies: 0,
-        destroyed_copies: 0,
-        lost_copies: 0,
-        inventory_status: "Available",
-        language: "en",
-        role: resource === "admins" ? "admin" : resource === "librarians" ? "librarian" : "user",
-        card_type_category: "member",
-        card_type: "regular",
-        date_issued: today,
-        date_return: nextWeek,
-        return_date: today,
-        quantity: 1,
-        category: "general",
-        pinned: false,
-        event_date: today,
-      });
+      setForm(buildInitialCreateForm(resource));
       setEditableCopies([]);
     } else if (modal.type === "reset_password") {
       setForm({ new_password: "" });
       setEditableCopies([]);
     }
-
-    if (modal.type === "create" && resource === "library_cards") {
-      fetch("/api/admin/data?resource=books")
-        .then((r) => r.json())
-        .then((d: { rows?: Record<string, unknown>[] }) => setAuxBooks(d.rows ?? []))
-        .catch(() => setAuxBooks([]));
-    }
-    if (modal.type === "create" && resource === "returns") {
-      fetch("/api/admin/data?resource=library_cards")
-        .then((r) => r.json())
-        .then((d: { rows?: Record<string, unknown>[] }) => setAuxCards(d.rows ?? []))
-        .catch(() => setAuxCards([]));
-    }
   }, [modal, modalIdentity, resource]);
+
+  useEffect(() => {
+    if (modal.type !== "create") return;
+    if (resource !== "library_cards" && resource !== "returns") return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    if (resource === "library_cards") {
+      fetch("/api/admin/data?resource=books", { signal })
+        .then((r) => r.json())
+        .then((d: { rows?: Record<string, unknown>[] }) => {
+          if (!signal.aborted) setAuxBooks(d.rows ?? []);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          if (!signal.aborted) setAuxBooks([]);
+        });
+    } else if (resource === "returns") {
+      fetch("/api/admin/data?resource=library_cards", { signal })
+        .then((r) => r.json())
+        .then((d: { rows?: Record<string, unknown>[] }) => {
+          if (!signal.aborted) setAuxCards(d.rows ?? []);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          if (!signal.aborted) setAuxCards([]);
+        });
+    }
+
+    return () => {
+      controller.abort();
+    };
+  }, [modal.type, resource]);
 
   const setField = (key: string, val: unknown) => {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -393,12 +710,15 @@ export function AdminActionModals({
     }
 
     if (modal.type === "create") {
-      await submitMutation("POST", "create", null, form);
+      const payload = pickAllowedFields(form, getAllowedKeysForResource(resource, "create"));
+      await submitMutation("POST", "create", null, payload);
     } else if (modal.type === "edit") {
-      const payload =
-        (resource === "books" || resource === "inventory") && editableCopies.length > 0
-          ? { ...form, copies: editableCopies }
-          : form;
+      const payload = pickAllowedFields(form, getAllowedKeysForResource(resource, "edit"));
+      if ((resource === "books" || resource === "inventory") && editableCopies.length > 0) {
+        payload.copies = editableCopies.map((cp) => sanitizeCopyItem(cp));
+      } else {
+        delete payload.copies;
+      }
       await submitMutation("PUT", "update", Number(modal.row.id), payload);
     } else if (modal.type === "review") {
       await submitMutation("PUT", modal.decision, Number(modal.row.id), {
@@ -988,7 +1308,7 @@ export function AdminActionModals({
                           <span className="font-bold text-white">Bibliographic Details</span>
                         </div>
                         <span className="rounded-md border border-accent/25 bg-accent/10 px-2 py-0.5 font-mono text-[0.68rem] font-bold text-accent">
-                          Book ID #{s(form.id)}
+                          Book ID #{s(modal.type === "edit" ? modal.row.id : form.id)}
                         </span>
                       </div>
 
@@ -1277,18 +1597,23 @@ export function AdminActionModals({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="rounded-md border border-accent/30 bg-accent/15 px-2 py-0.5 font-mono text-[0.68rem] font-bold text-accent">
-                            Book ID #{s(form.book_id)}
+                            Book ID #{s(modal.type === "edit" ? modal.row.book_id : form.book_id)}
                           </span>
-                          <span className="font-bold text-white">{s(form.book_title)}</span>
+                          <span className="font-bold text-white">
+                            {s(modal.type === "edit" ? modal.row.book_title : form.book_title)}
+                          </span>
                         </div>
-                        {form.book_author ? (
+                        {(modal.type === "edit" ? modal.row.book_author : form.book_author) ? (
                           <div className="mt-0.5 text-[0.7rem] text-tl/70">
-                            {s(form.book_author)} {form.isbn ? `· ISBN ${s(form.isbn)}` : ""}
+                            {s(modal.type === "edit" ? modal.row.book_author : form.book_author)}{" "}
+                            {(modal.type === "edit" ? modal.row.isbn : form.isbn)
+                              ? `· ISBN ${s(modal.type === "edit" ? modal.row.isbn : form.isbn)}`
+                              : ""}
                           </div>
                         ) : null}
                       </div>
                       <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[0.68rem] text-tl/80">
-                        Inv #{s(form.id)}
+                        Inv #{s(modal.type === "edit" ? modal.row.id : form.id)}
                       </span>
                     </div>
 

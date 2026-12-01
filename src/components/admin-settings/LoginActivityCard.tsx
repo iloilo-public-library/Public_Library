@@ -40,9 +40,10 @@ export function LoginActivityCard({
   const [hoveredTip, setHoveredTip] = useState<string | null>(null);
   const heatmapScrollRef = useRef<HTMLDivElement | null>(null);
 
+  const safeSessions = useMemo(() => sessions ?? [], [sessions]);
   const view = useMemo(
-    () => computeLoginActivityView(sessions, range),
-    [sessions, range]
+    () => computeLoginActivityView(safeSessions, range),
+    [safeSessions, range]
   );
 
   // Scroll heatmap container to the most recent weeks on load and range change
@@ -52,12 +53,13 @@ export function LoginActivityCard({
     el.scrollLeft = el.scrollWidth;
   }, [range, view.columns.length]);
 
+  const recentList = view.recentSessions ?? [];
   const visibleSessions = showAllSessions
-    ? view.recentSessions
-    : view.recentSessions.slice(0, INITIAL_VISIBLE_SESSIONS);
+    ? recentList
+    : recentList.slice(0, INITIAL_VISIBLE_SESSIONS);
   const remainingCount = Math.max(
     0,
-    view.recentSessions.length - INITIAL_VISIBLE_SESSIONS
+    recentList.length - INITIAL_VISIBLE_SESSIONS
   );
 
   // Non-future cells for the visually hidden accessible data list

@@ -219,11 +219,13 @@ export default function SystemSettingsPage() {
       });
       await mutate();
       setFeedback({ ok: true, msg: successMsg });
+      return true;
     } catch (err) {
       setFeedback({
         ok: false,
         msg: err instanceof Error ? err.message : "Failed to save system settings.",
       });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -250,10 +252,13 @@ export default function SystemSettingsPage() {
     setConfirmLockModal(false);
     setPendingLockState(null);
     setLockdownEnabled(next);
-    await persistSettings(
+    const ok = await persistSettings(
       { lockdown_enabled: next },
       next ? "Emergency Lockdown activated." : "Emergency Lockdown disabled."
     );
+    if (!ok) {
+      setLockdownEnabled(!next);
+    }
   };
 
   const handleRunBackup = async () => {

@@ -1,0 +1,671 @@
+/* Catalog Drawer Hero — flat, civic, crisp library catalog-card aesthetic.
+   Only one page-scoped CSS variable (--stagger-step); all colors and fonts come
+   from existing global theme tokens in src/app/globals.css. */
+
+.cdh-hero {
+  --stagger-step: 150ms;
+
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--fg-rgb), 0.14);
+  border-top: 3px solid var(--gold);
+  background: var(--sb-bg);
+  color: var(--fg);
+  padding: 28px 24px 24px;
+  margin-bottom: 24px;
+}
+
+/* Faint static book-spine line pattern — zero animation */
+.cdh-hero-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.045;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(var(--fg-rgb), 0.9) 0px,
+    rgba(var(--fg-rgb), 0.9) 1px,
+    transparent 1px,
+    transparent 26px,
+    rgba(var(--fg-rgb), 0.65) 26px,
+    rgba(var(--fg-rgb), 0.65) 27px,
+    transparent 27px,
+    transparent 44px,
+    rgba(var(--fg-rgb), 0.8) 44px,
+    rgba(var(--fg-rgb), 0.8) 45px,
+    transparent 45px,
+    transparent 76px
+  );
+}
+
+.cdh-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* Main two-column layout: 1 column below 1024px, 2 columns at >=1024px */
+.cdh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .cdh-hero {
+    padding: 32px 32px 26px;
+  }
+
+  .cdh-grid {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
+    gap: 36px;
+  }
+}
+
+/* Left Column */
+.cdh-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.cdh-center-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--fg-rgb), 0.18);
+  background: var(--surface-deep);
+  color: var(--tl);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  margin-bottom: 14px;
+}
+
+.cdh-center-pill-icon {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.cdh-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--tl);
+  letter-spacing: 0.02em;
+  margin-bottom: 10px;
+}
+
+.cdh-greeting {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  margin: 0 0 12px;
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+
+.cdh-greeting-name {
+  color: var(--accent);
+}
+
+.cdh-subtitle {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--tl);
+  margin: 0 0 24px;
+  max-width: 48ch;
+}
+
+/* Role Actions */
+.cdh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.cdh-btn-primary,
+.cdh-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.16s ease-out, opacity 0.16s ease-out, border-color 0.16s ease-out,
+    background-color 0.16s ease-out;
+}
+
+.cdh-btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+}
+
+.cdh-btn-primary:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+.cdh-btn-secondary {
+  background: var(--surface-deep);
+  color: var(--fg);
+  border: 1px solid rgba(var(--fg-rgb), 0.22);
+}
+
+.cdh-btn-secondary:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  background: var(--bg2);
+}
+
+/* Right Column: Today at the library */
+.cdh-right {
+  min-width: 0;
+}
+
+.cdh-right-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(var(--fg-rgb), 0.14);
+}
+
+.cdh-section-heading {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 0;
+}
+
+.cdh-live-summary {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--tl);
+  margin: 0;
+}
+
+/* Error bar */
+.cdh-error-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--danger);
+  background: rgba(var(--danger-rgb), 0.12);
+  color: var(--fg);
+  font-size: 0.82rem;
+}
+
+.cdh-error-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cdh-error-icon {
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+.cdh-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--danger);
+  background: var(--surface-deep);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cdh-retry-btn:hover {
+  background: var(--bg2);
+}
+
+/* 4 Stat Tiles Grid: 1 col on small phones (<540px), 2 cols on tablet+ (>=540px) */
+.cdh-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 540px) {
+  .cdh-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Library Catalog Card Tile */
+@keyframes cdhCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cdh-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 124px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--fg-rgb), 0.16);
+  background: var(--surface-deep);
+  color: var(--fg);
+  text-decoration: none;
+  overflow: hidden;
+  opacity: 0;
+  animation: cdhCardRise 0.4s ease-out forwards;
+  transition: transform 0.16s ease-out, border-color 0.16s ease-out;
+}
+
+.cdh-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+/* Gold call-number tab along top edge */
+.cdh-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 2px solid var(--gold);
+  background: var(--bg1);
+  padding-right: 12px;
+}
+
+.cdh-card-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  background: var(--gold);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom-right-radius: 6px;
+}
+
+.cdh-card-arrow {
+  color: var(--tl);
+  flex-shrink: 0;
+}
+
+/* Ruled-line catalog card body */
+.cdh-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 23px,
+    rgba(var(--fg-rgb), 0.06) 23px,
+    rgba(var(--fg-rgb), 0.06) 24px
+  );
+}
+
+.cdh-card-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cdh-card-value {
+  font-family: var(--font-sans);
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.cdh-card-value-muted {
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tl);
+  padding-top: 4px;
+}
+
+.cdh-card-label {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--tl);
+}
+
+/* Static loading skeleton (no continuous animation) */
+.cdh-skeleton {
+  display: inline-block;
+  width: 64px;
+  height: 1.5rem;
+  border-radius: 6px;
+  background: rgba(var(--fg-rgb), 0.14);
+}
+
+/* Small rounded stamp badge (icon + text) */
+.cdh-stamp {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--fg-rgb), 0.2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.cdh-stamp-danger {
+  border-color: var(--danger);
+  background: rgba(var(--danger-rgb), 0.14);
+  color: var(--danger);
+}
+
+.cdh-stamp-warn {
+  border-color: var(--warn);
+  background: rgba(var(--warn-rgb), 0.14);
+  color: var(--warn);
+}
+
+.cdh-stamp-ok {
+  border-color: var(--accent2);
+  background: rgba(var(--accent2-rgb), 0.14);
+  color: var(--accent2);
+}
+
+.cdh-stamp-info {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+
+.cdh-stamp-neutral {
+  border-color: rgba(var(--fg-rgb), 0.24);
+  background: rgba(var(--fg-rgb), 0.08);
+  color: var(--tl);
+}
+
+/* Below Hero Columns: Needs Attention */
+.cdh-attention {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(var(--fg-rgb), 0.14);
+}
+
+.cdh-attention-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cdh-attention-heading {
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 0;
+}
+
+.cdh-attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 720px) {
+  .cdh-attention-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cdh-attention-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--fg-rgb), 0.16);
+  border-left: 4px solid var(--gold);
+  background: var(--surface-deep);
+  color: var(--fg);
+  text-decoration: none;
+  transition: transform 0.16s ease-out, border-color 0.16s ease-out;
+}
+
+.cdh-attention-item:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+}
+
+.cdh-attention-item-danger {
+  border-left-color: var(--danger);
+}
+
+.cdh-attention-item-warn {
+  border-left-color: var(--warn);
+}
+
+.cdh-attention-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cdh-attention-icon-danger {
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+.cdh-attention-icon-warn {
+  color: var(--warn);
+  flex-shrink: 0;
+}
+
+.cdh-attention-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cdh-attention-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.cdh-attention-meta {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tl);
+}
+
+.cdh-attention-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.cdh-all-clear {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--accent2);
+  border-left: 4px solid var(--accent2);
+  background: rgba(var(--accent2-rgb), 0.1);
+  color: var(--fg);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.cdh-all-clear-icon {
+  color: var(--accent2);
+  flex-shrink: 0;
+}
+
+.cdh-attention-loading {
+  font-size: 0.84rem;
+  color: var(--tl);
+  margin: 0;
+}
+
+/* Focus rings */
+.cdh-hero a:focus-visible,
+.cdh-hero button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Light-theme WCAG AA contrast refinements across light, cobalt, riso, clay */
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-hero {
+  background: var(--card-b);
+  border-color: rgba(var(--fg-rgb), 0.18);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-hero-pattern {
+  opacity: 0.055;
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-center-pill,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-btn-secondary,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-card,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-attention-item,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-retry-btn {
+  background: var(--bg1);
+  border-color: rgba(var(--fg-rgb), 0.2);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-card-top {
+  background: var(--surface-deep);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-card-tab {
+  background: var(--bg2);
+  color: var(--fg);
+  border-right: 1px solid rgba(var(--fg-rgb), 0.16);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-stamp-danger,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-stamp-warn,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-stamp-ok,
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"])
+  .cdh-stamp-info {
+  color: var(--fg);
+}
+
+/* Small phones: stack action buttons cleanly without overflow */
+@media (max-width: 479px) {
+  .cdh-hero {
+    padding: 20px 16px 18px;
+  }
+
+  .cdh-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cdh-btn-primary,
+  .cdh-btn-secondary {
+    width: 100%;
+  }
+}
+
+/* Reduced motion: show tiles immediately with no animation */
+@media (prefers-reduced-motion: reduce) {
+  .cdh-card {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .cdh-card:hover,
+  .cdh-btn-primary:hover,
+  .cdh-btn-secondary:hover,
+  .cdh-attention-item:hover {
+    transform: none;
+  }
+}

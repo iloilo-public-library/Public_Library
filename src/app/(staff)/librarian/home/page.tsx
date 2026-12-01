@@ -6,7 +6,7 @@ import { ArrowLeftRight, BookOpen, CalendarDays, Users } from "lucide-react";
 import { StaffShell } from "@/components/layout/StaffShell";
 import { swrPrivateConfig } from "@/lib/api";
 import type { DashboardStats } from "@/types/library";
-import { OwlHeroVisual } from "@/components/home/OwlHeroVisual";
+import { CatalogDrawerHero } from "@/components/home/CatalogDrawerHero";
 import "@/components/home/librarian-home.css";
 
 export default function LibrarianHomePage() {
@@ -25,47 +25,9 @@ export default function LibrarianHomePage() {
   return (
     <StaffShell title="Home" role="librarian">
       <div className="librarian-home-page">
-        <section className="lh-hero" aria-label="Librarian home overview">
+        <div className="lh-hero">
           <div className="lh-hero-inner">
-            {/* TOP ROW */}
-            <div className="lh-top-row">
-              {/* Left: brand + headline + CTAs */}
-              <div className="lh-left">
-                <div className="lh-badge">
-                  <span className="lh-badge-dot" aria-hidden="true" />
-                  Dr. Graciano Lopez Jaena Learning Resource Center
-                </div>
-
-                <h1 className="lh-title">
-                  Iloilo Public
-                  <br />
-                  <span>Library</span>
-                </h1>
-
-                <p className="lh-subtitle">
-                  Manage collections, assist members, and keep the library running smoothly — all
-                  from one place.
-                </p>
-
-                <div className="lh-cta-row">
-                  <Link href="/librarian/books" className="lh-cta">
-                    <BookOpen className="h-4 w-4" aria-hidden="true" />
-                    Manage Books
-                  </Link>
-                  <Link href="/librarian/users" className="lh-cta-ghost">
-                    <Users className="h-4 w-4" aria-hidden="true" />
-                    View Members
-                  </Link>
-                </div>
-              </div>
-
-              {/* Right: Owl visual + Overdue alert card */}
-              <OwlHeroVisual
-                overdueCount={overdueBooks}
-                loadingOverdue={statsLoading}
-                overdueError={Boolean(statsError)}
-              />
-            </div>
+            <CatalogDrawerHero role="librarian" />
 
             {/* QUICK-ACTION CARD GRID */}
             <nav className="lh-card-grid" aria-label="Quick librarian shortcuts">
@@ -192,7 +154,7 @@ export default function LibrarianHomePage() {
               </div>
             )}
           </div>
-        </section>
+        </div>
       </div>
     </StaffShell>
   );

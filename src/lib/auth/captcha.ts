@@ -1,11 +1,15 @@
 import crypto from "node:crypto";
 import { getSigningSecret } from "@/lib/auth/session";
+import { pickRandomCaptchaQuestion } from "@/lib/auth/captcha-questions";
 
 export const CAPTCHA_TTL_MS = 5 * 60 * 1000;
+const LAST_QUESTION_TTL_MS = 10 * 60 * 1000;
 
 interface CaptchaChallengePayload {
   typ: "captcha_challenge";
-  expected: string;
+  qid: string;
+  ah: string;
+  jti: string;
   exp: number;
 }
 
@@ -15,13 +19,23 @@ interface CaptchaVerifiedPayload {
   exp: number;
 }
 
-// Track consumed verified-CAPTCHA jtis in memory with TTL pruning to prevent replay attacks.
+// Track consumed verified-CAPTCHA & challenge jtis in memory with TTL pruning to prevent replay attacks.
 const consumedCaptchaJtis = new Map<string, number>();
+const consumedChallengeJtis = new Map<string, number>();
+const lastQuestionByClient = new Map<string, { qid: string; exp: number }>();
 
-function pruneConsumedJtis(nowMs: number): void {
-  for (const [jti, expMs] of consumedCaptchaJtis.entries()) {
+function pruneMapByExpiry(map: Map<string, number>, nowMs: number): void {
+  for (const [key, expMs] of map.entries()) {
     if (expMs <= nowMs) {
-      consumedCaptchaJtis.delete(jti);
+      map.delete(key);
+    }
+  }
+}
+
+function pruneLastQuestionMap(nowMs: number): void {
+  for (const [key, entry] of lastQuestionByClient.entries()) {
+    if (entry.exp <= nowMs) {
+      lastQuestionByClient.delete(key);
     }
   }
 }
@@ -61,25 +75,95 @@ function verifyPayload(token: string | undefined): Record<string, unknown> | nul
   }
 }
 
-export function signCaptchaChallenge(expected: string): { token: string; exp: number } {
+export function hashCaptchaAnswer(questionId: string, answer: string): string {
+  return crypto
+    .createHmac("sha256", getSigningSecret())
+    .update(`${questionId}:${answer.trim()}`, "utf-8")
+    .digest("hex");
+}
+
+export function verifyCaptchaAnswerHash(
+  questionId: string,
+  candidateAnswer: string,
+  expectedHash: string
+): boolean {
+  if (!expectedHash) return false;
+  const candidateHash = hashCaptchaAnswer(questionId, candidateAnswer);
+  const a = Buffer.from(candidateHash, "utf-8");
+  const b = Buffer.from(expectedHash, "utf-8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function selectNextCaptchaQuestion(clientKey: string): {
+  id: string;
+  question: string;
+  options: string[];
+  answer: string;
+} {
+  const now = Date.now();
+  pruneLastQuestionMap(now);
+  const normalizedKey = clientKey.trim() || "default";
+  const previous = lastQuestionByClient.get(normalizedKey);
+  const picked = pickRandomCaptchaQuestion(previous?.qid);
+  lastQuestionByClient.set(normalizedKey, {
+    qid: picked.id,
+    exp: now + LAST_QUESTION_TTL_MS,
+  });
+  return picked;
+}
+
+export function signCaptchaChallenge(
+  questionIdOrExpected: string,
+  answer?: string
+): { token: string; exp: number } {
+  const qid = answer !== undefined ? questionIdOrExpected : "legacy";
+  const expected = answer !== undefined ? answer : questionIdOrExpected;
   const exp = Date.now() + CAPTCHA_TTL_MS;
   const payload: CaptchaChallengePayload = {
     typ: "captcha_challenge",
-    expected,
+    qid,
+    ah: hashCaptchaAnswer(qid, expected),
+    jti: crypto.randomBytes(16).toString("hex"),
     exp,
   };
   return { token: signPayload(payload), exp };
 }
 
 export function verifyCaptchaChallengeToken(
-  token: string
-): { expected: string; exp: number } | null {
+  token: string,
+  options?: { consume?: boolean }
+): { qid: string; answerHash: string; jti: string; exp: number } | null {
+  const now = Date.now();
+  pruneMapByExpiry(consumedChallengeJtis, now);
+
   const parsed = verifyPayload(token);
   if (!parsed) return null;
   if (parsed.typ !== "captcha_challenge") return null;
-  if (typeof parsed.expected !== "string" || typeof parsed.exp !== "number") return null;
-  if (parsed.exp < Date.now()) return null;
-  return { expected: parsed.expected, exp: parsed.exp };
+  if (
+    typeof parsed.qid !== "string" ||
+    !parsed.qid ||
+    typeof parsed.ah !== "string" ||
+    !parsed.ah ||
+    typeof parsed.jti !== "string" ||
+    parsed.jti.length < 16 ||
+    typeof parsed.exp !== "number"
+  ) {
+    return null;
+  }
+  if (parsed.exp < now) return null;
+  if (consumedChallengeJtis.has(parsed.jti)) return null;
+
+  if (options?.consume !== false) {
+    consumedChallengeJtis.set(parsed.jti, parsed.exp);
+  }
+
+  return {
+    qid: parsed.qid,
+    answerHash: parsed.ah,
+    jti: parsed.jti,
+    exp: parsed.exp,
+  };
 }
 
 export function signVerifiedCaptchaToken(): {
@@ -104,7 +188,7 @@ export function consumeVerifiedCaptchaToken(token: string | undefined): {
   reason?: string;
 } {
   const now = Date.now();
-  pruneConsumedJtis(now);
+  pruneMapByExpiry(consumedCaptchaJtis, now);
 
   const parsed = verifyPayload(token);
   if (!parsed || parsed.typ !== "captcha_verified") {

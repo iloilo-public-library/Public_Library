@@ -53,6 +53,9 @@
 - Completed and verified Batch 4 backend hardening for Books, Inventory copy-level tracking, atomic circulation borrowing/returns/renewals/fines (`011_circulation_rules.sql`), emergency lockdown/maintenance enforcement, and idempotent rate-limited backups/restore validation. (`f4ec56a`)
 - Fixed the signed-in `"Member Login"` bug in `BookDetailModal` and `/user/browse`, migrated canonical book identity from ISBN to `books.id` with optional checksum-validated ISBNs (`012_book_id_identity.sql`), and verified all 57 unit tests and 161 route checks. (`f4ec56a`)
 
+#### November 29, 2026
+- Merged the `Neil` branch (printable library card, atomic return RPC, and regression test suite) into `tony@dev`, resolving conflicts in `next.config.ts`, the circulation modals/view, and `library-cards.ts` by keeping both features and failing closed on the atomic borrow/return RPCs. (`5a38f6e`)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -75,6 +78,7 @@
 | 2026-11-26 | 07:57 | `a509952` | `feat(backend): integrate remaining admin backend modules, circulation, and rbac guards` |
 | 2026-11-26 | 09:34 | `29d557f` | `feat(backend): batch 2 account management and account requests` |
 | 2026-11-26 | 21:48 | `f4ec56a` | `feat: complete batch 3-4 backend, member login fix, and book id identity` |
+| 2026-11-29 | 22:37 | `5a38f6e` | `Merge branch 'Neil' into tony@dev` |
 
 
 

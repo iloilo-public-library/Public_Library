@@ -17,7 +17,7 @@ export interface AdminProfile {
 
 export interface LoginSession {
   id: number;
-  session_token: string;
+  session_token?: string | null;
   login_at: string;
   last_active_at: string;
   logout_at: string | null;

@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import { CaptchaModal } from "./CaptchaModal";
 import {
   FloatingField,
   MorphSubmitButton,
@@ -42,6 +43,7 @@ export interface LoginResult {
   error?: string;
   pendingApproval?: boolean;
   mfaRequired?: boolean;
+  mfaStep?: "otp" | "pin";
   mfaMethods?: ("otp" | "pin")[];
   redirectTo?: string;
   onCompleteRedirect?: () => void;
@@ -82,7 +84,7 @@ export function LoginPage({
 }: LoginPageProps) {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const captchaRef = useRef<HTMLInputElement>(null);
+  const signInBtnRef = useRef<HTMLButtonElement>(null);
   const otpRef = useRef<HTMLInputElement>(null);
   const pinRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
@@ -94,14 +96,11 @@ export function LoginPage({
   const [notice, setNotice] = useState<LoginNotice | null>(initialNotice);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
 
-  // CAPTCHA state
-  const [captchaQuestion, setCaptchaQuestion] = useState<string>("");
-  const [captchaChallengeToken, setCaptchaChallengeToken] = useState<string>("");
-  const [captchaAnswer, setCaptchaAnswer] = useState<string>("");
-  const [captchaLoading, setCaptchaLoading] = useState<boolean>(false);
+  // Trivia CAPTCHA modal state
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaModalOpen, setCaptchaModalOpen] = useState(false);
 
   // MFA challenge state ("otp" -> "pin")
   const [mfaStep, setMfaStep] = useState<"otp" | "pin" | null>(null);
@@ -125,36 +124,6 @@ export function LoginPage({
       }
     };
   }, []);
-
-  const loadCaptchaChallenge = useCallback(async () => {
-    setCaptchaLoading(true);
-    try {
-      const res = await fetch("/api/auth/verify-captcha", { cache: "no-store" });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        question?: string;
-        token?: string;
-      };
-      if (res.ok && data.ok && data.question && data.token) {
-        setCaptchaQuestion(data.question);
-        setCaptchaChallengeToken(data.token);
-      } else {
-        setCaptchaQuestion("");
-        setCaptchaChallengeToken("");
-      }
-    } catch {
-      setCaptchaQuestion("");
-      setCaptchaChallengeToken("");
-    } finally {
-      setCaptchaLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isActive && !mfaStep && !captchaChallengeToken) {
-      void loadCaptchaChallenge();
-    }
-  }, [isActive, mfaStep, captchaChallengeToken, loadCaptchaChallenge]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -188,17 +157,112 @@ export function LoginPage({
     setPinError(null);
     setShowPin(false);
     setResendCooldown(0);
-    setCaptchaAnswer("");
-    setCaptchaError(null);
+    setCaptchaToken(null);
+    setCaptchaModalOpen(false);
     setError(message || null);
-    void loadCaptchaChallenge();
+    window.setTimeout(() => emailRef.current?.focus(), 60);
   };
+
+  const performLogin = useCallback(
+    async (verifiedCaptchaToken: string) => {
+      if (submittingRef.current || isBusy || !isActive) return;
+
+      submittingRef.current = true;
+      onBusyChange(true);
+      setError(null);
+      setNotice(null);
+      setEmailError(null);
+      setPasswordError(null);
+      onClearExternalSuccess();
+      setSubmitState("loading");
+      onAnnounce("Signing in");
+
+      // Single-use token is consumed by the backend request; clear local copy immediately.
+      setCaptchaToken(null);
+
+      try {
+        const result = await onLogin({
+          email,
+          password,
+          captcha_token: verifiedCaptchaToken,
+        });
+
+        if (!result.ok) {
+          const msg = result.error || "Authentication failed. Please try again.";
+          if (result.pendingApproval) {
+            setNotice({
+              kind: "warning",
+              title: "Account Pending Approval",
+              message: msg,
+            });
+            setError(null);
+          } else {
+            setError(msg);
+            if (/email/i.test(msg) && !/password/i.test(msg)) {
+              setEmailError(msg);
+              emailRef.current?.focus();
+            } else if (/password/i.test(msg) && !/email/i.test(msg)) {
+              setPasswordError(msg);
+              passwordRef.current?.focus();
+            }
+          }
+
+          triggerErrorAnimation(msg);
+          submittingRef.current = false;
+          onBusyChange(false);
+          return;
+        }
+
+        if (result.mfaRequired) {
+          const methods = result.mfaMethods?.length
+            ? result.mfaMethods
+            : (["otp"] as ("otp" | "pin")[]);
+          const firstStep = result.mfaStep ?? methods[0];
+          setMfaMethods(methods);
+          setMfaStep(firstStep);
+          setOtpCode("");
+          setOtpError(null);
+          setPinCode("");
+          setPinError(null);
+          setSubmitState("idle");
+          if (firstStep === "otp") {
+            setResendCooldown(RESEND_COOLDOWN_SEC);
+            setNotice({
+              kind: "success",
+              title: "Verification Code Sent",
+              message: "We sent a 6-character security code to your registered email address.",
+            });
+            onAnnounce("Enter verification code sent to your email");
+          } else {
+            setNotice(null);
+            onAnnounce("Enter your 6-digit security PIN");
+          }
+          submittingRef.current = false;
+          onBusyChange(false);
+          return;
+        }
+
+        onAnnounce("Signed in");
+        const safeResult =
+          result.redirectTo && !getSafeRedirectPath(result.redirectTo)
+            ? { ...result, redirectTo: undefined }
+            : result;
+        safeResult.onCompleteRedirect?.();
+      } catch {
+        const msg = "Network error while connecting to authentication.";
+        setError(msg);
+        triggerErrorAnimation(msg);
+        submittingRef.current = false;
+        onBusyChange(false);
+      }
+    },
+    [email, isActive, isBusy, onAnnounce, onBusyChange, onClearExternalSuccess, onLogin, password]
+  );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submittingRef.current || isBusy || !isActive) return;
 
-    // Basic presence check to focus first invalid field before hitting server Zod validation
     let hasLocalIssue = false;
     if (!email.trim()) {
       setEmailError("Email address is required.");
@@ -208,148 +272,29 @@ export function LoginPage({
       setPasswordError("Password is required.");
       hasLocalIssue = true;
     }
-    if (!captchaAnswer.trim()) {
-      setCaptchaError("Please solve the security check.");
-      hasLocalIssue = true;
-    }
     if (hasLocalIssue) {
       triggerErrorAnimation("Please complete the required fields.");
       if (!email.trim()) emailRef.current?.focus();
-      else if (!password) passwordRef.current?.focus();
-      else captchaRef.current?.focus();
+      else passwordRef.current?.focus();
       return;
     }
 
-    if (!captchaChallengeToken) {
-      setCaptchaError("Security check expired. Refreshing...");
-      triggerErrorAnimation("Security check expired. Please try again.");
-      void loadCaptchaChallenge();
+    if (!captchaToken) {
+      setError(null);
+      setNotice(null);
+      onClearExternalSuccess();
+      setCaptchaModalOpen(true);
+      onAnnounce("Complete security verification to sign in");
       return;
     }
 
-    submittingRef.current = true;
-    onBusyChange(true);
-    setError(null);
-    setNotice(null);
-    setEmailError(null);
-    setPasswordError(null);
-    setCaptchaError(null);
-    onClearExternalSuccess();
-    setSubmitState("loading");
-    onAnnounce("Verifying security check");
+    await performLogin(captchaToken);
+  };
 
-    try {
-      // Step 1: Verify single-use CAPTCHA
-      const captchaRes = await fetch("/api/auth/verify-captcha", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token: captchaChallengeToken,
-          answer: captchaAnswer.trim(),
-        }),
-      });
-      const captchaData = (await captchaRes.json()) as {
-        ok?: boolean;
-        captcha_token?: string;
-        error?: string;
-      };
-
-      if (!captchaRes.ok || !captchaData.ok || !captchaData.captcha_token) {
-        const msg = captchaData.error || "Incorrect security check answer. Please try again.";
-        setError(msg);
-        setCaptchaError(msg);
-        setCaptchaAnswer("");
-        void loadCaptchaChallenge();
-        captchaRef.current?.focus();
-        triggerErrorAnimation(msg);
-        submittingRef.current = false;
-        onBusyChange(false);
-        return;
-      }
-
-      onAnnounce("Signing in");
-
-      // Step 2: Authenticate credentials with single-use captcha_token
-      const result = await onLogin({
-        email,
-        password,
-        captcha_token: captchaData.captcha_token,
-      });
-
-      if (!result.ok) {
-        const msg = result.error || "Authentication failed. Please try again.";
-        setCaptchaAnswer("");
-        void loadCaptchaChallenge();
-
-        if (result.pendingApproval) {
-          setNotice({
-            kind: "warning",
-            title: "Account Pending Approval",
-            message: msg,
-          });
-          setError(null);
-        } else {
-          setError(msg);
-          if (/captcha/i.test(msg)) {
-            setCaptchaError(msg);
-            captchaRef.current?.focus();
-          } else if (/email/i.test(msg)) {
-            setEmailError(msg);
-            emailRef.current?.focus();
-          } else {
-            setPasswordError(msg);
-            passwordRef.current?.focus();
-          }
-        }
-
-        triggerErrorAnimation(msg);
-        submittingRef.current = false;
-        onBusyChange(false);
-        return;
-      }
-
-      if (result.mfaRequired) {
-        const methods = result.mfaMethods?.length ? result.mfaMethods : (["otp"] as ("otp" | "pin")[]);
-        const firstStep = methods[0];
-        setMfaMethods(methods);
-        setMfaStep(firstStep);
-        setOtpCode("");
-        setOtpError(null);
-        setPinCode("");
-        setPinError(null);
-        setSubmitState("idle");
-        if (firstStep === "otp") {
-          setResendCooldown(RESEND_COOLDOWN_SEC);
-          setNotice({
-            kind: "success",
-            title: "Verification Code Sent",
-            message: "We sent a 6-character security code to your registered email address.",
-          });
-          onAnnounce("Enter verification code sent to your email");
-        } else {
-          setNotice(null);
-          onAnnounce("Enter your 6-digit security PIN");
-        }
-        submittingRef.current = false;
-        onBusyChange(false);
-        return;
-      }
-
-      onAnnounce("Signed in");
-      const safeResult =
-        result.redirectTo && !getSafeRedirectPath(result.redirectTo)
-          ? { ...result, redirectTo: undefined }
-          : result;
-      safeResult.onCompleteRedirect?.();
-    } catch {
-      const msg = "Network error while connecting to authentication.";
-      setError(msg);
-      setCaptchaAnswer("");
-      void loadCaptchaChallenge();
-      triggerErrorAnimation(msg);
-      submittingRef.current = false;
-      onBusyChange(false);
-    }
+  const handleCaptchaVerified = (verifiedToken: string) => {
+    setCaptchaToken(verifiedToken);
+    setCaptchaModalOpen(false);
+    void performLogin(verifiedToken);
   };
 
   const handleOtpSubmit = async (e: FormEvent) => {
@@ -382,14 +327,16 @@ export function LoginPage({
         ok?: boolean;
         verified?: boolean;
         mfa_required?: boolean;
+        step?: "otp" | "pin";
         methods?: ("otp" | "pin")[];
+        redirectTo?: string;
         redirectUrl?: string;
         error?: string;
       };
 
       if (!res.ok || !data.ok) {
         const msg = data.error || "Invalid verification code.";
-        if (res.status === 401) {
+        if (res.status === 401 || res.status === 423) {
           resetMfaToCredentials(msg);
         } else {
           setError(msg);
@@ -402,8 +349,8 @@ export function LoginPage({
         return;
       }
 
-      if (data.mfa_required || data.methods?.includes("pin")) {
-        setMfaMethods(data.methods || ["pin"]);
+      if (data.mfa_required || data.methods?.includes("pin") || data.step === "pin") {
+        setMfaMethods((prev) => (prev.includes("otp") ? ["otp", "pin"] : ["pin"]));
         setMfaStep("pin");
         setOtpCode("");
         setOtpError(null);
@@ -422,7 +369,7 @@ export function LoginPage({
       }
 
       onAnnounce("Signed in");
-      onMfaComplete?.(getSafeRedirectPath(data.redirectUrl) ?? undefined);
+      onMfaComplete?.(getSafeRedirectPath(data.redirectTo ?? data.redirectUrl) ?? undefined);
     } catch {
       const msg = "Network error while verifying code.";
       setError(msg);
@@ -497,13 +444,14 @@ export function LoginPage({
       const data = (await res.json()) as {
         ok?: boolean;
         verified?: boolean;
+        redirectTo?: string;
         redirectUrl?: string;
         error?: string;
       };
 
       if (!res.ok || !data.ok) {
         const msg = data.error || "Incorrect security PIN.";
-        if (res.status === 401) {
+        if (res.status === 401 || res.status === 423) {
           resetMfaToCredentials(msg);
         } else if (/expired/i.test(msg)) {
           resetMfaToCredentials();
@@ -524,7 +472,7 @@ export function LoginPage({
       }
 
       onAnnounce("Signed in");
-      onMfaComplete?.(getSafeRedirectPath(data.redirectUrl) ?? undefined);
+      onMfaComplete?.(getSafeRedirectPath(data.redirectTo ?? data.redirectUrl) ?? undefined);
     } catch {
       const msg = "Network error while verifying PIN.";
       setError(msg);
@@ -564,7 +512,7 @@ export function LoginPage({
         <div className="mb-3 flex items-center justify-between text-xs text-[#c2d4e7]">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#f5cf7a]">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            Step 1 of {mfaMethods.includes("pin") ? 2 : 1}: Email Verification
+            Step 2 of {mfaMethods.includes("pin") ? 3 : 2}: Email Verification
           </span>
         </div>
 
@@ -636,7 +584,7 @@ export function LoginPage({
         <div className="mb-3 flex items-center justify-between text-xs text-[#c2d4e7]">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#f5cf7a]">
             <Lock className="h-4 w-4" aria-hidden="true" />
-            {mfaMethods.includes("otp") ? "Step 2 of 2: Security PIN" : "Security PIN Required"}
+            {mfaMethods.includes("otp") ? "Step 3 of 3: Security PIN" : "Step 2 of 2: Security PIN"}
           </span>
         </div>
 
@@ -775,71 +723,9 @@ export function LoginPage({
           </div>
         </div>
 
-        {/* Security Check (CAPTCHA) */}
-        <div className="rounded-xl border border-white/14 bg-white/[0.04] p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <label
-              htmlFor="ilpl-login-captcha"
-              className="flex items-center gap-1.5 text-xs font-semibold text-[#c2d4e7]"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#f5cf7a]" aria-hidden="true" />
-              Security Check
-            </label>
-            <button
-              type="button"
-              disabled={!isActive || captchaLoading}
-              onClick={() => {
-                setCaptchaAnswer("");
-                setCaptchaError(null);
-                void loadCaptchaChallenge();
-              }}
-              aria-label="Refresh security check"
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-[#9fc3ea] transition hover:text-[#f5cf7a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5cf7a] disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${captchaLoading ? "animate-spin" : ""}`} />
-              New
-            </button>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <span
-              className="inline-flex min-h-[44px] min-w-[98px] shrink-0 items-center justify-center rounded-lg border border-[#f5cf7a]/30 bg-[#101c2a] px-3 font-mono text-sm font-bold tracking-wide text-[#f5cf7a]"
-              aria-live="polite"
-            >
-              {captchaLoading ? "..." : captchaQuestion || "—"}
-            </span>
-            <input
-              ref={captchaRef}
-              id="ilpl-login-captcha"
-              type="text"
-              inputMode="numeric"
-              name="captcha_answer"
-              autoComplete="off"
-              required
-              disabled={!isActive}
-              aria-label="Security check answer"
-              aria-invalid={Boolean(captchaError) || undefined}
-              aria-describedby={captchaError ? "ilpl-login-captcha-error" : undefined}
-              placeholder="Answer"
-              value={captchaAnswer}
-              onChange={(e) => {
-                setCaptchaAnswer(e.target.value);
-                if (captchaError) setCaptchaError(null);
-                if (error) setError(null);
-              }}
-              className={`min-h-[44px] w-full rounded-lg border bg-[#101c2a] px-3 text-base text-[#f4f8fd] placeholder:text-[#9fc3ea]/50 focus:outline-none focus:ring-2 focus:ring-[#f5cf7a] ${
-                captchaError ? "border-[#ff6b6b]" : "border-white/15"
-              }`}
-            />
-          </div>
-          {captchaError && (
-            <p id="ilpl-login-captcha-error" role="alert" className="ilpl-field-error">
-              {captchaError}
-            </p>
-          )}
-        </div>
-
         <div className="pt-1">
           <MorphSubmitButton
+            buttonRef={signInBtnRef}
             state={submitState === "error" ? "error" : "idle"}
             locked={isBusy || !isActive}
             idleLabel="Sign In"
@@ -860,6 +746,13 @@ export function LoginPage({
           QR Login
         </Link>
       </div>
+
+      <CaptchaModal
+        open={captchaModalOpen}
+        onClose={() => setCaptchaModalOpen(false)}
+        onVerified={handleCaptchaVerified}
+        returnFocusTo={signInBtnRef.current}
+      />
     </div>
   );
 }

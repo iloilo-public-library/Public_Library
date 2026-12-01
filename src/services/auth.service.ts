@@ -2,8 +2,10 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  consumePendingMfaJti,
   createSessionToken,
   getSigningSecret,
+  isPendingMfaJtiConsumed,
   signPendingMfaToken,
   signSession,
   type MfaMethod,
@@ -266,6 +268,57 @@ function isAccountCurrentlyLocked(user: AuthUserRow): boolean {
   return !Number.isFinite(lockUntilMs) || lockUntilMs > Date.now();
 }
 
+async function recordFailedAuthAttempt(
+  supabase: SupabaseClient,
+  user: AuthUserRow,
+  route: string,
+  kindLabel: "login" | "OTP" | "PIN",
+  opts?: { clearPendingMfa?: boolean }
+): Promise<void> {
+  const nextAttempts = (user.failed_attempts ?? 0) + 1;
+  if (nextAttempts >= LOCKOUT_THRESHOLD) {
+    const lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS).toISOString();
+    await updateUserAuthFields(supabase, user.id, {
+      failed_attempts: nextAttempts,
+      is_locked: true,
+      lock_until: lockUntil,
+    });
+    await recordErrorLog(
+      {
+        level: "security",
+        source: "Auth",
+        route,
+        method: "POST",
+        status_code: 423,
+        message: `Account #${user.id} locked after ${nextAttempts} failed ${kindLabel} attempts`,
+        details: `Locked until ${lockUntil}`,
+        user_email: `user#${user.id}`,
+      },
+      supabase
+    );
+    throw new LockedError(
+      "Too many failed attempts. Account locked for 15 minutes.",
+      opts?.clearPendingMfa ? { clearPendingMfa: true } : undefined
+    );
+  }
+
+  await updateUserAuthFields(supabase, user.id, {
+    failed_attempts: nextAttempts,
+  });
+  await recordErrorLog(
+    {
+      level: "warning",
+      source: "Auth",
+      route,
+      method: "POST",
+      status_code: kindLabel === "login" ? 401 : 400,
+      message: `Invalid ${kindLabel} attempt (${nextAttempts}/${LOCKOUT_THRESHOLD}) for User #${user.id}`,
+      user_email: `user#${user.id}`,
+    },
+    supabase
+  );
+}
+
 async function finishAuthenticatedLogin(
   supabase: SupabaseClient,
   user: AuthUserRow,
@@ -376,6 +429,7 @@ export type LoginServiceResult =
   | {
       ok: true;
       mfa_required: true;
+      step: MfaMethod;
       methods: MfaMethod[];
       pendingMfaCookie: string;
     }
@@ -390,7 +444,8 @@ export type LoginServiceResult =
 export async function authenticateUserLogin(
   supabase: SupabaseClient,
   input: LoginInput,
-  clientIp: string
+  clientIp: string,
+  nextPath?: string | null
 ): Promise<LoginServiceResult> {
   maybeCleanupExpiredOtps(supabase);
   const email = input.email.trim().toLowerCase();
@@ -406,7 +461,7 @@ export async function authenticateUserLogin(
     supabase
   );
 
-  // Per legacy-flask/authentication/authentication.py, CAPTCHA is required on every login.
+  // CAPTCHA must be verified and consumed BEFORE user or password lookup.
   const captchaCheck = consumeVerifiedCaptchaToken(input.captcha_token);
   if (!captchaCheck.valid) {
     throw new ValidationError(
@@ -485,47 +540,7 @@ export async function authenticateUserLogin(
 
   const validPassword = await bcrypt.compare(input.password, user.password);
   if (!validPassword) {
-    const nextAttempts = (user.failed_attempts ?? 0) + 1;
-    if (nextAttempts >= LOCKOUT_THRESHOLD) {
-      const lockUntil = new Date(Date.now() + LOCKOUT_DURATION_MS).toISOString();
-      await updateUserAuthFields(supabase, user.id, {
-        failed_attempts: nextAttempts,
-        is_locked: true,
-        lock_until: lockUntil,
-      });
-      await recordErrorLog(
-        {
-          level: "security",
-          source: "Auth",
-          route: "/api/auth/login",
-          method: "POST",
-          status_code: 423,
-          message: `Account #${user.id} locked after ${nextAttempts} failed login attempts`,
-          details: `Locked until ${lockUntil}`,
-          user_email: `user#${user.id}`,
-        },
-        supabase
-      );
-      throw new LockedError(
-        "Too many failed attempts. Account locked for 15 minutes."
-      );
-    }
-
-    await updateUserAuthFields(supabase, user.id, {
-      failed_attempts: nextAttempts,
-    });
-    await recordErrorLog(
-      {
-        level: "warning",
-        source: "Auth",
-        route: "/api/auth/login",
-        method: "POST",
-        status_code: 401,
-        message: `Invalid password attempt (${nextAttempts}/${LOCKOUT_THRESHOLD}) for User #${user.id}`,
-        user_email: `user#${user.id}`,
-      },
-      supabase
-    );
+    await recordFailedAuthAttempt(supabase, user, "/api/auth/login", "login");
     throw new UnauthorizedError("Invalid email or password.");
   }
 
@@ -565,6 +580,7 @@ export async function authenticateUserLogin(
     return {
       ok: true,
       mfa_required: true,
+      step,
       methods,
       pendingMfaCookie,
     };
@@ -576,11 +592,12 @@ export async function authenticateUserLogin(
     "/api/auth/login",
     email
   );
+  const redirectTo = sanitizeRelativeRedirect(nextPath) ?? finished.redirectTo;
 
   return {
     ok: true,
     mfa_required: false,
-    redirectTo: finished.redirectTo,
+    redirectTo,
     signedCookie: finished.signedCookie,
     user: {
       id: user.id,
@@ -756,8 +773,9 @@ export async function registerUserAccountService(
     input.is_government === "1" ||
     input.is_government === 1;
   const officePhone = (input.office_phone ?? "").trim();
-  const validIdName = (input.valid_id_name ?? "").trim().slice(0, 480);
-  const storedValidIdRef = uploadedValidIdPath || validIdName || null;
+  // Never store client-supplied valid_id_name as a Dropbox storage path;
+  // only server-generated uploadedValidIdPath from uploadSignupValidId is trusted.
+  const storedValidIdRef = uploadedValidIdPath || null;
 
   const consentGrantedAt =
     !isStaffCreation || input.privacy_consent === true
@@ -908,6 +926,7 @@ export type VerifyOtpResult =
       ok: true;
       verified: true;
       mfa_required: true;
+      step: "pin";
       methods: ["pin"];
       pendingMfaCookie: string;
     }
@@ -916,6 +935,7 @@ export type VerifyOtpResult =
       verified: true;
       mfa_required: false;
       role: "admin" | "librarian" | "user";
+      redirectTo: string;
       redirectUrl: string;
       signedCookie: string;
     };
@@ -925,7 +945,8 @@ export async function verifyOtpService(
   pendingMfa: PendingMfaPayload,
   input: { otp: string },
   requestOrigin: string,
-  clientIp: string
+  clientIp: string,
+  nextPath?: string | null
 ): Promise<VerifyOtpResult> {
   maybeCleanupExpiredOtps(supabase);
   await enforceRateLimit(
@@ -943,10 +964,18 @@ export async function verifyOtpService(
     throw new ValidationError("Invalid verification step for this session.");
   }
 
+  if (isPendingMfaJtiConsumed(pendingMfa.jti)) {
+    throw new UnauthorizedError(
+      "MFA verification session has already been used. Please sign in again.",
+      { clearPendingMfa: true }
+    );
+  }
+
   const user = await findUserById(supabase, pendingMfa.uid);
   if (!user || !user.is_active || !user.is_approved || isAccountCurrentlyLocked(user)) {
     throw new UnauthorizedError(
-      "MFA verification session is invalid or expired. Please sign in again."
+      "MFA verification session is invalid or expired. Please sign in again.",
+      { clearPendingMfa: true }
     );
   }
 
@@ -974,7 +1003,17 @@ export async function verifyOtpService(
     : constantTimeStringEqual(storedOtp.toUpperCase(), candidateOtp);
 
   if (!isValid) {
+    await recordFailedAuthAttempt(supabase, user, "/api/auth/verify-otp", "OTP", {
+      clearPendingMfa: true,
+    });
     throw new ValidationError("Invalid verification code. Please try again.");
+  }
+
+  if (!consumePendingMfaJti(pendingMfa.jti, pendingMfa.exp)) {
+    throw new UnauthorizedError(
+      "MFA verification session has already been used. Please sign in again.",
+      { clearPendingMfa: true }
+    );
   }
 
   await updateUserAuthFields(supabase, user.id, {
@@ -1006,12 +1045,14 @@ export async function verifyOtpService(
       uid: user.id,
       step: "pin",
       methods: ["pin"],
+      otpVerified: true,
     });
 
     return {
       ok: true,
       verified: true,
       mfa_required: true,
+      step: "pin",
       methods: ["pin"],
       pendingMfaCookie: nextPendingMfaCookie,
     };
@@ -1022,13 +1063,15 @@ export async function verifyOtpService(
     user,
     "/api/auth/verify-otp"
   );
+  const redirectTo = sanitizeRelativeRedirect(nextPath) ?? finished.redirectTo;
 
   return {
     ok: true,
     verified: true,
     mfa_required: false,
     role: finished.role,
-    redirectUrl: finished.redirectTo,
+    redirectTo,
+    redirectUrl: redirectTo,
     signedCookie: finished.signedCookie,
   };
 }
@@ -1038,11 +1081,13 @@ export async function verifyPinService(
   pendingMfa: PendingMfaPayload,
   input: { pin: string },
   requestOrigin: string,
-  clientIp: string
+  clientIp: string,
+  nextPath?: string | null
 ): Promise<{
   ok: true;
   verified: true;
   role: "admin" | "librarian" | "user";
+  redirectTo: string;
   redirectUrl: string;
   signedCookie: string;
 }> {
@@ -1061,11 +1106,23 @@ export async function verifyPinService(
     throw new ValidationError("Invalid verification step for this session.");
   }
 
+  if (isPendingMfaJtiConsumed(pendingMfa.jti)) {
+    throw new UnauthorizedError(
+      "MFA verification session has already been used. Please sign in again.",
+      { clearPendingMfa: true }
+    );
+  }
+
   const user = await findUserById(supabase, pendingMfa.uid);
   if (!user || !user.is_active || !user.is_approved || isAccountCurrentlyLocked(user)) {
     throw new UnauthorizedError(
-      "MFA verification session is invalid or expired. Please sign in again."
+      "MFA verification session is invalid or expired. Please sign in again.",
+      { clearPendingMfa: true }
     );
+  }
+
+  if (user.otp_enabled && pendingMfa.jti && pendingMfa.otpVerified !== true) {
+    throw new ValidationError("OTP verification must be completed before PIN verification.");
   }
 
   if (!user.pin_enabled || !user.pin_code) {
@@ -1083,7 +1140,17 @@ export async function verifyPinService(
     : constantTimeStringEqual(storedPin, input.pin);
 
   if (!isValid) {
+    await recordFailedAuthAttempt(supabase, user, "/api/auth/verify-pin", "PIN", {
+      clearPendingMfa: true,
+    });
     throw new ValidationError("Incorrect security PIN. Please try again.");
+  }
+
+  if (!consumePendingMfaJti(pendingMfa.jti, pendingMfa.exp)) {
+    throw new UnauthorizedError(
+      "MFA verification session has already been used. Please sign in again.",
+      { clearPendingMfa: true }
+    );
   }
 
   await recordAuditEvent(
@@ -1104,12 +1171,14 @@ export async function verifyPinService(
     user,
     "/api/auth/verify-pin"
   );
+  const redirectTo = sanitizeRelativeRedirect(nextPath) ?? finished.redirectTo;
 
   return {
     ok: true,
     verified: true,
     role: finished.role,
-    redirectUrl: finished.redirectTo,
+    redirectTo,
+    redirectUrl: redirectTo,
     signedCookie: finished.signedCookie,
   };
 }
@@ -1686,6 +1755,17 @@ export async function verifyAdminStepUpFromRequest(
     }
     return { sanitizedPayload, verified: true };
   }
+
+  await enforceRateLimit(
+    {
+      scope: "auth:step-up",
+      identifier: `admin:${session.userId}`,
+      maxAttempts: 10,
+      windowSeconds: 300,
+      blockSeconds: 300,
+    },
+    supabase
+  );
 
   const credOk = await verifyAdminReauthCredential(supabase, session, {
     password: password || undefined,

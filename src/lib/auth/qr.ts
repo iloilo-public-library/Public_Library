@@ -20,8 +20,7 @@ export async function cleanupExpiredQrTokens(supabase: SupabaseClient): Promise<
   await supabase
     .from("qr_login_tokens")
     .delete()
-    .lt("expires_at", nowIso)
-    .neq("status", "confirmed");
+    .lt("expires_at", nowIso);
 }
 
 export async function createQrLoginToken(supabase: SupabaseClient) {
@@ -105,14 +104,29 @@ export async function consumeConfirmedQrToken(supabase: SupabaseClient, row: QrT
     return { ok: false as const, reason: "Missing user reference on QR token." };
   }
 
+  const expiresMs = Date.parse(row.expires_at);
+  if (!Number.isFinite(expiresMs) || expiresMs < Date.now()) {
+    await supabase.from("qr_login_tokens").delete().eq("token", row.token);
+    return { ok: false as const, reason: "QR code has expired." };
+  }
+
+  // Atomically claim and delete the confirmed token so concurrent requests cannot replay it
+  const { data: deletedRows, error: deleteErr } = await supabase
+    .from("qr_login_tokens")
+    .delete()
+    .eq("token", row.token)
+    .eq("status", "confirmed")
+    .select("id");
+
+  if (deleteErr || !Array.isArray(deletedRows) || deletedRows.length === 0) {
+    return { ok: false as const, reason: "QR code has already been used or expired." };
+  }
+
   const { data: user, error: userErr } = await supabase
     .from("users")
     .select("id, username, email_display, role, is_active, is_approved, is_locked, lock_until")
     .eq("id", row.user_id)
     .single();
-
-  // Delete the consumed token immediately so it cannot be replayed
-  await supabase.from("qr_login_tokens").delete().eq("id", row.id);
 
   if (userErr || !user || !user.is_active || !user.is_approved) {
     return { ok: false as const, reason: "Account is inactive or pending approval." };

@@ -76,7 +76,7 @@ export async function queryAccountsByRole(
   const { data, error } = await supabase
     .from("users")
     .select(
-      "id, username, email_display, firstname, lastname, age, gender, phone_number, school, city, province, education_level, occupation, is_government, office_phone, valid_id_path, role, status, is_active, is_approved, is_locked, failed_attempts, lock_until, last_seen, created_at"
+      "id, username, email_display, firstname, lastname, age, gender, phone_number, school, city, province, education_level, occupation, is_government, office_phone, valid_id_path, role, status, is_active, is_approved, is_locked, failed_attempts, lock_until, otp_enabled, pin_enabled, last_seen, created_at"
     )
     .eq("role", roleFilter)
     .order("id", { ascending: false });
@@ -102,6 +102,8 @@ export async function queryAccountsByRole(
       occupation: safeDecryptPii(u.occupation),
       office_phone: safeDecryptPii(u.office_phone),
       valid_id_path: safeDecryptPii(u.valid_id_path),
+      otp_enabled: Boolean(u.otp_enabled),
+      pin_enabled: Boolean(u.pin_enabled),
       status: computeOnlineStatus(u.status, u.last_seen),
     };
   });

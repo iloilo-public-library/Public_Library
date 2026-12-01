@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   try {
     assertSafeRedirectQueryParams(request.url);
     const parsed = loginSchema.parse(rawBody);
+    const nextPath = new URL(request.url).searchParams.get("next");
 
     if (!getSupabaseSecretKey()) {
       return NextResponse.json(
@@ -43,13 +44,15 @@ export async function POST(request: Request) {
     const result = await authenticateUserLogin(
       supabase,
       parsed,
-      getClientIp(request)
+      getClientIp(request),
+      nextPath
     );
 
     if (result.mfa_required) {
       const response = NextResponse.json({
         ok: true,
         mfa_required: true,
+        step: result.step,
         methods: result.methods,
       });
 

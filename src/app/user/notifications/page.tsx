@@ -53,6 +53,7 @@ export default function UserNotificationsPage() {
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const rows = data?.notifications ?? [];
   const unreadCount = data?.unreadCount ?? 0;
@@ -75,11 +76,18 @@ export default function UserNotificationsPage() {
     action: "read" | "dismiss" | "read_all",
     announcementId?: number
   ) => {
-    await apiMutate("/api/user/notifications", {
-      method: "PUT",
-      body: action === "read_all" ? { action } : { action, announcement_id: announcementId },
-    });
-    await mutate();
+    setActionError(null);
+    try {
+      await apiMutate("/api/user/notifications", {
+        method: "PUT",
+        body: action === "read_all" ? { action } : { action, announcement_id: announcementId },
+      });
+      await mutate();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to update notification. Please try again."
+      );
+    }
   };
 
   return (
@@ -124,6 +132,25 @@ export default function UserNotificationsPage() {
       </div>
 
       {/* Unified Browse-Catalog Command Search & Category Filter Bar */}
+      {actionError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/12 px-4 py-2.5 text-xs text-danger"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="Dismiss error"
+            className="cursor-pointer rounded-md p-1 text-danger/80 hover:bg-danger/15 hover:text-danger"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="group relative flex-1">
           <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent/20 via-accent2/10 to-accent/20 opacity-0 blur transition duration-300 group-focus-within:opacity-100" />

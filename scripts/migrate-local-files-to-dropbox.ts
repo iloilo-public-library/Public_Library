@@ -209,8 +209,8 @@ async function runRollback() {
 }
 
 async function main() {
-  loadEnvFile(path.join(ROOT, ".env"));
   loadEnvFile(path.join(ROOT, ".env.local"));
+  loadEnvFile(path.join(ROOT, ".env"));
 
   const args = new Set(process.argv.slice(2));
   const isApply = args.has("--apply");
@@ -285,71 +285,81 @@ async function main() {
   const mappingEntries: MappingEntry[] = [];
 
   if (isApply) {
-    for (const item of plan.referenced) {
-      try {
-        const localBytes = new Uint8Array(fs.readFileSync(item.file.absPath));
-        const existingBytes = await downloadFromDropbox(item.dropboxPath);
-        if (existingBytes && sha256Hex(existingBytes) === item.file.sha256) {
-          skipped++;
-        } else {
-          await uploadWithRetry(item.dropboxPath, localBytes);
-          uploaded++;
-          await sleep(UPLOAD_DELAY_MS);
-        }
-
-        for (const ref of item.references) {
-          const newStoredValue =
-            ref.needsDbUpdate
-              ? ref.wasEncrypted
-                ? maybeEncryptPii(item.targetDbValue)
-                : item.targetDbValue
-              : ref.rawValue;
-
-          if (ref.needsDbUpdate) {
-            const { error } = await supabase
-              .from(ref.table)
-              .update({ [ref.column]: newStoredValue })
-              .eq("id", ref.rowId);
-            if (error) {
-              throw new Error(`DB update failed for ${ref.table}#${ref.rowId}: ${error.message}`);
-            }
+    let authFailed = false;
+    try {
+      for (const item of plan.referenced) {
+        try {
+          const localBytes = new Uint8Array(fs.readFileSync(item.file.absPath));
+          const existingBytes = await downloadFromDropbox(item.dropboxPath);
+          if (existingBytes && sha256Hex(existingBytes) === item.file.sha256) {
+            skipped++;
+          } else {
+            await uploadWithRetry(item.dropboxPath, localBytes);
+            uploaded++;
+            await sleep(UPLOAD_DELAY_MS);
           }
 
-          mappingEntries.push({
-            type: item.type,
-            table: ref.table,
-            column: ref.column,
-            rowId: ref.rowId,
-            oldValue: ref.rawValue,
-            newValue: newStoredValue,
-            dropboxPath: item.dropboxPath,
-            sha256: item.file.sha256,
-          });
+          for (const ref of item.references) {
+            const newStoredValue =
+              ref.needsDbUpdate
+                ? ref.wasEncrypted
+                  ? maybeEncryptPii(item.targetDbValue)
+                  : item.targetDbValue
+                : ref.rawValue;
+
+            if (ref.needsDbUpdate) {
+              const { error } = await supabase
+                .from(ref.table)
+                .update({ [ref.column]: newStoredValue })
+                .eq("id", ref.rowId);
+              if (error) {
+                throw new Error(`DB update failed for ${ref.table}#${ref.rowId}: ${error.message}`);
+              }
+            }
+
+            mappingEntries.push({
+              type: item.type,
+              table: ref.table,
+              column: ref.column,
+              rowId: ref.rowId,
+              oldValue: ref.rawValue,
+              newValue: newStoredValue,
+              dropboxPath: item.dropboxPath,
+              sha256: item.file.sha256,
+            });
+          }
+        } catch (err) {
+          failed++;
+          console.error(
+            `Failed item (${item.type}, sha256:${item.file.sha256.slice(0, 12)}): ${err instanceof Error ? err.message : String(err)}`
+          );
+          if (isAuthError(err)) {
+            console.error("Stopping immediately due to Dropbox auth error.");
+            authFailed = true;
+            break;
+          }
         }
-      } catch (err) {
-        failed++;
-        console.error(
-          `Failed item (${item.type}, sha256:${item.file.sha256.slice(0, 12)}): ${err instanceof Error ? err.message : String(err)}`
+      }
+    } finally {
+      if (mappingEntries.length > 0) {
+        fs.writeFileSync(
+          MAPPING_FILE,
+          JSON.stringify(
+            {
+              generated_at: new Date().toISOString(),
+              entries: mappingEntries,
+            },
+            null,
+            2
+          ),
+          "utf8"
         );
-        if (isAuthError(err)) {
-          console.error("Stopping immediately due to Dropbox auth error.");
-          process.exit(1);
-        }
       }
     }
 
-    fs.writeFileSync(
-      MAPPING_FILE,
-      JSON.stringify(
-        {
-          generated_at: new Date().toISOString(),
-          entries: mappingEntries,
-        },
-        null,
-        2
-      ),
-      "utf8"
-    );
+    if (authFailed) {
+      process.exit(1);
+    }
 
     console.log(
       `APPLY summary: uploaded=${uploaded}, skipped=${skipped}, failed=${failed}, mappingRows=${mappingEntries.length}`

@@ -57,19 +57,32 @@ export interface AccountManagementConfig {
   deleteSuccessToast: string;
 }
 
+const MANILA_TIMEZONE = "Asia/Manila";
+
 export function formatDateOnly(iso: string | null | undefined): string {
   if (!iso) return "N/A";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "N/A";
-  return d.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: MANILA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "Never";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "Never";
-  const datePart = d.toISOString().slice(0, 10);
+  const datePart = new Intl.DateTimeFormat("en-CA", {
+    timeZone: MANILA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
   const timePart = d.toLocaleTimeString("en-US", {
+    timeZone: MANILA_TIMEZONE,
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -82,6 +95,7 @@ export function formatTimeOnly(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleTimeString("en-US", {
+    timeZone: MANILA_TIMEZONE,
     hour: "numeric",
     minute: "2-digit",
     hour12: true,

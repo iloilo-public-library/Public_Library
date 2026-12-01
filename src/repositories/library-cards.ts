@@ -1330,21 +1330,31 @@ export async function mutateLibraryCards(
           .filter((cb) => Number(cb.book_id) === bid)
           .reduce((s, cb) => s + Math.max(1, Number((cb as Record<string, unknown>).quantity ?? 1) || 1), 0);
         if (activeQtyForBook > 0) {
-          const { data: inv } = await supabase
+          const { data: inv, error: invSelErr } = await supabase
             .from("book_inventory")
-            .select("id, volumes, available_copies")
+            .select("id, volumes, available_copies, borrowed_copies")
             .eq("book_id", bid)
             .maybeSingle();
+          if (invSelErr) {
+            throw mapDatabaseError(invSelErr, "Failed to read book inventory.");
+          }
           if (inv) {
-            await supabase
+            const { error: invUpdErr } = await supabase
               .from("book_inventory")
               .update({
                 available_copies: Math.min(
                   Number(inv.volumes ?? activeQtyForBook),
                   Number(inv.available_copies ?? 0) + activeQtyForBook
                 ),
+                borrowed_copies: Math.max(
+                  0,
+                  Number(inv.borrowed_copies ?? 0) - activeQtyForBook
+                ),
               })
               .eq("id", inv.id);
+            if (invUpdErr) {
+              throw mapDatabaseError(invUpdErr, "Failed to restore book inventory counts.");
+            }
           }
         }
       }
@@ -1641,12 +1651,15 @@ export async function mutateLibraryCards(
     }
 
     const nowIso = new Date().toISOString();
-    const itemsJson = itemsToReturn.map(({ cb, qtyReturned, returnCondition, conditionNotes }) => ({
-      card_book_id: cb.id,
-      qty_returned: qtyReturned,
-      return_condition: returnCondition,
-      condition_notes: conditionNotes ?? "",
-    }));
+    const itemsJson = itemsToReturn.map(
+      ({ cb, qtyReturned, returnCondition, conditionNotes, affidavitReference }) => ({
+        card_book_id: cb.id,
+        qty_returned: qtyReturned,
+        return_condition: returnCondition,
+        condition_notes: conditionNotes ?? "",
+        affidavit_reference: affidavitReference || null,
+      })
+    );
 
     if (typeof supabase.rpc !== "function") {
       throw new AdminMutationError("Atomic return RPC is required; migration 019 not applied.", 503);
@@ -1803,20 +1816,33 @@ export async function mutateLibraryCards(
         await recomputeBookInventoryCounts(supabase, bid);
       } else {
         const incidentQty = Math.max(1, Number((targetLcb as Record<string, unknown>).quantity ?? 1) || 1);
-        const { data: inv } = await supabase
+        const { data: inv, error: invSelErr } = await supabase
           .from("book_inventory")
-          .select("id, damaged_copies, lost_copies")
+          .select("id, damaged_copies, lost_copies, borrowed_copies")
           .eq("book_id", bid)
           .maybeSingle();
+        if (invSelErr) {
+          throw mapDatabaseError(invSelErr, "Failed to read book inventory.");
+        }
         if (inv) {
-          await supabase
+          const nextBorrowed = Math.max(0, Number(inv.borrowed_copies ?? 0) - incidentQty);
+          const { error: invUpdErr } = await supabase
             .from("book_inventory")
             .update(
               kind === "lost"
-                ? { lost_copies: Number(inv.lost_copies ?? 0) + incidentQty }
-                : { damaged_copies: Number(inv.damaged_copies ?? 0) + incidentQty }
+                ? {
+                    lost_copies: Number(inv.lost_copies ?? 0) + incidentQty,
+                    borrowed_copies: nextBorrowed,
+                  }
+                : {
+                    damaged_copies: Number(inv.damaged_copies ?? 0) + incidentQty,
+                    borrowed_copies: nextBorrowed,
+                  }
             )
             .eq("id", inv.id);
+          if (invUpdErr) {
+            throw mapDatabaseError(invUpdErr, "Failed to update book inventory counts.");
+          }
         }
       }
     }
@@ -2535,10 +2561,10 @@ export async function mutateLibraryCards(
       }
 
       const oldBooks = existingCardBooks ?? [];
-      const oldLcbIds = oldBooks.map((ob) => Number(ob.id)).filter(Boolean);
       const oldActiveBooks = oldBooks.filter(
         (ob) => ob.loan_status === "borrowed" || ob.loan_status === "overdue"
       );
+      const oldActiveLcbIds = oldActiveBooks.map((ob) => Number(ob.id)).filter(Boolean);
 
       const memberUid =
         existingCard.card_type_category === "member" && existingCard.user_id
@@ -2577,8 +2603,14 @@ export async function mutateLibraryCards(
           .in("condition", ["Good", "Fair"]);
       }
 
-      if (oldLcbIds.length > 0) {
-        await supabase.from("library_card_books").delete().in("id", oldLcbIds);
+      if (oldActiveLcbIds.length > 0) {
+        const { error: delLcbErr } = await supabase
+          .from("library_card_books")
+          .delete()
+          .in("id", oldActiveLcbIds);
+        if (delLcbErr) {
+          throw mapDatabaseError(delLcbErr, "Failed to replace previous active loan rows.");
+        }
       }
 
       const oldBookIds = Array.from(
@@ -2597,21 +2629,31 @@ export async function mutateLibraryCards(
             .filter((ob) => Number(ob.book_id) === bid)
             .reduce((s, ob) => s + Math.max(1, Number(ob.quantity ?? 1) || 1), 0);
           if (oldQty > 0) {
-            const { data: inv } = await supabase
+            const { data: inv, error: invSelErr } = await supabase
               .from("book_inventory")
-              .select("id, volumes, available_copies")
+              .select("id, volumes, available_copies, borrowed_copies")
               .eq("book_id", bid)
               .maybeSingle();
+            if (invSelErr) {
+              throw mapDatabaseError(invSelErr, "Failed to read book inventory.");
+            }
             if (inv) {
-              await supabase
+              const { error: invUpdErr } = await supabase
                 .from("book_inventory")
                 .update({
                   available_copies: Math.min(
                     Number(inv.volumes ?? oldQty),
                     Number(inv.available_copies ?? 0) + oldQty
                   ),
+                  borrowed_copies: Math.max(
+                    0,
+                    Number(inv.borrowed_copies ?? 0) - oldQty
+                  ),
                 })
                 .eq("id", inv.id);
+              if (invUpdErr) {
+                throw mapDatabaseError(invUpdErr, "Failed to restore book inventory counts.");
+              }
             }
           }
         }

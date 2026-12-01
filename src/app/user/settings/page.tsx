@@ -62,7 +62,7 @@ interface UserSettingsResponse {
   } | null;
   loginActivity: {
     id: number;
-    session_token: string;
+    session_token?: string | null;
     login_at: string;
     last_active_at: string;
     logout_at: string | null;
@@ -246,7 +246,7 @@ export default function UserSettingsPage() {
   };
 
   const p = data?.profile;
-  const sessions = data?.loginActivity ?? [];
+  const sessions = Array.isArray(data?.loginActivity) ? data.loginActivity : [];
   const latestReq = data?.latestAccountRequest;
   const initials =
     ((firstname || p?.firstname || "M").charAt(0) + (lastname || p?.lastname || "").charAt(0))
@@ -411,7 +411,7 @@ export default function UserSettingsPage() {
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-white/8 bg-white/4 font-mono text-[0.68rem] uppercase text-white/55">
-                        <th className="px-4 py-2.5">Session Token</th>
+                        <th className="px-4 py-2.5">Session</th>
                         <th className="px-4 py-2.5">Login At</th>
                         <th className="px-4 py-2.5">Status</th>
                       </tr>
@@ -427,15 +427,17 @@ export default function UserSettingsPage() {
                         sessions.map((s) => (
                           <tr key={s.id} className="hover:bg-white/4">
                             <td className="px-4 py-2.5 font-mono text-[0.72rem]">
-                              {s.session_token.slice(0, 10)}…
+                              {`Session #${s.id}`}
                             </td>
                             <td className="px-4 py-2.5 font-mono text-[0.72rem]">
-                              {new Date(s.login_at).toLocaleString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
+                              {s.login_at
+                                ? new Date(s.login_at).toLocaleString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  })
+                                : "—"}
                             </td>
                             <td className="px-4 py-2.5">
                               <span

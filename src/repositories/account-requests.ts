@@ -205,39 +205,8 @@ export async function mutateAccountRequests(
   }
 
   if (action === "approve") {
-    if (reqType === "register") {
-      const { error } = await supabase
-        .from("users")
-        .update({ is_active: true, is_approved: true })
-        .eq("id", targetUserId);
-      if (error) throw new AdminMutationError(error.message, 500);
-    } else if (reqType === "deactivate") {
-      const { error } = await supabase
-        .from("users")
-        .update({ is_active: false, status: "offline", last_seen: nowIso })
-        .eq("id", targetUserId);
-      if (error) throw new AdminMutationError(error.message, 500);
-    } else if (reqType === "delete") {
-      const cleanupResults = await Promise.all([
-        supabase.from("user_favorites").delete().eq("user_id", targetUserId),
-        supabase.from("user_search_history").delete().eq("user_id", targetUserId),
-        supabase.from("user_appearance").delete().eq("user_id", targetUserId),
-        supabase.from("user_preferences").delete().eq("user_id", targetUserId),
-        supabase.from("notification_reads").delete().eq("user_id", targetUserId),
-      ]);
-      const cleanupError = cleanupResults.find((result) => result.error)?.error;
-      if (cleanupError) throw new AdminMutationError(cleanupError.message, 500);
-      const { error } = await supabase.from("users").delete().eq("id", targetUserId);
-      if (error) throw new AdminMutationError(error.message, 500);
-    } else if (reqType === "renew" && reqRow.card_id) {
-      await renewLibraryCardAtomically(
-        supabase,
-        Number(reqRow.card_id),
-        getManilaTodayISO()
-      );
-    }
-
-    const { error: reviewError } = await supabase
+    // Atomically claim the pending request first to prevent TOCTOU double-approval
+    const { data: claimedRows, error: claimError } = await supabase
       .from("account_requests")
       .update({
         status: "approved",
@@ -245,8 +214,59 @@ export async function mutateAccountRequests(
         reviewed_at: nowIso,
         admin_note: note,
       })
-      .eq("id", id);
-    if (reviewError) throw new AdminMutationError(reviewError.message, 500);
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id");
+    if (claimError) throw new AdminMutationError(claimError.message, 500);
+    if (!claimedRows || claimedRows.length === 0) {
+      throw new AdminMutationError("Request has already been processed.", 409);
+    }
+
+    try {
+      if (reqType === "register") {
+        const { error } = await supabase
+          .from("users")
+          .update({ is_active: true, is_approved: true })
+          .eq("id", targetUserId);
+        if (error) throw new AdminMutationError(error.message, 500);
+      } else if (reqType === "deactivate") {
+        const { error } = await supabase
+          .from("users")
+          .update({ is_active: false, status: "offline", last_seen: nowIso })
+          .eq("id", targetUserId);
+        if (error) throw new AdminMutationError(error.message, 500);
+      } else if (reqType === "delete") {
+        const cleanupResults = await Promise.all([
+          supabase.from("user_favorites").delete().eq("user_id", targetUserId),
+          supabase.from("user_search_history").delete().eq("user_id", targetUserId),
+          supabase.from("user_appearance").delete().eq("user_id", targetUserId),
+          supabase.from("user_preferences").delete().eq("user_id", targetUserId),
+          supabase.from("notification_reads").delete().eq("user_id", targetUserId),
+        ]);
+        const cleanupError = cleanupResults.find((result) => result.error)?.error;
+        if (cleanupError) throw new AdminMutationError(cleanupError.message, 500);
+        const { error } = await supabase.from("users").delete().eq("id", targetUserId);
+        if (error) throw new AdminMutationError(error.message, 500);
+      } else if (reqType === "renew" && reqRow.card_id) {
+        await renewLibraryCardAtomically(
+          supabase,
+          Number(reqRow.card_id),
+          getManilaTodayISO()
+        );
+      }
+    } catch (sideEffectErr) {
+      await supabase
+        .from("account_requests")
+        .update({
+          status: "pending",
+          reviewed_by: null,
+          reviewed_at: null,
+          admin_note: null,
+        })
+        .eq("id", id)
+        .eq("status", "approved");
+      throw sideEffectErr;
+    }
 
     if (reqType !== "delete") {
       const title =

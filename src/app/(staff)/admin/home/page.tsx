@@ -5,15 +5,13 @@ import useSWR from "swr";
 import {
   ArrowLeftRight,
   Boxes,
-  Gauge,
-  Megaphone,
   UserCog,
   Users,
 } from "lucide-react";
 import { StaffShell } from "@/components/layout/StaffShell";
 import { swrPrivateConfig } from "@/lib/api";
 import type { DashboardStats } from "@/types/library";
-import { EagleHeroVisual } from "@/components/home/EagleHeroVisual";
+import { CatalogDrawerHero } from "@/components/home/CatalogDrawerHero";
 import "@/components/home/admin-home.css";
 
 export default function AdminHomePage() {
@@ -27,53 +25,13 @@ export default function AdminHomePage() {
   const totalBooks = typeof stats?.total_books === "number" ? stats.total_books : null;
   const availableBooks = typeof stats?.available_books === "number" ? stats.available_books : null;
   const totalUsers = typeof stats?.total_users === "number" ? stats.total_users : null;
-  const pendingRequests =
-    typeof stats?.pending_requests === "number" ? stats.pending_requests : null;
 
   return (
     <StaffShell title="Admin Home" role="admin">
       <div className="admin-home-page">
-        <section className="ah-hero" aria-label="Admin home overview">
+        <div className="ah-hero">
           <div className="ah-hero-inner">
-            {/* TOP ROW */}
-            <div className="ah-top-row">
-              {/* Left: brand + headline + CTAs */}
-              <div className="ah-left">
-                <div className="ah-badge">
-                  <span className="ah-badge-dot" aria-hidden="true" />
-                  Dr. Graciano Lopez Jaena Learning Resource Center
-                </div>
-
-                <h1 className="ah-title">
-                  Iloilo Public
-                  <br />
-                  <span>Library</span>
-                </h1>
-
-                <p className="ah-subtitle">
-                  A community learning hub dedicated to accessible knowledge and lifelong learning
-                  for all residents of Iloilo City.
-                </p>
-
-                <div className="ah-cta-row">
-                  <Link href="/dashboard" className="ah-cta">
-                    <Gauge className="h-4 w-4" aria-hidden="true" />
-                    Go to Dashboard
-                  </Link>
-                  <Link href="/admin/announcements" className="ah-cta-ghost">
-                    <Megaphone className="h-4 w-4" aria-hidden="true" />
-                    Announcements
-                  </Link>
-                </div>
-              </div>
-
-              {/* Right: Holographic Eagle visual + Pending Requests alert card */}
-              <EagleHeroVisual
-                pendingRequests={pendingRequests}
-                loadingPending={statsLoading}
-                pendingError={Boolean(statsError)}
-              />
-            </div>
+            <CatalogDrawerHero role="admin" />
 
             {/* BOTTOM CARD GRID */}
             <nav className="ah-card-grid" aria-label="Quick management shortcuts">
@@ -185,7 +143,7 @@ export default function AdminHomePage() {
               </div>
             )}
           </div>
-        </section>
+        </div>
       </div>
     </StaffShell>
   );

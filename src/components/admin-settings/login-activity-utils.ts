@@ -220,10 +220,11 @@ function accumulateSecondsByLocalDay(
 }
 
 export function computeLoginActivityView(
-  sessions: LoginSession[],
+  sessions: LoginSession[] | null | undefined,
   range: ActivityRange,
   now: Date = new Date()
 ): LoginActivityView {
+  const safeSessions = Array.isArray(sessions) ? sessions : [];
   const nowMs = now.getTime();
   const today = startOfLocalDay(now);
   const todayKey = toLocalDateKey(today);
@@ -238,7 +239,7 @@ export function computeLoginActivityView(
 
   // Resolve all valid session intervals once
   const validIntervals: [number, number][] = [];
-  for (const s of sessions) {
+  for (const s of safeSessions) {
     const resolved = resolveSessionInterval(s, nowMs);
     if (resolved) {
       validIntervals.push([resolved.startMs, resolved.endMs]);
@@ -404,7 +405,7 @@ export function computeLoginActivityView(
   });
 
   // 4) Recent sessions (independent of range selector, newest first)
-  const sortedSessions = [...sessions].sort(
+  const sortedSessions = [...safeSessions].sort(
     (a, b) => new Date(b.login_at).getTime() - new Date(a.login_at).getTime()
   );
 
@@ -413,7 +414,7 @@ export function computeLoginActivityView(
     const validLogin = !Number.isNaN(loginDate.getTime());
     const resolved = resolveSessionInterval(s, nowMs);
     const isLive = s.logout_at === null;
-    const maskedToken = `${s.session_token.slice(0, 10)}…`;
+    const maskedToken = `Session #${s.id}`;
 
     if (!validLogin) {
       return {

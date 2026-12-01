@@ -88,6 +88,16 @@ export function detectImageSignature(bytes: Uint8Array): "jpeg" | "png" | "webp"
   return null;
 }
 
+export function isPdfSignature(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 4 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46
+  );
+}
+
 export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
   const out: Uint8Array[] = [bytes.slice(0, 2)];
@@ -424,6 +434,22 @@ export async function uploadFileToDropboxFolder(
     } else if (sig === "webp") {
       finalExt = ".webp";
     }
+  } else if (folder === "valid-ids" && ext === ".pdf") {
+    if (!isPdfSignature(bytes)) {
+      throw new Error("Invalid PDF file signature. Please upload a valid PDF document.");
+    }
+    finalExt = ".pdf";
+  } else {
+    const sig = detectImageSignature(bytes);
+    if (!sig) {
+      throw new Error(
+        "Invalid image file signature. Only real JPEG, PNG, WebP, or GIF files are allowed."
+      );
+    }
+    if (sig !== "gif") {
+      bytes = stripImageMetadata(bytes, sig);
+    }
+    finalExt = sig === "jpeg" ? ".jpg" : `.${sig}`;
   }
 
   const name = `${crypto.randomBytes(16).toString("hex")}${finalExt}`;
@@ -458,6 +484,33 @@ export function isSafeDropboxPath(dropboxPath: string): boolean {
   const segments = dropboxPath.slice(1).split("/");
   if (segments.length === 0) return false;
   return segments.every((seg) => seg.length > 0 && seg !== "." && seg !== "..");
+}
+
+/**
+ * Resolves a stored valid-ID reference and pins it strictly inside the configured
+ * `valid-ids` Dropbox folder, rejecting traversal segments or arbitrary paths.
+ */
+export function resolvePinnedValidIdPath(rawPath: string): string | null {
+  const trimmed = rawPath.trim();
+  if (!trimmed) return null;
+  const validIdsPrefix = `${DROPBOX_FOLDERS["valid-ids"]().replace(/\/+$/, "")}/`;
+
+  if (trimmed.startsWith("/")) {
+    if (!isSafeDropboxPath(trimmed)) return null;
+    if (!trimmed.startsWith(validIdsPrefix) || trimmed.length <= validIdsPrefix.length) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  if (trimmed.includes("/") || trimmed.includes("\\") || trimmed.includes("..")) {
+    return null;
+  }
+  const candidate = `${validIdsPrefix}${trimmed}`;
+  if (!isSafeDropboxPath(candidate) || !candidate.startsWith(validIdsPrefix)) {
+    return null;
+  }
+  return candidate;
 }
 
 function resolveExportSigningSecret(explicitSecret?: string): string {

@@ -945,9 +945,20 @@ export async function mutateInventory(
       );
     }
 
-    const { error } = await supabase.from("book_copies").delete().eq("id", copyId);
+    const { data: deletedRows, error } = await supabase
+      .from("book_copies")
+      .delete()
+      .eq("id", copyId)
+      .neq("circulation_status", "Borrowed")
+      .select("id");
     if (error) {
       throw mapDatabaseError(error, "Failed to delete book copy.");
+    }
+    if (!deletedRows || deletedRows.length === 0) {
+      throw new AdminMutationError(
+        "Cannot delete a book copy that is currently borrowed or already removed.",
+        409
+      );
     }
 
     const bookId = Number(existingCopy.book_id);

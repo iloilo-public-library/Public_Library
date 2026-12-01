@@ -24,7 +24,7 @@ import {
   ValidationError,
   mapDatabaseError,
 } from "@/lib/errors";
-import { DROPBOX_FOLDERS } from "@/lib/storage";
+import { resolvePinnedValidIdPath } from "@/lib/storage";
 import { formatFullName, resolveEmail } from "@/repositories/shared";
 import type { UserSettingsMutationInput } from "@/validators/user";
 
@@ -1115,9 +1115,10 @@ export async function getMemberValidIdPath(
     throw new NotFoundError("Valid ID path is unavailable.");
   }
 
-  const dropboxPath = decryptedPath.startsWith("/")
-    ? decryptedPath
-    : `${DROPBOX_FOLDERS["valid-ids"]().replace(/\/+$/, "")}/${decryptedPath.replace(/^.*[\\/]/, "")}`;
+  const dropboxPath = resolvePinnedValidIdPath(decryptedPath);
+  if (!dropboxPath) {
+    throw new ForbiddenError("Invalid valid ID storage path.");
+  }
 
   await recordAuditEvent(
     {

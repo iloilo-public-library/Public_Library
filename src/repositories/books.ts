@@ -488,7 +488,7 @@ export async function mutateBooks(
       p_destroyed_copies: destroyed,
       p_lost_copies: lost,
       p_shelf_location: shelfLocation,
-      p_accession_prefix: accessionPrefix || callNumber || `ICPL-${String(0).padStart(4, "0")}`,
+      p_accession_prefix: accessionPrefix || callNumber || null,
     };
 
     // Include explicit copies array if provided
@@ -498,6 +498,13 @@ export async function mutateBooks(
         circulation_status: cp.circulation_status ?? "Available",
         condition_notes: cp.condition_notes ?? "",
       }));
+    }
+
+    if (typeof supabase.rpc !== "function") {
+      throw new AdminMutationError(
+        "Atomic book creation RPC is required; migration 018 not applied.",
+        503
+      );
     }
 
     const { data: rpcResult, error: rpcError } = await supabase.rpc(

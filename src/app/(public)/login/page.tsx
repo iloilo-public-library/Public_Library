@@ -112,7 +112,10 @@ function LoginRouteContent() {
     password,
     captcha_token,
   }: LoginCredentials): Promise<LoginResult> => {
-    const res = await fetch("/api/auth/login", {
+    const loginUrl = safeNext
+      ? `/api/auth/login?next=${encodeURIComponent(safeNext)}`
+      : "/api/auth/login";
+    const res = await fetch(loginUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password, captcha_token }),
@@ -124,6 +127,7 @@ function LoginRouteContent() {
       redirectTo?: string;
       pendingApproval?: boolean;
       mfa_required?: boolean;
+      step?: "otp" | "pin";
       methods?: ("otp" | "pin")[];
     };
 
@@ -139,6 +143,7 @@ function LoginRouteContent() {
       return {
         ok: true,
         mfaRequired: true,
+        mfaStep: data.step,
         mfaMethods: Array.isArray(data.methods) ? data.methods : [],
       };
     }

@@ -1890,7 +1890,7 @@ async function main() {
       }
     }
 
-    // Auth Hardening P2: POST /api/auth/qr returns local data:image/svg+xml;base64,... (no external URL)
+      // Auth Hardening P2: POST /api/auth/qr returns local data:image/svg+xml;base64,... (no external URL)
     const qrRes = await request("POST", "/api/auth/qr", { action: "generate" });
     let qrParsed = null;
     try {
@@ -1917,6 +1917,45 @@ async function main() {
       );
     }
 
+    // Trivia CAPTCHA GET contract: 4 shuffled options, no answer leaked, signed token
+    const captchaGetRes = await request("GET", "/api/auth/verify-captcha");
+    let captchaParsed = null;
+    try {
+      captchaParsed = JSON.parse(captchaGetRes.body);
+    } catch {
+      captchaParsed = null;
+    }
+    if (
+      captchaGetRes.status === 200 &&
+      captchaParsed?.ok === true &&
+      typeof captchaParsed?.question === "string" &&
+      Array.isArray(captchaParsed?.options) &&
+      captchaParsed.options.length === 4 &&
+      typeof captchaParsed?.token === "string" &&
+      !("answer" in captchaParsed)
+    ) {
+      passed++;
+    } else {
+      failed++;
+      console.error(
+        `FAIL API GET /api/auth/verify-captcha: expected trivia payload with 4 options and no answer, got ${captchaGetRes.status} (${captchaGetRes.body.slice(0, 200)})`
+      );
+    }
+
+    // Tampered CAPTCHA token is rejected with 400
+    const tamperedCaptchaRes = await request("POST", "/api/auth/verify-captcha", {
+      token: `${String(captchaParsed?.token || "0123456789abcdef.invalidsig")}tampered`,
+      answer: String(captchaParsed?.options?.[0] || "Dinagyang Festival"),
+    });
+    if (tamperedCaptchaRes.status === 400) {
+      passed++;
+    } else {
+      failed++;
+      console.error(
+        `FAIL API POST /api/auth/verify-captcha (tampered): expected 400, got ${tamperedCaptchaRes.status}`
+      );
+    }
+
     // Security & Cache-Control: no-store headers on pages, /api/auth/*, and /logout
     const homeRes = await request("GET", "/");
     const requiredSecurityHeaders = [
@@ -1924,7 +1963,7 @@ async function main() {
       ["x-frame-options", /^DENY$/i],
       ["x-content-type-options", /^nosniff$/i],
       ["referrer-policy", /strict-origin-when-cross-origin/i],
-      ["content-security-policy-report-only", /default-src 'self'/i],
+      ["content-security-policy", /default-src 'self'/i],
     ];
     for (const [hdrName, pattern] of requiredSecurityHeaders) {
       const val = String(homeRes.headers?.[hdrName] || "");

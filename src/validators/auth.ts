@@ -179,7 +179,7 @@ export const otpCodeSchema = z
 export const verifyCaptchaSchema = z
   .object({
     token: z.string().trim().min(10, "Invalid CAPTCHA challenge token.").max(512),
-    answer: z.string().trim().min(1, "Please enter the CAPTCHA answer.").max(64),
+    answer: z.string().trim().min(1, "Please select an answer.").max(120),
   })
   .strict();
 

@@ -38,19 +38,23 @@ export async function POST(request: Request) {
     }
 
     const supabase = createSupabaseServerClient(true);
-    const origin = new URL(request.url).origin;
+    const parsedUrl = new URL(request.url);
+    const origin = parsedUrl.origin;
+    const nextPath = parsedUrl.searchParams.get("next");
     const result = await verifyPinService(
       supabase,
       pendingMfa,
       parsed,
       origin,
-      getClientIp(request)
+      getClientIp(request),
+      nextPath
     );
 
     const response = NextResponse.json({
       ok: true,
       verified: true,
       role: result.role,
+      redirectTo: result.redirectTo,
       redirectUrl: result.redirectUrl,
     });
 

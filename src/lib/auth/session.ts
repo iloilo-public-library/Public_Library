@@ -22,10 +22,43 @@ export interface PendingMfaPayload {
   step: MfaMethod;
   methods: MfaMethod[];
   exp: number;
+  jti?: string;
+  otpVerified?: boolean;
 }
 
 interface SignedPendingMfaPayload extends PendingMfaPayload {
   typ: "pending_mfa";
+}
+
+const consumedPendingMfaJtis = new Map<string, number>();
+
+function pruneConsumedPendingMfaJtis(nowSec: number): void {
+  for (const [jti, expSec] of consumedPendingMfaJtis.entries()) {
+    if (expSec <= nowSec) {
+      consumedPendingMfaJtis.delete(jti);
+    }
+  }
+}
+
+export function isPendingMfaJtiConsumed(jti: string | undefined): boolean {
+  if (!jti) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  pruneConsumedPendingMfaJtis(nowSec);
+  return consumedPendingMfaJtis.has(jti);
+}
+
+export function consumePendingMfaJti(
+  jti: string | undefined,
+  expSec: number
+): boolean {
+  if (!jti) return true;
+  const nowSec = Math.floor(Date.now() / 1000);
+  pruneConsumedPendingMfaJtis(nowSec);
+  if (consumedPendingMfaJtis.has(jti)) {
+    return false;
+  }
+  consumedPendingMfaJtis.set(jti, expSec > nowSec ? expSec : nowSec + PENDING_MFA_MAX_AGE_SEC);
+  return true;
 }
 
 /**
@@ -144,6 +177,8 @@ export function signPendingMfaToken(payload: Omit<PendingMfaPayload, "exp">): st
     uid: payload.uid,
     step: payload.step,
     methods: payload.methods,
+    jti: payload.jti || crypto.randomBytes(16).toString("hex"),
+    ...(payload.otpVerified !== undefined ? { otpVerified: payload.otpVerified } : {}),
     exp: Math.floor(Date.now() / 1000) + PENDING_MFA_MAX_AGE_SEC,
   };
   return signHmacToken(full);
@@ -177,6 +212,8 @@ export function verifyPendingMfaToken(token: string | undefined): PendingMfaPayl
     step,
     methods: methods as MfaMethod[],
     exp,
+    ...(typeof parsed.jti === "string" && parsed.jti ? { jti: parsed.jti } : {}),
+    ...(typeof parsed.otpVerified === "boolean" ? { otpVerified: parsed.otpVerified } : {}),
   };
 }
 

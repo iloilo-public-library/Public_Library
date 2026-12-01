@@ -1,32 +1,25 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import {
+  selectNextCaptchaQuestion,
   signCaptchaChallenge,
   signVerifiedCaptchaToken,
+  verifyCaptchaAnswerHash,
   verifyCaptchaChallengeToken,
 } from "@/lib/auth/captcha";
 import { enforceRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { toErrorResponse } from "@/lib/errors";
 import { verifyCaptchaSchema } from "@/validators/auth";
 
-function constantTimeAnswerMatch(candidate: string, expected: string): boolean {
-  const hashA = crypto.createHash("sha256").update(candidate, "utf-8").digest();
-  const hashB = crypto.createHash("sha256").update(expected, "utf-8").digest();
-  return crypto.timingSafeEqual(hashA, hashB);
-}
-
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const a = crypto.randomInt(2, 16);
-    const b = crypto.randomInt(1, 10);
-    const isAdd = crypto.randomInt(0, 2) === 0;
-    const question = isAdd ? `${a} + ${b} = ?` : `${a + b} - ${b} = ?`;
-    const answer = isAdd ? String(a + b) : String(a);
-    const { token, exp } = signCaptchaChallenge(answer);
+    const clientIp = getClientIp(request);
+    const picked = selectNextCaptchaQuestion(clientIp);
+    const { token, exp } = signCaptchaChallenge(picked.id, picked.answer);
 
     return NextResponse.json({
       ok: true,
-      question,
+      question: picked.question,
+      options: picked.options,
       token,
       expiresAt: new Date(exp).toISOString(),
     });
@@ -60,7 +53,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const challenge = verifyCaptchaChallengeToken(parsed.data.token);
+    const challenge = verifyCaptchaChallengeToken(parsed.data.token, { consume: true });
     if (!challenge) {
       return NextResponse.json(
         { ok: false, error: "CAPTCHA challenge expired or invalid. Please refresh." },
@@ -68,7 +61,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!constantTimeAnswerMatch(parsed.data.answer.trim(), challenge.expected)) {
+    if (!verifyCaptchaAnswerHash(challenge.qid, parsed.data.answer.trim(), challenge.answerHash)) {
       return NextResponse.json(
         { ok: false, error: "Incorrect CAPTCHA answer. Please try again." },
         { status: 400 }
