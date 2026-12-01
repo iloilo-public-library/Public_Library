@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import useSWR from "swr";
 import {
   AlertCircle,
@@ -314,11 +314,29 @@ export default function AdminCalendarPage() {
     }
   };
 
+  const themeVars = {
+    "--cal-accent": "var(--accent)",
+    "--cal-accent2": "var(--accent2)",
+    "--cal-accent3": "var(--gold)",
+    "--cal-danger": "var(--danger)",
+    "--cal-tl": "var(--tl)",
+    "--cal-text": "var(--fg)",
+    "--cal-text-muted": "var(--tl)",
+    "--cal-text-faint": "rgba(var(--fg-rgb), 0.62)",
+    "--cal-card": "var(--card)",
+    "--cal-card-hover": "var(--card-b)",
+    "--cal-border": "rgba(var(--fg-rgb), 0.14)",
+    "--cal-grid-line": "rgba(var(--fg-rgb), 0.1)",
+    "--cal-surface-soft": "var(--surface-deep)",
+    "--cal-modal-bg": "var(--modal-bg)",
+    "--cal-shadow": "0 8px 24px rgba(0, 0, 0, 0.14)",
+  } as CSSProperties;
+
   return (
     <StaffShell title="Event Calendar" role="admin">
-      <div className="admin-calendar-page">
-        {/* Page Header */}
-        <header className="cal-page-header">
+      <div className="admin-calendar-page" style={themeVars}>
+        {/* Civic Page Header */}
+        <header className="cal-page-header rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] p-5 sm:p-6">
           <div>
             <div className="cal-eyebrow">Library Management</div>
             <h1 className="cal-title">
@@ -337,7 +355,7 @@ export default function AdminCalendarPage() {
               </div>
               <div>
                 <div className="cal-stat-lbl">This Month</div>
-                <div className="cal-stat-val">{allLoading ? "—" : stats.thisMonth}</div>
+                <div className="cal-stat-val tabular-nums">{allLoading ? "—" : stats.thisMonth}</div>
               </div>
             </div>
 
@@ -347,7 +365,7 @@ export default function AdminCalendarPage() {
               </div>
               <div>
                 <div className="cal-stat-lbl">This Week</div>
-                <div className="cal-stat-val">{allLoading ? "—" : stats.thisWeek}</div>
+                <div className="cal-stat-val tabular-nums">{allLoading ? "—" : stats.thisWeek}</div>
               </div>
             </div>
 
@@ -357,7 +375,7 @@ export default function AdminCalendarPage() {
               </div>
               <div>
                 <div className="cal-stat-lbl">Upcoming</div>
-                <div className="cal-stat-val">{allLoading ? "—" : stats.upcoming}</div>
+                <div className="cal-stat-val tabular-nums">{allLoading ? "—" : stats.upcoming}</div>
               </div>
             </div>
           </div>
@@ -367,29 +385,21 @@ export default function AdminCalendarPage() {
         {rangeError && (
           <div
             role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] px-4 py-3 text-[0.84rem]"
             style={{
-              marginBottom: 16,
-              padding: "12px 16px",
-              borderRadius: 12,
-              border: "1px solid rgba(255, 99, 99, 0.35)",
-              background: "rgba(255, 99, 99, 0.12)",
-              color: "var(--cal-danger)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-              fontSize: "0.84rem",
+              border: "1px solid rgba(var(--danger-rgb), 0.35)",
+              backgroundColor: "rgba(var(--danger-rgb), 0.1)",
+              color: "var(--fg)",
             }}
           >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" style={{ color: "var(--danger)" }} aria-hidden="true" />
               Could not load events. Check your connection and try again.
             </span>
             <button
               type="button"
               className="cal-btn"
-              style={{ minHeight: 36, fontSize: "0.74rem" }}
+              style={{ minHeight: 38, fontSize: "0.74rem" }}
               onClick={() => refreshAll()}
             >
               Retry
@@ -454,16 +464,16 @@ export default function AdminCalendarPage() {
         </div>
 
         {/* Events Summary Panel */}
-        <section className="cal-summary" aria-label="Events summary">
+        <section className="cal-summary !rounded-[12px]" aria-label="Events summary">
           <div className="cal-summary-head">
             <div className="cal-summary-icon">
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--cal-tl)" }}>
+              <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--fg)" }}>
                 Events Summary
               </div>
-              <div style={{ fontSize: "0.74rem", color: "var(--cal-text-faint)", marginTop: 1 }}>
+              <div style={{ fontSize: "0.76rem", color: "var(--tl)", marginTop: 1 }}>
                 Overview of all scheduled library events
               </div>
             </div>
@@ -471,26 +481,26 @@ export default function AdminCalendarPage() {
 
           <div className="cal-summary-body">
             <div className="cal-sum-stats">
-              <div className="cal-sum-stat">
-                <div className="cal-sum-num" style={{ color: "var(--cal-accent)" }}>
+              <div className="cal-sum-stat !rounded-[12px]">
+                <div className="cal-sum-num tabular-nums" style={{ color: "var(--cal-accent)" }}>
                   {allLoading ? "—" : stats.total}
                 </div>
                 <div className="cal-sum-lbl">Total</div>
               </div>
-              <div className="cal-sum-stat">
-                <div className="cal-sum-num" style={{ color: "var(--cal-accent2)" }}>
+              <div className="cal-sum-stat !rounded-[12px]">
+                <div className="cal-sum-num tabular-nums" style={{ color: "var(--cal-accent2)" }}>
                   {allLoading ? "—" : stats.thisMonth}
                 </div>
                 <div className="cal-sum-lbl">This Month</div>
               </div>
-              <div className="cal-sum-stat">
-                <div className="cal-sum-num" style={{ color: "var(--cal-accent3)" }}>
+              <div className="cal-sum-stat !rounded-[12px]">
+                <div className="cal-sum-num tabular-nums" style={{ color: "var(--cal-accent3)" }}>
                   {allLoading ? "—" : stats.thisWeek}
                 </div>
                 <div className="cal-sum-lbl">This Week</div>
               </div>
-              <div className="cal-sum-stat">
-                <div className="cal-sum-num" style={{ color: "#c882ff" }}>
+              <div className="cal-sum-stat !rounded-[12px]">
+                <div className="cal-sum-num tabular-nums" style={{ color: "var(--fg)" }}>
                   {allLoading ? "—" : stats.upcoming}
                 </div>
                 <div className="cal-sum-lbl">Upcoming</div>
@@ -648,13 +658,16 @@ export default function AdminCalendarPage() {
           role="status"
           aria-live="polite"
           style={{
-            borderLeft: `3px solid ${toast.tone === "success" ? "#48c78e" : "#ff6363"}`,
+            backgroundColor: "var(--modal-bg)",
+            color: "var(--fg)",
+            border: "1px solid rgba(var(--fg-rgb), 0.18)",
+            borderLeft: `3px solid ${toast.tone === "success" ? "var(--accent2)" : "var(--danger)"}`,
           }}
         >
           {toast.tone === "success" ? (
-            <CheckCircle2 className="h-4 w-4" style={{ color: "#48c78e" }} aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4" style={{ color: "var(--accent2)" }} aria-hidden="true" />
           ) : (
-            <AlertCircle className="h-4 w-4" style={{ color: "#ff6363" }} aria-hidden="true" />
+            <AlertCircle className="h-4 w-4" style={{ color: "var(--danger)" }} aria-hidden="true" />
           )}
           <span>{toast.text}</span>
         </div>

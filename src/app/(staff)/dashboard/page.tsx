@@ -1,22 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import useSWR from "swr";
+import Link from "next/link";
 import {
   Archive,
+  AlertCircle,
   BarChart3,
   BookOpen,
   CheckCircle2,
   Circle,
+  Clock,
   Gauge,
   Lock,
-  Menu,
+  RefreshCw,
   Shield,
   UserCog,
   Users,
 } from "lucide-react";
-import { StaffSidebar } from "@/components/layout/StaffSidebar";
-import { AdminFooter } from "@/components/layout/AdminFooter";
+import { StaffShell } from "@/components/layout/StaffShell";
 import { swrPrivateConfig } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { DashboardStats } from "@/types/library";
@@ -33,26 +35,54 @@ import {
 } from "@/components/dashboard/types";
 import "@/components/dashboard/dashboard.css";
 
+type KpiTone = "accent" | "success" | "warn" | "danger";
+
 interface KpiCardProps {
   label: string;
   value: number | null | undefined;
   icon: typeof BookOpen;
-  iconBg: string;
-  iconColor: string;
-  valueColor?: string;
-  danger?: boolean;
+  tone: KpiTone;
   isLoading: boolean;
   delayMs: number;
 }
+
+const KPI_TONE_CLASS: Record<KpiTone, string> = {
+  accent: "adm-kpi-card--accent",
+  success: "adm-kpi-card--success",
+  warn: "adm-kpi-card--warn",
+  danger: "adm-kpi-card--danger",
+};
+
+const DASHBOARD_THEME_VARS = {
+  "--dash-card-bg": "var(--adm-surface)",
+  "--dash-card-hover": "var(--adm-surface-hover)",
+  "--dash-border": "var(--adm-border)",
+  "--dash-border-subtle": "var(--adm-border)",
+  "--dash-inner-bg": "var(--adm-surface-subtle)",
+  "--dash-track-bg": "rgba(var(--fg-rgb), 0.1)",
+  "--dash-text-primary": "var(--adm-text)",
+  "--dash-text-secondary": "var(--adm-text-secondary)",
+  "--dash-text-muted": "var(--adm-text-muted)",
+  "--dash-text-faint": "var(--adm-text-muted)",
+  "--dash-grid-line": "var(--adm-border)",
+  "--dash-donut-stroke": "var(--bg2)",
+  "--dash-tooltip-bg": "var(--tip-bg)",
+  "--dash-tooltip-border": "var(--adm-border-strong)",
+  "--dash-tooltip-text": "#ffffff",
+  "--c-blue": "var(--adm-accent)",
+  "--c-green": "var(--adm-success)",
+  "--c-teal": "var(--adm-success)",
+  "--c-orange": "var(--adm-warn)",
+  "--c-gold": "var(--adm-warn)",
+  "--c-red": "var(--adm-danger)",
+  "--c-purple": "var(--adm-accent)",
+} as CSSProperties;
 
 function KpiCard({
   label,
   value,
   icon: Icon,
-  iconBg,
-  iconColor,
-  valueColor,
-  danger,
+  tone,
   isLoading,
   delayMs,
 }: KpiCardProps) {
@@ -60,38 +90,21 @@ function KpiCard({
 
   return (
     <div
-      className="dash-fade-up relative flex items-center gap-[11px] overflow-hidden rounded-[14px] px-[13px] py-[15px] transition hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(0,0,0,0.2)]"
-      style={{
-        animationDelay: `${delayMs}ms`,
-        backgroundColor: danger ? "rgba(255, 99, 99, 0.06)" : "var(--dash-card-bg)",
-        border: danger
-          ? "1px solid rgba(255, 99, 99, 0.24)"
-          : "1px solid var(--dash-border)",
-      }}
+      className={cn("adm-kpi-card dash-fade-up", KPI_TONE_CLASS[tone])}
+      style={{ animationDelay: `${delayMs}ms` }}
     >
-      <div
-        className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px]"
-        style={{ backgroundColor: iconBg, color: iconColor }}
-      >
+      <div className="adm-kpi-card__icon">
         <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </div>
-      <div className="min-w-0">
-        <div
-          className="truncate text-[0.65rem] uppercase tracking-[0.05em]"
-          style={{ color: "var(--dash-text-muted)" }}
-        >
-          {label}
-        </div>
+      <div className="adm-kpi-card__body">
+        <div className="adm-kpi-card__label">{label}</div>
         {isLoading ? (
           <div
-            className="mt-1 h-5 w-12 animate-pulse rounded"
+            className="mt-1.5 h-5 w-12 animate-pulse rounded"
             style={{ backgroundColor: "var(--dash-track-bg)" }}
           />
         ) : (
-          <div
-            className="dash-tabular text-[1.4rem] font-bold leading-[1.1]"
-            style={{ color: valueColor || "var(--dash-text-primary)" }}
-          >
+          <div className="adm-kpi-card__value adm-tabular">
             {animated !== null ? animated.toLocaleString() : "—"}
           </div>
         )}
@@ -101,14 +114,13 @@ function KpiCard({
 }
 
 export default function AdminDashboardPage() {
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>("");
 
   const {
     data: stats,
     error: statsError,
     isLoading: statsLoading,
+    isValidating: statsValidating,
     mutate: mutateStats,
   } = useSWR<DashboardStats>("/api/dashboard/stats", swrPrivateConfig);
 
@@ -116,6 +128,7 @@ export default function AdminDashboardPage() {
     data: invData,
     error: invError,
     isLoading: invLoading,
+    isValidating: invValidating,
     mutate: mutateInv,
   } = useSWR<InventoryApiResponse>(
     "/api/admin/data?resource=inventory",
@@ -269,134 +282,150 @@ export default function AdminDashboardPage() {
       ? "Inventory alerts unavailable (inventory request failed)."
       : null;
 
+  const isRefreshing = statsValidating || invValidating;
+  const lockedCount = stats?.locked_users ?? 0;
+
   return (
-    <div className="min-h-screen">
-      <StaffSidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((c) => !c)}
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-        role="admin"
-      />
-      <button
-        type="button"
-        onClick={() => setMobileOpen(true)}
-        aria-label="Open menu"
-        aria-expanded={mobileOpen}
-        className="fixed left-3 top-3 z-[1050] flex h-11 w-11 items-center justify-center rounded-[10px] border border-white/12 bg-topbar/90 text-white/85 shadow-lg backdrop-blur-md transition hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden cursor-pointer"
+    <StaffShell title="Library Dashboard" role="admin">
+      <div
+        className="admin-dashboard-page adm-page overflow-x-clip"
+        style={DASHBOARD_THEME_VARS}
       >
-        <Menu className="h-5 w-5" aria-hidden="true" />
-      </button>
+        {/* Unified Civic Page Header */}
+        <header className="adm-page-header !mb-0">
+          <div className="adm-page-header__row">
+            <div className="adm-page-header__identity">
+              <div className="adm-page-header__icon">
+                <Gauge className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="adm-page-header__eyebrow">
+                  Iloilo City Public Library · Analytics
+                </div>
+                <h1 className="adm-page-header__title">Library Dashboard</h1>
+                <p className="adm-page-header__subtitle">
+                  Real-time overview of library activity, circulation readiness, and collection resources.
+                </p>
+              </div>
+            </div>
 
-      <main
-        className={cn(
-          "px-4 pb-16 pt-16 transition-[padding-left] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] lg:px-8 lg:pt-8",
-          collapsed ? "lg:pl-[88px]" : "lg:pl-[264px]"
-        )}
-      >
-        <div className="admin-dashboard-page mx-auto max-w-[1440px] overflow-x-clip">
-          {/* Header */}
-          <div className="mb-[22px]">
-            <h1
-              className="flex items-center gap-2 text-[1.65rem] font-bold tracking-[-0.03em]"
-              style={{ color: "var(--dash-text-primary)" }}
-            >
-              <Gauge
-                className="h-6 w-6 shrink-0"
-                style={{ color: "var(--accent)" }}
-                aria-hidden="true"
-              />
-              <span>
-                Library <span style={{ color: "var(--accent)" }}>Dashboard</span>
-              </span>
-            </h1>
-            <p className="mt-1 text-[0.84rem]" style={{ color: "var(--tl)" }}>
-              Real-time overview of library activity and resources
-            </p>
+            <div className="adm-page-header__actions">
+              {lastUpdated && (
+                <span className="adm-page-header__meta adm-tabular">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Updated {lastUpdated}
+                </span>
+              )}
+              <Link
+                href="/admin/books"
+                className="adm-btn adm-btn--secondary adm-btn--sm"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                Manage Catalog
+              </Link>
+              <button
+                type="button"
+                onClick={handleRefreshAll}
+                disabled={isRefreshing}
+                className="adm-btn adm-btn--primary adm-btn--sm"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
+                  aria-hidden="true"
+                />
+                Refresh
+              </button>
+            </div>
           </div>
+        </header>
 
-          {/* 7 STAT CARDS */}
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+        {statsError && invError && (
+          <div className="adm-alert adm-alert--danger" role="alert">
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Unable to load live dashboard metrics right now.</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefreshAll}
+              className="adm-btn adm-btn--secondary adm-btn--sm"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* 7 STAT CARDS — Unified 12px Civic KPI Strip */}
+        <section aria-label="Library key metrics">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
             <KpiCard
               label="Total Books"
               value={stats ? stats.total_books : null}
               icon={BookOpen}
-              iconBg="rgba(91, 155, 213, 0.18)"
-              iconColor="var(--c-blue)"
+              tone="accent"
               isLoading={statsLoading}
-              delayMs={40}
+              delayMs={30}
             />
             <KpiCard
               label="Total Users"
               value={totalAllUsers}
               icon={Users}
-              iconBg="rgba(91, 155, 213, 0.18)"
-              iconColor="var(--c-blue)"
+              tone="accent"
               isLoading={statsLoading}
-              delayMs={80}
+              delayMs={60}
             />
             <KpiCard
               label="Active Now"
               value={stats ? stats.status?.active ?? stats.online_users : null}
               icon={Circle}
-              iconBg="rgba(62, 207, 142, 0.18)"
-              iconColor="var(--c-green)"
-              valueColor="var(--c-green)"
+              tone="success"
               isLoading={statsLoading}
-              delayMs={120}
+              delayMs={90}
             />
             <KpiCard
               label="Admins"
               value={stats ? stats.roles?.admin ?? stats.total_admins : null}
               icon={Shield}
-              iconBg="rgba(155, 120, 232, 0.18)"
-              iconColor="var(--c-purple)"
+              tone="accent"
               isLoading={statsLoading}
-              delayMs={160}
+              delayMs={120}
             />
             <KpiCard
               label="Librarians"
               value={stats ? stats.roles?.librarian ?? stats.total_librarians : null}
               icon={UserCog}
-              iconBg="rgba(245, 166, 35, 0.18)"
-              iconColor="var(--c-orange)"
+              tone="warn"
               isLoading={statsLoading}
-              delayMs={200}
+              delayMs={150}
             />
             <KpiCard
               label="Locked"
               value={stats ? stats.locked_users : null}
               icon={Lock}
-              iconBg="rgba(224, 84, 84, 0.18)"
-              iconColor="var(--c-red)"
-              valueColor="var(--c-red)"
-              danger
+              tone={lockedCount > 0 ? "danger" : "warn"}
               isLoading={statsLoading}
-              delayMs={240}
+              delayMs={180}
             />
             <KpiCard
               label="Available"
-              value={
-                !invLoading || stats
-                  ? invTotals.available
-                  : null
-              }
+              value={!invLoading || stats ? invTotals.available : null}
               icon={CheckCircle2}
-              iconBg="rgba(45, 212, 191, 0.18)"
-              iconColor="var(--c-teal)"
-              valueColor="var(--c-teal)"
+              tone="success"
               isLoading={invLoading && statsLoading}
-              delayMs={280}
+              delayMs={210}
             />
           </div>
+        </section>
 
-          {/* USER ANALYTICS */}
-          <div className="dash-section-label">
+        {/* USER ANALYTICS */}
+        <section aria-label="User analytics">
+          <div className="adm-section-label !mt-0">
             <BarChart3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>User Analytics</span>
           </div>
 
-          <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             <UsersRoleChartCard
               roles={stats?.roles}
               isLoading={statsLoading}
@@ -416,9 +445,11 @@ export default function AdminDashboardPage() {
               onRetry={() => void mutateStats()}
             />
           </div>
+        </section>
 
-          {/* INVENTORY OVERVIEW */}
-          <div className="dash-section-label">
+        {/* INVENTORY OVERVIEW */}
+        <section aria-label="Inventory overview">
+          <div className="adm-section-label !mt-0">
             <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Inventory Overview</span>
           </div>
@@ -447,18 +478,8 @@ export default function AdminDashboardPage() {
               onRetry={() => void mutateInv()}
             />
           </div>
-
-          {lastUpdated && (
-            <p
-              className="mt-5 text-right text-[0.7rem]"
-              style={{ color: "var(--dash-text-faint)" }}
-            >
-              Last updated: {lastUpdated}
-            </p>
-          )}
-        </div>
-      </main>
-      <AdminFooter collapsed={collapsed} />
-    </div>
+        </section>
+      </div>
+    </StaffShell>
   );
 }

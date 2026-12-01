@@ -41,6 +41,7 @@ interface AdminNavLink {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  activePaths?: string[];
 }
 
 const ADMIN_MAIN_ITEMS: AdminNavLink[] = [
@@ -60,18 +61,15 @@ const ADMIN_MANAGEMENT_GROUPS: AdminNavGroup[] = [
       { href: "/admin/users", label: "Users / Members" },
     ],
   },
-  {
-    id: "borrow_mgmt",
-    label: "Borrow Management",
-    icon: BookMarked,
-    children: [
-      { href: "/admin/library-cards", label: "Borrowing Form" },
-      { href: "/admin/records-returns", label: "Borrow History" },
-    ],
-  },
 ];
 
 const ADMIN_MANAGEMENT_BOOK: AdminNavLink[] = [
+  {
+    href: "/admin/library-cards",
+    label: "Borrow Management",
+    icon: BookMarked,
+    activePaths: ["/admin/library-cards", "/admin/records-returns"],
+  },
   {
     href: "/admin/books",
     label: "Book Management",
@@ -97,7 +95,7 @@ const ADMIN_SEARCH_INDEX: { label: string; href: string; parent: string | null }
   { label: "Admins", href: "/admin/admins", parent: "User Management" },
   { label: "Librarians", href: "/admin/librarians", parent: "User Management" },
   { label: "Users / Members", href: "/admin/users", parent: "User Management" },
-  { label: "Borrowing Form", href: "/admin/library-cards", parent: "Borrow Management" },
+  { label: "Borrow Management", href: "/admin/library-cards", parent: "Borrowing Form" },
   { label: "Borrow History", href: "/admin/records-returns", parent: "Borrow Management" },
   { label: "Book Management", href: "/admin/books", parent: "Management" },
   { label: "Inventory & Conditions", href: "/admin/inventory", parent: "Management" },
@@ -114,19 +112,15 @@ const LIBRARIAN_MAIN_ITEMS: AdminNavLink[] = [
   { href: "/librarian/announcements", label: "Announcement", icon: Megaphone },
 ];
 
-const LIBRARIAN_MANAGEMENT_GROUPS: AdminNavGroup[] = [
-  {
-    id: "lib_borrow_mgmt",
-    label: "Borrow Management",
-    icon: BookMarked,
-    children: [
-      { href: "/librarian/library-cards", label: "Borrowing Form" },
-      { href: "/librarian/records-returns", label: "Borrow History" },
-    ],
-  },
-];
+const LIBRARIAN_MANAGEMENT_GROUPS: AdminNavGroup[] = [];
 
 const LIBRARIAN_MANAGEMENT_DIRECT: AdminNavLink[] = [
+  {
+    href: "/librarian/library-cards",
+    label: "Borrow Management",
+    icon: BookMarked,
+    activePaths: ["/librarian/library-cards", "/librarian/records-returns"],
+  },
   { href: "/librarian/users", label: "User Management", icon: Users },
   { href: "/librarian/books", label: "Book Management", icon: BookOpen },
 ];
@@ -140,7 +134,7 @@ const LIBRARIAN_SEARCH_INDEX: { label: string; href: string; parent: string | nu
   { label: "Home", href: "/librarian/home", parent: "Main" },
   { label: "Dashboard", href: "/librarian/dashboard", parent: "Main" },
   { label: "Announcement", href: "/librarian/announcements", parent: "Main" },
-  { label: "Borrowing Form", href: "/librarian/library-cards", parent: "Borrow Management" },
+  { label: "Borrow Management", href: "/librarian/library-cards", parent: "Borrowing Form" },
   { label: "Borrow History", href: "/librarian/records-returns", parent: "Borrow Management" },
   { label: "User Management", href: "/librarian/users", parent: "Management" },
   { label: "Book Management", href: "/librarian/books", parent: "Management" },
@@ -294,7 +288,10 @@ export function StaffSidebar({
 
   const renderAdminLink = (item: AdminNavLink, isCompact: boolean, isMobile: boolean) => {
     const Icon = item.icon;
-    const isActive = pathname === item.href;
+    const matchPaths = item.activePaths ?? [item.href];
+    const isActive = matchPaths.some(
+      (p) => pathname === p || Boolean(pathname && pathname.startsWith(`${p}/`))
+    );
     const isAccountRequests =
       item.href === "/admin/account-requests" || item.href === "/librarian/account-requests";
     const showBadge = isAccountRequests && pendingReqCount > 0;
@@ -306,12 +303,13 @@ export function StaffSidebar({
         href={item.href}
         onClick={isMobile ? onCloseMobile : undefined}
         aria-label={isCompact ? tooltipLabel : undefined}
+        aria-current={isActive ? "page" : undefined}
         className={cn(
           "relative flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           isCompact && "justify-center px-0 py-2.5",
           isActive
-            ? "bg-accent/15 text-accent"
-            : "text-white/65 hover:bg-white/6 hover:text-white"
+            ? "bg-accent/15 text-[var(--adm-accent,var(--accent))] font-semibold"
+            : "text-white/75 hover:bg-white/6 hover:text-white"
         )}
       >
         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -369,7 +367,7 @@ export function StaffSidebar({
                 <div className="text-[0.82rem] font-bold tracking-[-0.01em] text-white">
                   Iloilo City Library
                 </div>
-                <div className="text-[0.65rem] text-accent/55">
+                <div className="text-[0.65rem] text-white/70">
                   {isAdmin ? "Admin Panel" : "Librarian Panel"}
                 </div>
               </div>
@@ -434,7 +432,7 @@ export function StaffSidebar({
                 ) : (
                   filteredSearch.map((item) => (
                     <Link
-                      key={item.href}
+                      key={`${item.href}-${item.label}`}
                       href={item.href}
                       onClick={() => {
                         setSearch("");
@@ -444,7 +442,7 @@ export function StaffSidebar({
                     >
                       <span>{item.label}</span>
                       {item.parent && (
-                        <span className="text-[0.65rem] text-white/45">{item.parent}</span>
+                        <span className="text-[0.65rem] text-white/60">{item.parent}</span>
                       )}
                     </Link>
                   ))
@@ -473,7 +471,7 @@ export function StaffSidebar({
             {/* Main */}
             <div className="mb-3">
               {!isCompact && (
-                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-accent/45">
+                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-white/65">
                   Main
                 </div>
               )}
@@ -485,7 +483,7 @@ export function StaffSidebar({
             {/* Management */}
             <div className="mb-3">
               {!isCompact && (
-                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-accent/45">
+                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-white/65">
                   Management
                 </div>
               )}
@@ -512,8 +510,8 @@ export function StaffSidebar({
                         "flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer",
                         isCompact && "justify-center px-0 py-2.5",
                         hasActiveChild
-                          ? "bg-accent/15 text-accent"
-                          : "text-white/70 hover:bg-white/6 hover:text-white"
+                          ? "bg-accent/15 text-[var(--adm-accent,var(--accent))] font-semibold"
+                          : "text-white/75 hover:bg-white/6 hover:text-white"
                       )}
                     >
                       <GroupIcon className="h-4 w-4 shrink-0" />
@@ -522,7 +520,7 @@ export function StaffSidebar({
                           <span className="flex-1 truncate text-left">{group.label}</span>
                           <ChevronDown
                             className={cn(
-                              "h-3.5 w-3.5 shrink-0 text-white/40 transition-transform",
+                              "h-3.5 w-3.5 shrink-0 text-white/55 transition-transform",
                               isOpen && "rotate-180"
                             )}
                           />
@@ -550,11 +548,12 @@ export function StaffSidebar({
                                 key={child.href}
                                 href={child.href}
                                 onClick={isMobile ? onCloseMobile : undefined}
+                                aria-current={childActive ? "page" : undefined}
                                 className={cn(
                                   "rounded-lg px-2.5 py-1.5 text-[0.78rem] font-medium transition",
                                   childActive
-                                    ? "bg-accent/15 text-accent"
-                                    : "text-white/60 hover:bg-white/6 hover:text-white"
+                                    ? "bg-accent/15 text-[var(--adm-accent,var(--accent))] font-semibold"
+                                    : "text-white/70 hover:bg-white/6 hover:text-white"
                                 )}
                               >
                                 {child.label}
@@ -580,7 +579,7 @@ export function StaffSidebar({
             {/* Main */}
             <div className="mb-3">
               {!isCompact && (
-                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-accent/45">
+                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-white/65">
                   Main
                 </div>
               )}
@@ -592,131 +591,20 @@ export function StaffSidebar({
             {/* Management */}
             <div className="mb-3">
               {!isCompact && (
-                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-accent/45">
+                <div className="mb-1 px-2.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-white/65">
                   Management
                 </div>
               )}
               <div className="flex flex-col gap-0.5">
-                {LIBRARIAN_MANAGEMENT_GROUPS.map((group) => {
-                  const GroupIcon = group.icon;
-                  const isOpen = activeOpenGroup === group.id;
-                  const hasActiveChild = group.children.some((c) => pathname === c.href);
-
-                  const btnEl = (
-                    <button
-                      type="button"
-                      aria-expanded={!isCompact ? isOpen : undefined}
-                      aria-label={isCompact ? group.label : undefined}
-                      onClick={() => {
-                        if (isCompact) {
-                          onToggleCollapse();
-                          setOpenGroup(group.id);
-                          return;
-                        }
-                        setOpenGroup((prev) => (prev === group.id ? "" : group.id));
-                      }}
-                      className={cn(
-                        "flex min-h-[44px] w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent cursor-pointer",
-                        isCompact && "justify-center px-0 py-2.5",
-                        hasActiveChild
-                          ? "bg-accent/15 text-accent"
-                          : "text-white/70 hover:bg-white/6 hover:text-white"
-                      )}
-                    >
-                      <GroupIcon className="h-4 w-4 shrink-0" />
-                      {!isCompact && (
-                        <>
-                          <span className="flex-1 truncate text-left">{group.label}</span>
-                          <ChevronDown
-                            className={cn(
-                              "h-3.5 w-3.5 shrink-0 text-white/40 transition-transform",
-                              isOpen && "rotate-180"
-                            )}
-                          />
-                        </>
-                      )}
-                    </button>
-                  );
-
-                  return (
-                    <div key={group.id}>
-                      {isCompact ? (
-                        <LibraryTooltip label={group.label} side="right">
-                          {btnEl}
-                        </LibraryTooltip>
-                      ) : (
-                        btnEl
-                      )}
-
-                      {!isCompact && isOpen && (
-                        <div className="ml-5 mt-0.5 flex flex-col gap-0.5 border-l border-accent/15 pl-2.5">
-                          {group.children.map((child) => {
-                            const childActive = pathname === child.href;
-                            return (
-                              <Link
-                                key={child.href}
-                                href={child.href}
-                                onClick={isMobile ? onCloseMobile : undefined}
-                                className={cn(
-                                  "rounded-lg px-2.5 py-1.5 text-[0.78rem] font-medium transition",
-                                  childActive
-                                    ? "bg-accent/15 text-accent"
-                                    : "text-white/60 hover:bg-white/6 hover:text-white"
-                                )}
-                              >
-                                {child.label}
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
                 {LIBRARIAN_MANAGEMENT_DIRECT.map((item) =>
                   renderAdminLink(item, isCompact, isMobile)
                 )}
 
                 <div className="my-2 h-px bg-accent/10" />
 
-                {LIBRARIAN_MANAGEMENT_LOWER.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = pathname === item.href;
-                  const showBadge =
-                    item.href === "/librarian/account-requests" && pendingReqCount > 0;
-                  const linkEl = (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={isMobile ? onCloseMobile : undefined}
-                      aria-label={isCompact ? item.label : undefined}
-                      className={cn(
-                        "flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                        isCompact && "justify-center px-0 py-2.5",
-                        isActive
-                          ? "bg-accent/15 text-accent"
-                          : "text-white/70 hover:bg-white/6 hover:text-white"
-                      )}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
-                      {!isCompact && showBadge && (
-                        <span className="rounded bg-danger px-1.5 py-0.5 text-[0.6rem] font-bold text-white">
-                          {pendingBadgeText}
-                        </span>
-                      )}
-                    </Link>
-                  );
-
-                  return isCompact ? (
-                    <LibraryTooltip key={item.href} label={item.label} side="right">
-                      {linkEl}
-                    </LibraryTooltip>
-                  ) : (
-                    linkEl
-                  );
-                })}
+                {LIBRARIAN_MANAGEMENT_LOWER.map((item) =>
+                  renderAdminLink(item, isCompact, isMobile)
+                )}
               </div>
             </div>
           </nav>
@@ -730,12 +618,13 @@ export function StaffSidebar({
                 href="/system-settings"
                 onClick={isMobile ? onCloseMobile : undefined}
                 aria-label={isCompact ? "System Settings" : undefined}
+                aria-current={pathname === "/system-settings" ? "page" : undefined}
                 className={cn(
                   "flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[0.82rem] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                   isCompact && "w-full justify-center px-0",
                   pathname === "/system-settings"
-                    ? "bg-accent/15 text-accent"
-                    : "text-white/65 hover:bg-white/6 hover:text-white"
+                    ? "bg-accent/15 text-[var(--adm-accent,var(--accent))] font-semibold"
+                    : "text-white/75 hover:bg-white/6 hover:text-white"
                 )}
               >
                 <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -759,13 +648,13 @@ export function StaffSidebar({
                     isCompact && "w-11 flex-none justify-center"
                   )}
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/15 text-[0.72rem] font-bold text-accent">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/15 text-[0.72rem] font-bold text-[var(--adm-accent,var(--accent))]">
                     AD
                   </div>
                   {!isCompact && (
                     <div className="min-w-0 truncate leading-tight">
                       <div className="truncate text-[0.8rem] font-semibold text-white">Admin</div>
-                      <div className="truncate text-[0.65rem] text-white/45">Account settings</div>
+                      <div className="truncate text-[0.65rem] text-white/65">Account settings</div>
                     </div>
                   )}
                 </Link>
@@ -800,7 +689,7 @@ export function StaffSidebar({
                     isCompact && "w-11 flex-none justify-center"
                   )}
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent2 text-[0.72rem] font-bold text-white">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/15 text-[0.72rem] font-bold text-[var(--adm-accent,var(--accent))]">
                     {librarianDisplay.initials}
                   </div>
                   {!isCompact && (
@@ -808,7 +697,7 @@ export function StaffSidebar({
                       <div className="truncate text-[0.8rem] font-semibold text-white">
                         {librarianDisplay.label}
                       </div>
-                      <div className="truncate text-[0.65rem] text-white/45">Account settings</div>
+                      <div className="truncate text-[0.65rem] text-white/65">Account settings</div>
                     </div>
                   )}
                 </Link>

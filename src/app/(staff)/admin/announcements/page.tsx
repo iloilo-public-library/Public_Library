@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import useSWR from "swr";
 import {
   AlertCircle,
@@ -294,162 +294,144 @@ export default function AdminAnnouncementsPage() {
 
   const hasActiveFilter = currentFilter !== "all" || searchQuery.trim().length > 0;
 
+  const themeVars = {
+    "--ann-card-bg": "var(--card)",
+    "--ann-card-hover": "var(--card-b)",
+    "--ann-border": "rgba(var(--fg-rgb), 0.14)",
+    "--ann-border-hover": "rgba(var(--accent-rgb), 0.35)",
+    "--ann-text-primary": "var(--fg)",
+    "--ann-text-secondary": "var(--tl)",
+    "--ann-text-muted": "rgba(var(--fg-rgb), 0.7)",
+    "--ann-text-faint": "rgba(var(--fg-rgb), 0.54)",
+    "--ann-pill-bg": "var(--surface-deep)",
+    "--ann-pill-border": "rgba(var(--fg-rgb), 0.14)",
+    "--ann-input-bg": "var(--surface-deep)",
+    "--ann-input-border": "rgba(var(--fg-rgb), 0.18)",
+    "--ann-preview-bg": "rgba(var(--fg-rgb), 0.04)",
+    "--ann-modal-bg": "var(--modal-bg)",
+    "--ann-modal-border": "rgba(var(--fg-rgb), 0.18)",
+    "--ann-pinned-bg": "rgba(var(--warn-rgb), 0.08)",
+    "--ann-pinned-border": "rgba(var(--warn-rgb), 0.32)",
+    "--ann-toast-bg": "var(--modal-bg)",
+  } as CSSProperties;
+
   return (
     <StaffShell title="Announcements">
-      <div className="admin-announcements-page mx-auto max-w-[1100px] overflow-x-clip pb-8">
-        {/* Page Header */}
-        <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1
-              className="flex items-center gap-2.5 text-[1.75rem] font-bold tracking-[-0.03em]"
-              style={{ color: "var(--ann-text-primary)" }}
-            >
-              <Megaphone
-                className="h-7 w-7 shrink-0"
-                style={{ color: "var(--accent)" }}
-                aria-hidden="true"
-              />
-              <span>
-                Announcements <span style={{ color: "var(--accent)" }}>Board</span>
+      <div
+        className="admin-announcements-page mx-auto max-w-[1200px] overflow-x-clip pb-10"
+        style={themeVars}
+      >
+        {/* Civic Page Header */}
+        <header className="mb-5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <span className="mb-2 inline-flex items-center gap-1.5 rounded-[8px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--surface-deep)] px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-[0.06em] text-[var(--accent)]">
+                <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+                Communications
               </span>
-            </h1>
-            <p className="mt-1 text-[0.88rem]" style={{ color: "var(--tl)" }}>
-              Manage and publish announcements for library members
-            </p>
-          </div>
+              <h1 className="text-[1.65rem] font-bold tracking-[-0.025em] text-[var(--fg)]">
+                Announcements <span className="text-[var(--accent)]">Board</span>
+              </h1>
+              <p className="mt-1 text-[0.86rem] text-[var(--tl)]">
+                Manage and publish announcements for library members
+              </p>
+            </div>
 
-          <button
-            type="button"
-            onClick={(e) => handleOpenCreate(e.currentTarget)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-[12px] px-5 py-2.5 text-[0.9rem] font-bold transition hover:-translate-y-[1px] cursor-pointer whitespace-nowrap"
-            style={{
-              backgroundColor: "var(--accent)",
-              color: "var(--on-accent)",
-            }}
-          >
-            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Post Announcement</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={(e) => handleOpenCreate(e.currentTarget)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-[10px] px-5 py-2.5 text-[0.86rem] font-bold transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: "var(--accent)",
+                color: "var(--on-accent)",
+              }}
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Post Announcement</span>
+            </button>
+          </div>
+        </header>
 
         {/* Stats Row */}
-        <div className="mb-6 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <div
-            className="flex items-center gap-3.5 rounded-[14px] px-[18px] py-4 transition hover:-translate-y-0.5"
-            style={{
-              backgroundColor: "var(--ann-card-bg)",
-              border: "1px solid var(--ann-border)",
-            }}
-          >
+        <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div className="flex items-center gap-3.5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-[18px] py-4">
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
               style={{
-                backgroundColor: "rgba(var(--accent-rgb), 0.18)",
+                backgroundColor: "rgba(var(--accent-rgb), 0.16)",
                 color: "var(--accent)",
               }}
             >
               <Megaphone className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <div className="mb-0.5 text-[0.73rem]" style={{ color: "var(--tl)" }}>
-                Total
-              </div>
-              <div
-                className="text-[1.4rem] font-bold leading-none"
-                style={{ color: "var(--ann-text-primary)" }}
-              >
+              <div className="mb-0.5 text-[0.74rem] font-medium text-[var(--tl)]">Total</div>
+              <div className="text-[1.4rem] font-bold leading-none tabular-nums text-[var(--fg)]">
                 {totalCount}
               </div>
             </div>
           </div>
 
-          <div
-            className="flex items-center gap-3.5 rounded-[14px] px-[18px] py-4 transition hover:-translate-y-0.5"
-            style={{
-              backgroundColor: "var(--ann-card-bg)",
-              border: "1px solid var(--ann-border)",
-            }}
-          >
+          <div className="flex items-center gap-3.5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-[18px] py-4">
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
               style={{
-                backgroundColor: "rgba(var(--warn-rgb), 0.18)",
+                backgroundColor: "rgba(var(--warn-rgb), 0.16)",
                 color: "var(--warn)",
               }}
             >
               <Pin className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <div className="mb-0.5 text-[0.73rem]" style={{ color: "var(--tl)" }}>
-                Pinned
-              </div>
-              <div
-                className="text-[1.4rem] font-bold leading-none"
-                style={{ color: "var(--ann-text-primary)" }}
-              >
+              <div className="mb-0.5 text-[0.74rem] font-medium text-[var(--tl)]">Pinned</div>
+              <div className="text-[1.4rem] font-bold leading-none tabular-nums text-[var(--fg)]">
                 {pinnedCount}
               </div>
             </div>
           </div>
 
-          <div
-            className="flex items-center gap-3.5 rounded-[14px] px-[18px] py-4 transition hover:-translate-y-0.5"
-            style={{
-              backgroundColor: "var(--ann-card-bg)",
-              border: "1px solid var(--ann-border)",
-            }}
-          >
+          <div className="flex items-center gap-3.5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-[18px] py-4">
             <div
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
               style={{
-                backgroundColor: "rgba(var(--accent2-rgb), 0.18)",
+                backgroundColor: "rgba(var(--accent2-rgb), 0.16)",
                 color: "var(--accent2)",
               }}
             >
               <CalendarCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <div className="mb-0.5 text-[0.73rem]" style={{ color: "var(--tl)" }}>
-                Today
-              </div>
-              <div
-                className="text-[1.4rem] font-bold leading-none"
-                style={{ color: "var(--ann-text-primary)" }}
-              >
+              <div className="mb-0.5 text-[0.74rem] font-medium text-[var(--tl)]">Today</div>
+              <div className="text-[1.4rem] font-bold leading-none tabular-nums text-[var(--fg)]">
                 {todayCount}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Unified Browse-Catalog Command Search & Category Filter Bar */}
-        <div className="mb-6 space-y-2.5">
+        {/* Clean Civic Search & Category Filter Toolbar */}
+        <div className="mb-6 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] p-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="group relative flex-1">
-              <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent/20 via-accent2/10 to-accent/20 opacity-0 blur transition duration-300 group-focus-within:opacity-100" />
-              <div className="relative flex h-[48px] items-center rounded-2xl border border-white/12 bg-bg1/90 px-4 shadow-[0_8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-all duration-200 focus-within:border-accent/50 focus-within:bg-bg1">
-                <Search className="h-4.5 w-4.5 shrink-0 text-accent/80" aria-hidden="true" />
+            <div className="relative flex-1">
+              <div className="flex min-h-[44px] items-center rounded-[10px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--surface-deep)] px-3.5 transition-colors focus-within:border-[var(--accent)]">
+                <Search className="h-4 w-4 shrink-0 text-[var(--tl)]" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   aria-label="Search announcements"
                   placeholder="Search announcements by title, body content, or author..."
-                  className="w-full bg-transparent py-2 pl-3 pr-3 text-[0.9rem] text-white placeholder:text-white/38 focus:outline-none"
+                  className="w-full bg-transparent py-2 pl-2.5 pr-2 text-[0.88rem] text-[var(--fg)] placeholder:text-[rgba(var(--fg-rgb),0.52)] focus:outline-none"
                 />
-                {searchQuery ? (
+                {searchQuery && (
                   <button
                     type="button"
                     aria-label="Clear search"
                     onClick={() => setSearchQuery("")}
-                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/8 text-white/60 transition hover:bg-white/15 hover:text-white"
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(var(--fg-rgb),0.12)] bg-[var(--card)] text-[var(--tl)] transition hover:text-[var(--fg)]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                ) : (
-                  <kbd className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[0.68rem] font-medium text-white/45 sm:inline-flex">
-                    <span>⌘K</span>
-                  </kbd>
                 )}
               </div>
             </div>
@@ -467,10 +449,10 @@ export default function AdminAnnouncementsPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCurrentFilter(pill.value)}
-                    className={`inline-flex h-[48px] cursor-pointer items-center gap-2 rounded-2xl border px-4 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 text-xs font-semibold transition-colors ${
                       active
-                        ? "border-accent/45 bg-accent/15 text-accent shadow-[0_0_20px_rgba(147,197,253,0.14)]"
-                        : "border-white/12 bg-bg1/85 text-white/80 hover:border-white/22 hover:bg-white/8 hover:text-white"
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+                        : "border-[rgba(var(--fg-rgb),0.14)] bg-[var(--surface-deep)] text-[var(--tl)] hover:border-[rgba(var(--fg-rgb),0.28)] hover:text-[var(--fg)]"
                     }`}
                   >
                     {pill.label}
@@ -478,9 +460,9 @@ export default function AdminAnnouncementsPage() {
                 );
               })}
 
-              <div className="ml-auto flex h-[48px] items-center gap-1.5 rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 text-xs text-tl lg:ml-0">
-                <span className="whitespace-nowrap">
-                  <strong className="font-semibold text-white">{filtered.length}</strong> /{" "}
+              <div className="ml-auto flex min-h-[44px] items-center rounded-[10px] border border-[rgba(var(--fg-rgb),0.12)] bg-[var(--surface-deep)] px-3.5 text-xs text-[var(--tl)] lg:ml-0">
+                <span className="whitespace-nowrap tabular-nums">
+                  <strong className="font-semibold text-[var(--fg)]">{filtered.length}</strong> /{" "}
                   {totalCount}
                 </span>
               </div>
@@ -490,14 +472,7 @@ export default function AdminAnnouncementsPage() {
 
         {/* Loading State */}
         {isLoading && (
-          <div
-            className="flex flex-col items-center justify-center gap-3 rounded-[16px] py-16 text-center"
-            style={{
-              backgroundColor: "var(--ann-card-bg)",
-              border: "1px solid var(--ann-border)",
-              color: "var(--ann-text-muted)",
-            }}
-          >
+          <div className="flex flex-col items-center justify-center gap-3 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] py-16 text-center text-[var(--tl)]">
             <Loader2
               className="h-7 w-7 animate-spin"
               style={{ color: "var(--accent)" }}
@@ -511,10 +486,10 @@ export default function AdminAnnouncementsPage() {
         {!isLoading && error && (
           <div
             role="alert"
-            className="flex flex-col items-center justify-center gap-3 rounded-[16px] px-6 py-14 text-center"
+            className="flex flex-col items-center justify-center gap-3 rounded-[12px] px-6 py-14 text-center"
             style={{
-              backgroundColor: "rgba(var(--danger-rgb), 0.08)",
-              border: "1px solid rgba(var(--danger-rgb), 0.3)",
+              backgroundColor: "rgba(var(--danger-rgb), 0.1)",
+              border: "1px solid rgba(var(--danger-rgb), 0.35)",
             }}
           >
             <AlertCircle
@@ -522,18 +497,13 @@ export default function AdminAnnouncementsPage() {
               style={{ color: "var(--danger)" }}
               aria-hidden="true"
             />
-            <p className="text-[0.9rem] font-semibold" style={{ color: "var(--danger)" }}>
+            <p className="text-[0.9rem] font-semibold text-[var(--fg)]">
               Failed to load announcements.
             </p>
             <button
               type="button"
               onClick={() => void mutate()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2 text-[0.82rem] font-semibold transition cursor-pointer"
-              style={{
-                backgroundColor: "var(--ann-pill-bg)",
-                border: "1px solid var(--ann-pill-border)",
-                color: "var(--ann-text-primary)",
-              }}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border border-[rgba(var(--fg-rgb),0.18)] bg-[var(--surface-deep)] px-5 py-2 text-[0.82rem] font-semibold text-[var(--fg)] transition hover:border-[var(--accent)]"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
@@ -594,24 +564,18 @@ export default function AdminAnnouncementsPage() {
 
               {/* Empty State (verbatim legacy wording when board is empty) */}
               {filtered.length === 0 && (
-                <div className="px-5 py-20 text-center">
+                <div className="rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-5 py-16 text-center">
                   <Megaphone
-                    className="mx-auto mb-3.5 h-14 w-14 opacity-20"
-                    style={{ color: "var(--ann-text-primary)" }}
+                    className="mx-auto mb-3.5 h-12 w-12 opacity-40"
+                    style={{ color: "var(--tl)" }}
                     aria-hidden="true"
                   />
-                  <h3
-                    className="mb-1.5 text-[1rem] font-semibold"
-                    style={{ color: "var(--ann-text-muted)" }}
-                  >
+                  <h3 className="mb-1.5 text-[1rem] font-semibold text-[var(--fg)]">
                     {hasActiveFilter
                       ? "No matching announcements"
                       : "No announcements yet"}
                   </h3>
-                  <p
-                    className="text-[0.82rem]"
-                    style={{ color: "var(--ann-text-faint)" }}
-                  >
+                  <p className="text-[0.84rem] text-[var(--tl)]">
                     {hasActiveFilter
                       ? "Try clearing your search or choosing another category."
                       : 'Click "Post Announcement" to create the first one.'}

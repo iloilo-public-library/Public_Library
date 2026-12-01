@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import useSWR from "swr";
 import {
   AlertTriangle,
@@ -257,87 +257,123 @@ export default function AdminAccountRequestsPage() {
   const currentSectionMeta = SECTION_META[activeSection];
   const SectionIcon = currentSectionMeta.icon;
 
+  const themeVars = {
+    "--req-accent": "var(--accent)",
+    "--req-accent2": "var(--accent2)",
+    "--req-warn": "var(--warn)",
+    "--req-danger": "var(--danger)",
+    "--req-renew": "var(--accent)",
+    "--req-reg": "var(--accent2)",
+    "--req-tl": "var(--tl)",
+    "--req-text": "var(--fg)",
+    "--req-text-muted": "var(--tl)",
+    "--req-text-faint": "rgba(var(--fg-rgb), 0.62)",
+    "--req-card": "var(--card)",
+    "--req-card-hover": "var(--card-b)",
+    "--req-border": "rgba(var(--fg-rgb), 0.14)",
+    "--req-border-soft": "rgba(var(--fg-rgb), 0.1)",
+    "--req-surface-soft": "var(--surface-deep)",
+    "--req-surface-input": "var(--surface-deep)",
+    "--req-modal-bg": "var(--modal-bg)",
+    "--req-modal-border": "rgba(var(--fg-rgb), 0.18)",
+    "--req-shadow": "0 8px 24px rgba(0, 0, 0, 0.16)",
+  } as CSSProperties;
+
   return (
     <StaffShell title="Account Requests" role="admin">
-      <div className="admin-account-requests-page">
-        {/* Header */}
-        <header className="page-header">
-          <div className="page-badge">
-            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-            Admin Panel
+      <div className="admin-account-requests-page" style={themeVars}>
+        {/* Civic Page Header */}
+        <header className="mb-5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <span className="mb-2 inline-flex items-center gap-1.5 rounded-[8px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--surface-deep)] px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-[0.06em] text-[var(--accent)]">
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                Admin Panel
+              </span>
+              <h1 className="text-[1.65rem] font-bold tracking-[-0.025em] text-[var(--fg)]">
+                Account <span className="text-[var(--accent)]">Requests</span>
+              </h1>
+              <p className="mt-1 text-[0.86rem] text-[var(--tl)]">
+                Review and act on user-submitted registrations, deactivation, deletion, and card
+                renewal requests.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void mutate()}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border border-[rgba(var(--fg-rgb),0.16)] bg-[var(--surface-deep)] px-4 py-2 text-xs font-semibold text-[var(--fg)] transition hover:border-[var(--accent)]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} aria-hidden="true" />
+              Refresh
+            </button>
           </div>
-          <h1 className="page-title">Account Requests</h1>
-          <p className="page-sub">
-            Review and act on user-submitted registrations, deactivation, deletion, and card
-            renewal requests.
-          </p>
         </header>
 
         {/* 6 Stat Cards */}
         <section className="stats-row" aria-label="Account request statistics">
-          <div className="stat-card sc-pending">
+          <div className="stat-card sc-pending !rounded-[12px]">
             <div className="stat-icon">
               <Clock className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="stat-num">{stats.pending}</div>
+              <div className="stat-num tabular-nums">{stats.pending}</div>
               <div className="stat-lbl">Pending</div>
             </div>
           </div>
 
-          <div className="stat-card sc-approved">
+          <div className="stat-card sc-approved !rounded-[12px]">
             <div className="stat-icon">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="stat-num">{stats.approved}</div>
+              <div className="stat-num tabular-nums">{stats.approved}</div>
               <div className="stat-lbl">Approved</div>
             </div>
           </div>
 
-          <div className="stat-card sc-rejected">
+          <div className="stat-card sc-rejected !rounded-[12px]">
             <div className="stat-icon">
               <XCircle className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="stat-num">{stats.rejected}</div>
+              <div className="stat-num tabular-nums">{stats.rejected}</div>
               <div className="stat-lbl">Rejected</div>
             </div>
           </div>
 
-          <div className="stat-card sc-reg">
+          <div className="stat-card sc-reg !rounded-[12px]">
             <div className="stat-icon">
               <UserPlus className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="stat-num">{stats.signups}</div>
+              <div className="stat-num tabular-nums">{stats.signups}</div>
               <div className="stat-lbl">Signups</div>
             </div>
           </div>
 
-          <div className="stat-card sc-renew">
+          <div className="stat-card sc-renew !rounded-[12px]">
             <div className="stat-icon">
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="stat-num">{stats.renewals}</div>
+              <div className="stat-num tabular-nums">{stats.renewals}</div>
               <div className="stat-lbl">Renewals</div>
             </div>
           </div>
 
-          <div className="stat-card sc-total">
+          <div className="stat-card sc-total !rounded-[12px]">
             <div className="stat-icon">
               <Inbox className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <div className="stat-num">{stats.total}</div>
+              <div className="stat-num tabular-nums">{stats.total}</div>
               <div className="stat-lbl">Total</div>
             </div>
           </div>
         </section>
 
         {/* Section Switcher */}
-        <nav className="section-switcher" aria-label="Request categories">
+        <nav className="section-switcher !rounded-[12px]" aria-label="Request categories">
           <span className="section-switcher-lbl">View:</span>
           <button
             type="button"
@@ -347,7 +383,7 @@ export default function AdminAccountRequestsPage() {
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             New Signups
-            <span className="sw-badge">{stats.signups}</span>
+            <span className="sw-badge tabular-nums">{stats.signups}</span>
           </button>
 
           <button
@@ -358,7 +394,7 @@ export default function AdminAccountRequestsPage() {
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Card Renewals
-            <span className="sw-badge">{stats.renewals}</span>
+            <span className="sw-badge tabular-nums">{stats.renewals}</span>
           </button>
 
           <button
@@ -369,38 +405,37 @@ export default function AdminAccountRequestsPage() {
           >
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             Deactivation / Deletion
-            <span className="sw-badge">{stats.danger}</span>
+            <span className="sw-badge tabular-nums">{stats.danger}</span>
           </button>
         </nav>
 
         {/* Section Title Bar */}
         <div className="section-title-bar">
-          <div className="section-title-left" style={{ color: currentSectionMeta.color }}>
-            <SectionIcon className="h-4 w-4" aria-hidden="true" />
+          <div className="section-title-left" style={{ color: "var(--fg)" }}>
+            <SectionIcon className="h-4 w-4" style={{ color: currentSectionMeta.color }} aria-hidden="true" />
             <span>{currentSectionMeta.title}</span>
           </div>
-          <div className="section-count-note" aria-live="polite">
+          <div className="section-count-note tabular-nums" aria-live="polite">
             Showing {visibleRows.length} of {sectionRows.length} request
             {sectionRows.length === 1 ? "" : "s"}
           </div>
         </div>
 
-        {/* Unified Browse-Catalog Command Search & Status Filter Strip */}
-        <div className="mb-5 space-y-2.5">
+        {/* Clean Civic Search & Status Filter Toolbar */}
+        <div className="mb-5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] p-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="group relative flex-1">
-              <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent/20 via-accent2/10 to-accent/20 opacity-0 blur transition duration-300 group-focus-within:opacity-100" />
-              <div className="relative flex h-[48px] items-center rounded-2xl border border-white/12 bg-bg1/90 px-4 shadow-[0_8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-all duration-200 focus-within:border-accent/50 focus-within:bg-bg1">
-                <Search className="h-4.5 w-4.5 shrink-0 text-accent/80" aria-hidden="true" />
+            <div className="relative flex-1">
+              <div className="flex min-h-[44px] items-center rounded-[10px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--surface-deep)] px-3.5 transition-colors focus-within:border-[var(--accent)]">
+                <Search className="h-4 w-4 shrink-0 text-[var(--tl)]" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Search applicant name, email address, or request reason..."
                   aria-label="Search requests by name, email, or reason"
-                  className="w-full bg-transparent py-2 pl-3 pr-3 text-[0.9rem] text-white placeholder:text-white/38 focus:outline-none"
+                  className="w-full bg-transparent py-2 pl-2.5 pr-2 text-[0.88rem] text-[var(--fg)] placeholder:text-[rgba(var(--fg-rgb),0.52)] focus:outline-none"
                 />
-                {searchInput ? (
+                {searchInput && (
                   <button
                     type="button"
                     onClick={() => {
@@ -408,14 +443,10 @@ export default function AdminAccountRequestsPage() {
                       setDebouncedSearch("");
                     }}
                     aria-label="Clear search"
-                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/8 text-white/60 transition hover:bg-white/15 hover:text-white"
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(var(--fg-rgb),0.12)] bg-[var(--card)] text-[var(--tl)] transition hover:text-[var(--fg)]"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                ) : (
-                  <kbd className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[0.68rem] font-medium text-white/45 sm:inline-flex">
-                    <span>⌘K</span>
-                  </kbd>
                 )}
               </div>
             </div>
@@ -436,23 +467,29 @@ export default function AdminAccountRequestsPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setStatusFilter(tab.key)}
-                    className={`inline-flex h-[48px] cursor-pointer items-center gap-2 rounded-2xl border px-4 text-xs font-semibold transition-all ${
+                    className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 text-xs font-semibold transition-colors ${
                       active
-                        ? "border-accent/45 bg-accent/15 text-accent shadow-[0_0_20px_rgba(147,197,253,0.14)]"
-                        : "border-white/12 bg-bg1/85 text-white/80 hover:border-white/22 hover:bg-white/8 hover:text-white"
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]"
+                        : "border-[rgba(var(--fg-rgb),0.14)] bg-[var(--surface-deep)] text-[var(--tl)] hover:border-[rgba(var(--fg-rgb),0.28)] hover:text-[var(--fg)]"
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[0.66rem] text-white/75">
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[0.68rem] tabular-nums ${
+                        active
+                          ? "bg-[rgba(0,0,0,0.16)] text-[var(--on-accent)]"
+                          : "bg-[rgba(var(--fg-rgb),0.08)] text-[var(--fg)]"
+                      }`}
+                    >
                       {tab.count}
                     </span>
                   </button>
                 );
               })}
 
-              <div className="ml-auto flex h-[48px] items-center gap-1.5 rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 text-xs text-tl lg:ml-0">
-                <span className="whitespace-nowrap">
-                  <strong className="font-semibold text-white">{visibleRows.length}</strong> /{" "}
+              <div className="ml-auto flex min-h-[44px] items-center rounded-[10px] border border-[rgba(var(--fg-rgb),0.12)] bg-[var(--surface-deep)] px-3.5 text-xs text-[var(--tl)] lg:ml-0">
+                <span className="whitespace-nowrap tabular-nums">
+                  <strong className="font-semibold text-[var(--fg)]">{visibleRows.length}</strong> /{" "}
                   {sectionRows.length}
                 </span>
               </div>
@@ -533,13 +570,22 @@ export default function AdminAccountRequestsPage() {
 
       {/* Toast */}
       {toast && (
-        <div className="req-toast" role="status" aria-live="polite">
+        <div
+          className="req-toast"
+          role="status"
+          aria-live="polite"
+          style={{
+            backgroundColor: "var(--modal-bg)",
+            border: "1px solid rgba(var(--fg-rgb), 0.18)",
+            color: "var(--fg)",
+          }}
+        >
           {toast.tone === "success" ? (
-            <CheckCircle2 className="h-4 w-4" style={{ color: "#48c78e" }} aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4" style={{ color: "var(--accent2)" }} aria-hidden="true" />
           ) : toast.tone === "warn" ? (
-            <AlertTriangle className="h-4 w-4" style={{ color: "#f6b93b" }} aria-hidden="true" />
+            <AlertTriangle className="h-4 w-4" style={{ color: "var(--warn)" }} aria-hidden="true" />
           ) : (
-            <XCircle className="h-4 w-4" style={{ color: "#e05c5c" }} aria-hidden="true" />
+            <XCircle className="h-4 w-4" style={{ color: "var(--danger)" }} aria-hidden="true" />
           )}
           <span>{toast.message}</span>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import {
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   Calendar,
   CheckCircle2,
   CreditCard,
+  History,
   Image as ImageIcon,
   Loader2,
   Printer,
@@ -122,6 +124,9 @@ export function BorrowingFormView({
   const todayLong = useMemo(() => getManilaLongDate(), []);
   const isAdmin = role === "admin";
   const isLibrarian = role === "librarian";
+  const basePrefix = isLibrarian ? "/librarian" : "/admin";
+  const borrowingFormHref = `${basePrefix}/library-cards`;
+  const borrowHistoryHref = `${basePrefix}/records-returns`;
 
   const [tab, setTab] = useState<"member" | "borrower">("member");
 
@@ -261,7 +266,12 @@ export function BorrowingFormView({
     setToast({ id: Date.now(), message, tone });
   }, []);
 
-  const { data: memberData, isLoading: memberLoading } = useSWR<{ users?: PickerMember[] }>(
+  const {
+    data: memberData,
+    error: memberError,
+    isLoading: memberLoading,
+    isValidating: memberValidating,
+  } = useSWR<{ ok?: boolean; users?: PickerMember[]; error?: string }>(
     tab === "member" && debouncedMemberQ.length > 0
       ? `/api/admin/users?role=member&mode=picker&limit=20&q=${encodeURIComponent(debouncedMemberQ)}`
       : null,
@@ -270,6 +280,7 @@ export function BorrowingFormView({
 
   const {
     data: booksData,
+    error: baseBooksError,
     isLoading: baseBooksLoading,
     mutate: mutateBooks,
   } = useSWR<{ rows?: CatalogBook[] }>(
@@ -277,7 +288,11 @@ export function BorrowingFormView({
     swrPrivateConfig
   );
 
-  const { data: liveBooksData, isLoading: liveBooksLoading } = useSWR<{ rows?: CatalogBook[] }>(
+  const {
+    data: liveBooksData,
+    error: liveBooksError,
+    isLoading: liveBooksLoading,
+  } = useSWR<{ rows?: CatalogBook[] }>(
     debouncedBookQ.length > 0
       ? `/api/admin/data?resource=books&pageSize=30&q=${encodeURIComponent(debouncedBookQ)}`
       : null,
@@ -289,6 +304,18 @@ export function BorrowingFormView({
     swrPrivateConfig
   );
 
+  const trimmedMemberQ = memberQuery.trim();
+  const memberSearchPending =
+    trimmedMemberQ.length > 0 &&
+    (trimmedMemberQ !== debouncedMemberQ ||
+      memberLoading ||
+      (memberValidating && !memberData && !memberError));
+  const memberSearchError =
+    memberError instanceof Error
+      ? memberError.message
+      : memberData?.ok === false
+        ? memberData.error || "Failed to search members."
+        : null;
   const memberResults = useMemo(() => memberData?.users ?? [], [memberData?.users]);
   const allBooks = useMemo(() => {
     const byId = new Map<number, CatalogBook>();
@@ -296,7 +323,17 @@ export function BorrowingFormView({
     for (const b of liveBooksData?.rows ?? []) byId.set(b.id, b);
     return Array.from(byId.values());
   }, [booksData?.rows, liveBooksData?.rows]);
-  const booksLoading = baseBooksLoading || liveBooksLoading;
+  const trimmedBookQ = bookQuery.trim().toLowerCase();
+  const booksLoading =
+    (trimmedBookQ.length > 0 && trimmedBookQ !== debouncedBookQ) ||
+    baseBooksLoading ||
+    liveBooksLoading;
+  const booksSearchError =
+    liveBooksError instanceof Error
+      ? liveBooksError.message
+      : baseBooksError instanceof Error && allBooks.length === 0
+        ? baseBooksError.message
+        : null;
 
   const filteredBooks = useMemo(() => {
     if (!debouncedBookQ) return [];
@@ -708,10 +745,39 @@ export function BorrowingFormView({
             </div>
           </div>
           <div className="bf-header-right">
-            <div className="bf-date-display" style={{ fontFamily: "var(--font-mono), monospace", fontSize: "0.85rem", color: "var(--circ-tl)" }}>
+            <nav className="circ-view-switch" aria-label="Borrow management views">
+              <Link href={borrowingFormHref} className="circ-view-switch-link active" aria-current="page">
+                <CreditCard className="h-4 w-4" aria-hidden="true" />
+                <span>Borrowing Form</span>
+              </Link>
+              <Link href={borrowHistoryHref} className="circ-view-switch-link">
+                <History className="h-4 w-4" aria-hidden="true" />
+                <span>Borrow History</span>
+              </Link>
+            </nav>
+            <div className="bf-date-display">
               {todayLong}
             </div>
-            <div className="bf-mode-selector" role="tablist" aria-label="Registration type">
+            <div
+              className="bf-mode-selector"
+              role="tablist"
+              aria-label="Registration type"
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
+                  e.preventDefault();
+                  const next =
+                    e.key === "Home"
+                      ? "member"
+                      : e.key === "End"
+                        ? "borrower"
+                        : tab === "member"
+                          ? "borrower"
+                          : "member";
+                  handleSwitchTab(next);
+                  document.getElementById(next === "member" ? "bf-tab-member" : "bf-tab-borrower")?.focus();
+                }
+              }}
+            >
               <button
                 id="bf-tab-member"
                 type="button"
@@ -749,96 +815,104 @@ export function BorrowingFormView({
               <Search className="h-4 w-4" aria-hidden="true" />
               <span>Find Registered Member</span>
             </div>
-            <div className="bf-search-input-wrapper" ref={memberComboRef}>
-              <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
-              <input
-                type="text"
-                role="combobox"
-                aria-expanded={memberDropOpen && debouncedMemberQ.length > 0}
-                aria-autocomplete="list"
-                aria-controls="bf-member-listbox"
-                aria-activedescendant={
-                  memberDropOpen && memberResults[memberHighlight]
-                    ? `bf-member-opt-${memberResults[memberHighlight].id}`
-                    : undefined
-                }
-                aria-label="Search registered members by name"
-                value={memberQuery}
-                onChange={(e) => {
-                  setMemberQuery(e.target.value);
-                  setMemberDropOpen(true);
-                  setMemberHighlight(0);
-                }}
-                onFocus={() => {
-                  if (memberQuery.trim()) setMemberDropOpen(true);
-                }}
-                onKeyDown={(e) => {
-                  if (!memberDropOpen) return;
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setMemberHighlight((i) => Math.min(memberResults.length - 1, i + 1));
-                  } else if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setMemberHighlight((i) => Math.max(0, i - 1));
-                  } else if (e.key === "Enter" && memberResults[memberHighlight]) {
-                    e.preventDefault();
-                    handleSelectMember(memberResults[memberHighlight]);
-                  } else if (e.key === "Escape") {
-                    setMemberDropOpen(false);
+            <div className="bf-combo" ref={memberComboRef}>
+              <div className="bf-search-input-wrapper">
+                <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
+                <input
+                  type="text"
+                  role="combobox"
+                  aria-expanded={memberDropOpen && trimmedMemberQ.length > 0}
+                  aria-autocomplete="list"
+                  aria-controls="bf-member-listbox"
+                  aria-activedescendant={
+                    memberDropOpen && memberResults[memberHighlight]
+                      ? `bf-member-opt-${memberResults[memberHighlight].id}`
+                      : undefined
                   }
-                }}
-                placeholder="Type first or last name to search…"
-              />
-              {selectedMember && (
-                <button
-                  type="button"
-                  onClick={handleClearMember}
-                  aria-label="Clear selected member"
-                  className="bf-search-clear"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            {memberDropOpen && debouncedMemberQ.length > 0 && (
-              <div id="bf-member-listbox" className="bf-dropdown" role="listbox" aria-label="Member search results">
-                {memberLoading ? (
-                  <div className="bf-dropdown-loading">
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Searching members…</span>
-                  </div>
-                ) : memberResults.length === 0 ? (
-                  <div className="bf-dropdown-empty">
-                    <User className="h-5 w-5" aria-hidden="true" />
-                    <span>No members found matching that name</span>
-                  </div>
-                ) : (
-                  memberResults.map((m, idx) => (
-                    <button
-                      key={m.id}
-                      id={`bf-member-opt-${m.id}`}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === memberHighlight}
-                      className={`bf-dropdown-item ${idx === memberHighlight ? "highlighted" : ""}`}
-                      onClick={() => handleSelectMember(m)}
-                    >
-                      <div className="bf-dropdown-item-main">
-                        <div className="bf-dropdown-item-name">{m.fullname}</div>
-                        <div className="bf-dropdown-item-meta">
-                          {m.library_card_number
-                            ? `Card ${m.library_card_number}`
-                            : `Member ID #${m.id}`}
-                          <span className={`bf-status-dot ${m.is_active === false ? "inactive" : "active"}`} />
-                          {m.is_active === false ? "Inactive" : "Active"}
-                        </div>
-                      </div>
-                    </button>
-                  ))
+                  aria-label="Search registered members by name"
+                  value={memberQuery}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setMemberQuery(nextVal);
+                    setMemberDropOpen(nextVal.trim().length > 0);
+                    setMemberHighlight(0);
+                  }}
+                  onFocus={() => {
+                    if (memberQuery.trim().length > 0) setMemberDropOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (!memberDropOpen) return;
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setMemberHighlight((i) => Math.min(Math.max(0, memberResults.length - 1), i + 1));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setMemberHighlight((i) => Math.max(0, i - 1));
+                    } else if (e.key === "Enter" && memberResults[memberHighlight]) {
+                      e.preventDefault();
+                      handleSelectMember(memberResults[memberHighlight]);
+                    } else if (e.key === "Escape") {
+                      setMemberDropOpen(false);
+                    }
+                  }}
+                  placeholder="Type first or last name to search…"
+                />
+                {(selectedMember || memberQuery) && (
+                  <button
+                    type="button"
+                    onClick={handleClearMember}
+                    aria-label="Clear selected member"
+                    className="bf-search-clear"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 )}
               </div>
-            )}
+
+              {memberDropOpen && trimmedMemberQ.length > 0 && (
+                <div id="bf-member-listbox" className="bf-dropdown" role="listbox" aria-label="Member search results">
+                  {memberSearchPending ? (
+                    <div className="bf-dropdown-loading">
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Searching members…</span>
+                    </div>
+                  ) : memberSearchError ? (
+                    <div className="bf-dropdown-error" role="alert">
+                      <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                      <span>{memberSearchError}</span>
+                    </div>
+                  ) : memberResults.length === 0 ? (
+                    <div className="bf-dropdown-empty">
+                      <User className="h-5 w-5" aria-hidden="true" />
+                      <span>No members found matching &ldquo;{debouncedMemberQ}&rdquo;</span>
+                    </div>
+                  ) : (
+                    memberResults.map((m, idx) => (
+                      <button
+                        key={m.id}
+                        id={`bf-member-opt-${m.id}`}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === memberHighlight}
+                        className={`bf-dropdown-item ${idx === memberHighlight ? "highlighted" : ""}`}
+                        onClick={() => handleSelectMember(m)}
+                      >
+                        <div className="bf-dropdown-item-main">
+                          <div className="bf-dropdown-item-name">{m.fullname}</div>
+                          <div className="bf-dropdown-item-meta">
+                            {m.library_card_number
+                              ? `Card ${m.library_card_number}`
+                              : `Member ID #${m.id}`}
+                            <span className={`bf-status-dot ${m.is_active === false ? "inactive" : "active"}`} />
+                            {m.is_active === false ? "Inactive" : "Active"}
+                          </div>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
 
             {selectedMember && (
               <div className={`bf-member-selected ${memberBlockedReason ? "blocked" : ""}`}>
@@ -919,7 +993,7 @@ export function BorrowingFormView({
                 {receipt.books.map((item, idx) => (
                   <li key={`${item.bookId}-${item.accessionNumber ?? idx}`}>
                     <strong>#{item.bookId} · {item.title}</strong> ({item.author}) — ×{item.quantity}
-                    {item.accessionNumber ? ` · Copy {item.accessionNumber}` : ""}
+                    {item.accessionNumber ? ` · Copy ${item.accessionNumber}` : ""}
                   </li>
                 ))}
               </ul>
@@ -1077,7 +1151,7 @@ export function BorrowingFormView({
             </aside>
 
             {/* RIGHT COLUMN */}
-            <main className="bf-main" role="main">
+            <div className="bf-main">
               {/* Books Section */}
               <section className="bf-section" aria-labelledby="books-heading">
                 <div className="bf-section-header">
@@ -1088,150 +1162,159 @@ export function BorrowingFormView({
                   <p className="bf-section-desc">Search by Book ID (#), title, author, ISBN, or scan accession/barcode (<kbd>⌘K</kbd>)</p>
                 </div>
 
-                <div className="bf-book-search" ref={bookComboRef}>
-                  <div className="bf-search-input-wrapper bf-book-search-wrapper">
-                    <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
-                    <input
-                      ref={bookInputRef}
-                      type="text"
-                      role="combobox"
-                      aria-expanded={bookDropOpen && debouncedBookQ.length > 0}
-                      aria-autocomplete="list"
-                      aria-controls="bf-book-listbox"
-                      aria-activedescendant={
-                        bookDropOpen && filteredBooks[bookHighlight]
-                          ? `bf-book-opt-${filteredBooks[bookHighlight].id}`
-                          : undefined
-                      }
-                      aria-label="Search books by ID, title, author, ISBN, or accession number"
-                      value={bookQuery}
-                      onChange={(e) => {
-                        setBookQuery(e.target.value);
-                        setBookDropOpen(true);
-                        setBookHighlight(0);
-                      }}
-                      onFocus={() => {
-                        if (bookQuery.trim()) setBookDropOpen(true);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          const rawQ = bookQuery.trim().toLowerCase();
-                          for (const b of allBooks) {
-                            const matchedCopy = (b.copies ?? []).find(
-                              (cp) =>
-                                (cp.accession_number || "").toLowerCase() === rawQ &&
-                                isBorrowableCopy(cp)
-                            );
-                            if (matchedCopy) {
-                              handleAddBook(b, matchedCopy);
-                              return;
-                            }
-                          }
-                          const cleanIdQ = rawQ.replace(/^#/, "");
-                          const exactBook = allBooks.find(
-                            (b) =>
-                              getAvailableCopyCount(b) > 0 &&
-                              ((b.catalog_code || "").toLowerCase() === rawQ ||
-                                (/^\d+$/.test(cleanIdQ) && String(b.id) === cleanIdQ))
-                          );
-                          if (exactBook) {
-                            handleAddBook(exactBook);
-                            return;
-                          }
-                          const cleanIsbnQ = rawQ.replace(/[-\s]/g, "");
-                          if (cleanIsbnQ.length >= 10) {
-                            const isbnMatchesList = allBooks.filter((b) => {
-                              if (getAvailableCopyCount(b) <= 0) return false;
-                              const bIsbn = (b.isbn || "").trim().toLowerCase();
-                              const bIsbnClean = bIsbn.replace(/[-\s]/g, "");
-                              return bIsbn === rawQ || (bIsbnClean.length > 0 && bIsbnClean === cleanIsbnQ);
-                            });
-                            if (isbnMatchesList.length === 1) {
-                              handleAddBook(isbnMatchesList[0]);
-                              return;
-                            }
-                            if (isbnMatchesList.length > 1) {
-                              setDebouncedBookQ(rawQ);
-                              setBookDropOpen(true);
-                              setBookHighlight(0);
-                              showToast(
-                                "Multiple titles share this ISBN — select the exact Book #ID from the list.",
-                                "info"
-                              );
-                              return;
-                            }
-                          }
-                          const picked = filteredBooks[bookHighlight];
-                          if (picked && getAvailableCopyCount(picked) > 0) {
-                            handleAddBook(picked);
-                          }
-                        } else if (e.key === "ArrowDown" && bookDropOpen) {
-                          e.preventDefault();
-                          setBookHighlight((i) => Math.min(filteredBooks.length - 1, i + 1));
-                        } else if (e.key === "ArrowUp" && bookDropOpen) {
-                          e.preventDefault();
-                          setBookHighlight((i) => Math.max(0, i - 1));
-                        } else if (e.key === "Escape") {
-                          setBookDropOpen(false);
+                <div className="bf-book-search">
+                  <div className="bf-combo" ref={bookComboRef}>
+                    <div className="bf-search-input-wrapper bf-book-search-wrapper">
+                      <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
+                      <input
+                        ref={bookInputRef}
+                        type="text"
+                        role="combobox"
+                        aria-expanded={bookDropOpen && trimmedBookQ.length > 0}
+                        aria-autocomplete="list"
+                        aria-controls="bf-book-listbox"
+                        aria-activedescendant={
+                          bookDropOpen && filteredBooks[bookHighlight]
+                            ? `bf-book-opt-${filteredBooks[bookHighlight].id}`
+                            : undefined
                         }
-                      }}
-                      placeholder="Search Book ID (#), title, author, ISBN, or accession… (<kbd>⌘K</kbd>)"
-                      className="bf-input bf-search-input"
-                    />
-                    <span className={`bf-search-count ${limitExceeded ? "warning" : ""}`}>
-                      {selectedTotalQty} / {maxAddable}
-                    </span>
-                  </div>
-
-                  {bookDropOpen && debouncedBookQ.length > 0 && (
-                    <div id="bf-book-listbox" className="bf-dropdown bf-book-dropdown" role="listbox" aria-label="Book search results">
-                      {booksLoading ? (
-                        <div className="bf-dropdown-loading">
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                          <span>Searching books…</span>
-                        </div>
-                      ) : filteredBooks.length === 0 ? (
-                        <div className="bf-dropdown-empty">
-                          <BookOpen className="h-5 w-5" aria-hidden="true" />
-                          <span>No books match your search</span>
-                        </div>
-                      ) : (
-                        filteredBooks.map((b, idx) => {
-                          const avail = getAvailableCopyCount(b);
-                          const outOfStock = avail <= 0;
-                          const sampleAccessions = (b.copies ?? [])
-                            .filter((cp) => String(cp.circulation_status ?? "Available") === "Available" && cp.accession_number)
-                            .slice(0, 2)
-                            .map((cp) => cp.accession_number)
-                            .join(", ");
-                          return (
-                            <button
-                              key={b.id}
-                              type="button"
-                              role="option"
-                              aria-selected={idx === bookHighlight}
-                              disabled={outOfStock}
-                              className={`bf-dropdown-item bf-book-dropdown-item ${idx === bookHighlight ? "highlighted" : ""} ${outOfStock ? "out-of-stock" : ""}`}
-                              onClick={() => handleAddBook(b)}
-                            >
-                              <div className="bf-book-dropdown-info">
-                                <div className="bf-book-dropdown-title">{b.title}</div>
-                                <div className="bf-book-dropdown-meta">
-                                  Book ID #{b.id} · {b.author}
-                                  {b.isbn ? ` · ISBN: ${b.isbn}` : ""}
-                                  {sampleAccessions ? ` · Copy: ${sampleAccessions}` : ""}
-                                </div>
-                              </div>
-                              <span className={`bf-book-dropdown-status ${outOfStock ? "out" : "in"}`}>
-                                {outOfStock ? "Out of stock" : `${avail} available`}
-                              </span>
-                            </button>
-                          );
-                        })
-                      )}
+                        aria-label="Search books by ID, title, author, ISBN, or accession number"
+                        value={bookQuery}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          setBookQuery(nextVal);
+                          setBookDropOpen(nextVal.trim().length > 0);
+                          setBookHighlight(0);
+                        }}
+                        onFocus={() => {
+                          if (bookQuery.trim().length > 0) setBookDropOpen(true);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            const rawQ = bookQuery.trim().toLowerCase();
+                            for (const b of allBooks) {
+                              const matchedCopy = (b.copies ?? []).find(
+                                (cp) =>
+                                  (cp.accession_number || "").toLowerCase() === rawQ &&
+                                  isBorrowableCopy(cp)
+                              );
+                              if (matchedCopy) {
+                                handleAddBook(b, matchedCopy);
+                                return;
+                              }
+                            }
+                            const cleanIdQ = rawQ.replace(/^#/, "");
+                            const exactBook = allBooks.find(
+                              (b) =>
+                                getAvailableCopyCount(b) > 0 &&
+                                ((b.catalog_code || "").toLowerCase() === rawQ ||
+                                  (/^\d+$/.test(cleanIdQ) && String(b.id) === cleanIdQ))
+                            );
+                            if (exactBook) {
+                              handleAddBook(exactBook);
+                              return;
+                            }
+                            const cleanIsbnQ = rawQ.replace(/[-\s]/g, "");
+                            if (cleanIsbnQ.length >= 10) {
+                              const isbnMatchesList = allBooks.filter((b) => {
+                                if (getAvailableCopyCount(b) <= 0) return false;
+                                const bIsbn = (b.isbn || "").trim().toLowerCase();
+                                const bIsbnClean = bIsbn.replace(/[-\s]/g, "");
+                                return bIsbn === rawQ || (bIsbnClean.length > 0 && bIsbnClean === cleanIsbnQ);
+                              });
+                              if (isbnMatchesList.length === 1) {
+                                handleAddBook(isbnMatchesList[0]);
+                                return;
+                              }
+                              if (isbnMatchesList.length > 1) {
+                                setDebouncedBookQ(rawQ);
+                                setBookDropOpen(true);
+                                setBookHighlight(0);
+                                showToast(
+                                  "Multiple titles share this ISBN — select the exact Book #ID from the list.",
+                                  "info"
+                                );
+                                return;
+                              }
+                            }
+                            const picked = filteredBooks[bookHighlight];
+                            if (picked && getAvailableCopyCount(picked) > 0) {
+                              handleAddBook(picked);
+                            }
+                          } else if (e.key === "ArrowDown" && bookDropOpen) {
+                            e.preventDefault();
+                            setBookHighlight((i) => Math.min(Math.max(0, filteredBooks.length - 1), i + 1));
+                          } else if (e.key === "ArrowUp" && bookDropOpen) {
+                            e.preventDefault();
+                            setBookHighlight((i) => Math.max(0, i - 1));
+                          } else if (e.key === "Escape") {
+                            setBookDropOpen(false);
+                          }
+                        }}
+                        placeholder="Search Book ID (#), title, author, ISBN, or accession… (⌘K)"
+                        className="bf-input bf-search-input"
+                      />
+                      <span className={`bf-search-count ${limitExceeded ? "warning" : ""}`}>
+                        {selectedTotalQty} / {maxAddable}
+                      </span>
                     </div>
-                  )}
+
+                    {bookDropOpen && trimmedBookQ.length > 0 && (
+                      <div id="bf-book-listbox" className="bf-dropdown bf-book-dropdown" role="listbox" aria-label="Book search results">
+                        {booksLoading ? (
+                          <div className="bf-dropdown-loading">
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            <span>Searching books…</span>
+                          </div>
+                        ) : booksSearchError ? (
+                          <div className="bf-dropdown-error" role="alert">
+                            <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                            <span>{booksSearchError}</span>
+                          </div>
+                        ) : filteredBooks.length === 0 ? (
+                          <div className="bf-dropdown-empty">
+                            <BookOpen className="h-5 w-5" aria-hidden="true" />
+                            <span>No books match your search</span>
+                          </div>
+                        ) : (
+                          filteredBooks.map((b, idx) => {
+                            const avail = getAvailableCopyCount(b);
+                            const outOfStock = avail <= 0;
+                            const sampleAccessions = (b.copies ?? [])
+                              .filter((cp) => String(cp.circulation_status ?? "Available") === "Available" && cp.accession_number)
+                              .slice(0, 2)
+                              .map((cp) => cp.accession_number)
+                              .join(", ");
+                            return (
+                              <button
+                                key={b.id}
+                                id={`bf-book-opt-${b.id}`}
+                                type="button"
+                                role="option"
+                                aria-selected={idx === bookHighlight}
+                                disabled={outOfStock}
+                                className={`bf-dropdown-item bf-book-dropdown-item ${idx === bookHighlight ? "highlighted" : ""} ${outOfStock ? "out-of-stock" : ""}`}
+                                onClick={() => handleAddBook(b)}
+                              >
+                                <div className="bf-book-dropdown-info">
+                                  <div className="bf-book-dropdown-title">{b.title}</div>
+                                  <div className="bf-book-dropdown-meta">
+                                    Book ID #{b.id} · {b.author}
+                                    {b.isbn ? ` · ISBN: ${b.isbn}` : ""}
+                                    {sampleAccessions ? ` · Copy: ${sampleAccessions}` : ""}
+                                  </div>
+                                </div>
+                                <span className={`bf-book-dropdown-status ${outOfStock ? "out" : "in"}`}>
+                                  {outOfStock ? "Out of stock" : `${avail} available`}
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                 {selectedBooks.length > 0 && (
                   <div className="bf-selected-books" aria-live="polite">
@@ -1429,7 +1512,7 @@ export function BorrowingFormView({
                   </div>
                 </div>
               </section>
-            </main>
+            </div>
           </div>
 
           {/* Form Actions */}

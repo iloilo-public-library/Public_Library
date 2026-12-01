@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import useSWR from "swr";
 import {
@@ -15,6 +16,7 @@ import {
   CreditCard,
   Download,
   Eye,
+  History,
   Pencil,
   Printer,
   RotateCw,
@@ -298,6 +300,9 @@ export function BorrowHistoryView({
 }: BorrowHistoryViewProps = {}) {
   const todayISO = useMemo(() => getManilaTodayISO(), []);
   const isLibrarian = role === "librarian";
+  const basePrefix = isLibrarian ? "/librarian" : "/admin";
+  const borrowingFormHref = `${basePrefix}/library-cards`;
+  const borrowHistoryHref = `${basePrefix}/records-returns`;
 
   // Hard RBAC guards matching backend rules
   const effectiveCanMarkLost = canMarkLost ?? true;
@@ -753,7 +758,7 @@ export function BorrowHistoryView({
         <header className="circ-phdr">
           <div className="circ-phdr-left">
             <div className="circ-phdr-icon">
-              <CreditCard className="h-6 w-6" aria-hidden="true" />
+              <History className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
               <h1>Records &amp; Returns</h1>
@@ -761,12 +766,25 @@ export function BorrowHistoryView({
             </div>
           </div>
 
-          {canExport && (
-            <button type="button" className="circ-btn export" disabled={exporting} onClick={handleExportCSV}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {exporting ? "Exporting…" : "Export CSV"}
-            </button>
-          )}
+          <div className="circ-phdr-actions">
+            <nav className="circ-view-switch" aria-label="Borrow management views">
+              <Link href={borrowingFormHref} className="circ-view-switch-link">
+                <CreditCard className="h-4 w-4" aria-hidden="true" />
+                <span>Borrowing Form</span>
+              </Link>
+              <Link href={borrowHistoryHref} className="circ-view-switch-link active" aria-current="page">
+                <History className="h-4 w-4" aria-hidden="true" />
+                <span>Borrow History</span>
+              </Link>
+            </nav>
+
+            {canExport && (
+              <button type="button" className="circ-btn export" disabled={exporting} onClick={handleExportCSV}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                {exporting ? "Exporting…" : "Export CSV"}
+              </button>
+            )}
+          </div>
         </header>
 
         {/* 4 Stat Cards */}
@@ -928,12 +946,11 @@ export function BorrowHistoryView({
           >
 
           {/* Search & Server Filters Toolbar */}
-          <div className="p-4 border-b border-white/8 space-y-2.5">
+          <div className="border-b border-[var(--circ-border)] p-4 space-y-2.5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-              <div className="group relative flex-1">
-                <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent/20 via-accent2/10 to-accent/20 opacity-0 blur transition duration-300 group-focus-within:opacity-100" />
-                <div className="relative flex h-[48px] items-center rounded-2xl border border-white/12 bg-bg1/90 px-4 shadow-[0_8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-all duration-200 focus-within:border-accent/50 focus-within:bg-bg1">
-                  <Search className="h-4.5 w-4.5 shrink-0 text-accent/80" aria-hidden="true" />
+              <div className="relative flex-1">
+                <div className="relative flex h-[46px] items-center rounded-xl border border-[var(--circ-border)] bg-[var(--circ-input-bg)] px-3.5 transition-colors duration-150 focus-within:border-[var(--circ-accent)]">
+                  <Search className="h-4 w-4 shrink-0 text-[var(--circ-accent)]" aria-hidden="true" />
                   <input
                     ref={searchInputRef}
                     type="text"
@@ -945,19 +962,19 @@ export function BorrowHistoryView({
                         : "Search borrower name, returned book title, or ISBN… (⌘K)"
                     }
                     aria-label="Search records"
-                    className="w-full bg-transparent py-2 pl-3 pr-3 text-[0.9rem] text-white placeholder:text-white/38 focus:outline-none"
+                    className="w-full bg-transparent py-2 pl-3 pr-3 text-[0.9rem] text-[var(--circ-text)] placeholder:text-[var(--circ-muted)] focus:outline-none"
                   />
                   {searchInput ? (
                     <button
                       type="button"
                       onClick={() => setSearchInput("")}
                       aria-label="Clear search"
-                      className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/8 text-white/60 transition hover:bg-white/15 hover:text-white"
+                      className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--circ-surface)] text-[var(--circ-muted)] transition hover:bg-[var(--circ-card-hover)] hover:text-[var(--circ-text)]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   ) : (
-                    <kbd className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[0.68rem] font-medium text-white/45 sm:inline-flex">
+                    <kbd className="hidden shrink-0 items-center gap-1 rounded-md border border-[var(--circ-border)] bg-[var(--circ-surface)] px-2 py-0.5 font-mono text-[0.68rem] font-medium text-[var(--circ-muted)] sm:inline-flex">
                       <span>⌘K</span>
                     </kbd>
                   )}
@@ -988,12 +1005,12 @@ export function BorrowHistoryView({
                             setTypeFilter(f.key);
                             setPage(1);
                           }}
-                          className={`inline-flex h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all ${
+                          className={`inline-flex h-[40px] cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-xs font-semibold transition-colors ${
                             active
                               ? f.key === "overdue" || f.key === "lost"
-                                ? "border-danger/45 bg-danger/15 text-danger"
-                                : "border-accent/45 bg-accent/15 text-accent"
-                              : "border-white/12 bg-bg1/85 text-white/80 hover:border-white/22 hover:bg-white/8 hover:text-white"
+                                ? "border-[rgba(var(--danger-rgb),0.45)] bg-[rgba(var(--danger-rgb),0.14)] text-[var(--circ-danger)]"
+                                : "border-[var(--circ-accent)] bg-[var(--circ-accent)] text-[var(--on-accent)]"
+                              : "border-[var(--circ-border)] bg-[var(--circ-surface)] text-[var(--circ-muted)] hover:border-[var(--circ-accent)] hover:bg-[var(--circ-card-hover)] hover:text-[var(--circ-text)]"
                           }`}
                         >
                           {f.label}
@@ -1012,9 +1029,9 @@ export function BorrowHistoryView({
                       setPage(1);
                     }}
                     aria-label="Filter from date"
-                    className="h-[42px] rounded-xl border border-white/12 bg-bg1/85 px-3 text-xs font-medium text-white focus:border-accent/50 focus:outline-none"
+                    className="h-[40px] rounded-[10px] border border-[var(--circ-border)] bg-[var(--circ-input-bg)] px-3 text-xs font-medium text-[var(--circ-text)] focus:border-[var(--circ-accent)] focus:outline-none"
                   />
-                  <span className="text-xs text-tl/60">to</span>
+                  <span className="text-xs text-[var(--circ-muted)]">to</span>
                   <input
                     type="date"
                     value={dateTo}
@@ -1023,13 +1040,13 @@ export function BorrowHistoryView({
                       setPage(1);
                     }}
                     aria-label="Filter to date"
-                    className="h-[42px] rounded-xl border border-white/12 bg-bg1/85 px-3 text-xs font-medium text-white focus:border-accent/50 focus:outline-none"
+                    className="h-[40px] rounded-[10px] border border-[var(--circ-border)] bg-[var(--circ-input-bg)] px-3 text-xs font-medium text-[var(--circ-text)] focus:border-[var(--circ-accent)] focus:outline-none"
                   />
                 </div>
 
-                <div className="ml-auto flex h-[42px] items-center gap-1.5 rounded-xl border border-white/8 bg-white/[0.03] px-3.5 text-xs text-tl lg:ml-0">
+                <div className="ml-auto flex h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--circ-border)] bg-[var(--circ-surface)] px-3.5 text-xs text-[var(--circ-muted)] lg:ml-0">
                   <span className="whitespace-nowrap">
-                    <strong className="font-semibold text-white">{activeTotal}</strong>{" "}
+                    <strong className="font-semibold text-[var(--circ-text)]">{activeTotal}</strong>{" "}
                     {activeTab === "all" ? "record" : "return"}
                     {activeTotal === 1 ? "" : "s"}
                   </span>

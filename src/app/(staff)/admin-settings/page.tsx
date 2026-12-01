@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -37,6 +38,7 @@ import {
   type PersonalSubTab,
   type SectionId,
 } from "@/components/admin-settings/types";
+import "@/components/admin/admin-system.css";
 import "@/components/admin-settings/admin-settings.css";
 
 interface SearchSettingItem {
@@ -432,8 +434,37 @@ export default function AdminSettingsPage() {
       })
     : "—";
 
+  const themeVars = {
+    "--as-page-bg": "var(--bg1)",
+    "--as-sidebar-bg": "var(--sb-bg)",
+    "--as-topbar-bg": "var(--topbar-bg)",
+    "--as-card-bg": "var(--adm-surface)",
+    "--as-card-subtle": "var(--adm-surface-subtle)",
+    "--as-stat-bg": "var(--adm-surface-subtle)",
+    "--as-input-bg": "var(--adm-input-bg)",
+    "--as-border": "var(--adm-border)",
+    "--as-border-subtle": "var(--adm-border)",
+    "--as-text-primary": "var(--adm-text)",
+    "--as-text-secondary": "var(--adm-text-secondary)",
+    "--as-text-muted": "var(--adm-text-muted)",
+    "--as-text-faint": "var(--adm-text-muted)",
+    "--as-hover-bg": "var(--adm-surface-hover)",
+    "--as-active-bg": "var(--adm-accent-tint)",
+    "--as-tab-track": "var(--adm-surface-subtle)",
+    "--as-toggle-off": "var(--adm-border-strong)",
+    "--as-gold-bg": "var(--adm-warn-tint)",
+    "--as-gold-border": "rgba(var(--warn-rgb), 0.42)",
+    "--as-gold-text": "var(--adm-warn)",
+    "--as-hm-l0": "rgba(var(--fg-rgb), 0.08)",
+    "--as-bar-track": "var(--adm-surface-subtle)",
+    background: "linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%)",
+  } as CSSProperties;
+
   return (
-    <div className="admin-settings-page flex w-full overflow-x-hidden">
+    <div
+      className="admin-settings-page adm-shell flex w-full overflow-x-hidden"
+      style={themeVars}
+    >
       {/* Left Sidebar (fixed 280px on desktop, slide-in drawer under 1024px) */}
       <SettingsSidebar
         activeSection={activeSection}
@@ -454,7 +485,7 @@ export default function AdminSettingsPage() {
       >
         {/* Sticky Topbar */}
         <header
-          className="sticky top-0 z-[100] flex h-[60px] shrink-0 items-center justify-between gap-3 px-5 backdrop-blur-md lg:px-9"
+          className="sticky top-0 z-[100] flex h-[60px] shrink-0 items-center justify-between gap-3 px-5 lg:px-9"
           style={{
             backgroundColor: "var(--as-topbar-bg)",
             borderBottom: "1px solid var(--as-border)",
@@ -465,7 +496,7 @@ export default function AdminSettingsPage() {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open settings menu"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition cursor-pointer lg:hidden"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] transition cursor-pointer lg:hidden"
               style={{
                 border: "1px solid var(--as-border)",
                 color: "var(--as-text-primary)",
@@ -476,7 +507,7 @@ export default function AdminSettingsPage() {
             <div className="flex items-center gap-2.5 text-[1rem] font-bold tracking-[-0.02em]">
               <Settings
                 className="h-[18px] w-[18px] shrink-0"
-                style={{ color: "var(--accent)" }}
+                style={{ color: "var(--adm-accent)" }}
                 aria-hidden="true"
               />
               <span>Settings</span>
@@ -487,12 +518,9 @@ export default function AdminSettingsPage() {
             type="button"
             disabled={!hasUnsavedChanges || savingProfile || savingAppearance}
             onClick={() => void handleSaveAll()}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[0.78rem] font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
-            style={{
-              backgroundColor: "rgba(var(--accent-rgb), 0.12)",
-              border: "1px solid rgba(var(--accent-rgb), 0.24)",
-              color: "var(--accent)",
-            }}
+            className={`adm-btn adm-btn--sm min-h-[44px] shrink-0 ${
+              hasUnsavedChanges ? "adm-btn--primary" : "adm-btn--secondary"
+            }`}
           >
             {savingProfile || savingAppearance ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -518,12 +546,7 @@ export default function AdminSettingsPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Find a setting"
               placeholder="Find a setting… (e.g. password, theme)"
-              className="min-h-[46px] w-full rounded-[12px] py-3 pl-[42px] pr-10 text-[0.92rem]"
-              style={{
-                backgroundColor: "var(--as-input-bg)",
-                border: "1px solid var(--as-border)",
-                color: "var(--as-text-primary)",
-              }}
+              className="adm-input min-h-[46px] rounded-[12px] py-3 pl-[42px] pr-10 text-[0.92rem]"
             />
             {searchQuery && (
               <button
@@ -541,8 +564,8 @@ export default function AdminSettingsPage() {
               <div
                 className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-[12px] shadow-xl"
                 style={{
-                  backgroundColor: "var(--as-card-bg)",
-                  border: "1px solid var(--as-border)",
+                  backgroundColor: "var(--modal-bg)",
+                  border: "1px solid var(--adm-border-strong)",
                 }}
               >
                 {searchResults.length === 0 ? (
@@ -562,7 +585,7 @@ export default function AdminSettingsPage() {
                         if (item.personalTab) setPersonalTab(item.personalTab);
                         setSearchQuery("");
                       }}
-                      className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left text-[0.84rem] transition cursor-pointer hover:bg-white/[0.04]"
+                      className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left text-[0.84rem] transition cursor-pointer hover:bg-[var(--adm-surface-hover)]"
                       style={{
                         borderBottom: "1px solid var(--as-border-subtle)",
                         color: "var(--as-text-primary)",
@@ -653,10 +676,10 @@ export default function AdminSettingsPage() {
           aria-labelledby="unsaved-modal-title"
         >
           <div
-            className="w-full max-w-[400px] rounded-[16px] p-5 shadow-2xl"
+            className="w-full max-w-[400px] rounded-[12px] p-5 shadow-2xl"
             style={{
-              backgroundColor: "var(--as-card-bg)",
-              border: "1px solid var(--as-border)",
+              backgroundColor: "var(--modal-bg)",
+              border: "1px solid var(--adm-border-strong)",
             }}
           >
             <h3
@@ -676,23 +699,14 @@ export default function AdminSettingsPage() {
               <button
                 type="button"
                 onClick={() => setPendingLeaveHref(null)}
-                className="min-h-[44px] rounded-lg px-4 py-2 text-[0.8rem] font-semibold cursor-pointer"
-                style={{
-                  border: "1px solid var(--as-border)",
-                  color: "var(--as-text-primary)",
-                }}
+                className="adm-btn adm-btn--secondary min-h-[44px]"
               >
                 Stay
               </button>
               <button
                 type="button"
                 onClick={confirmLeave}
-                className="min-h-[44px] rounded-lg px-4 py-2 text-[0.8rem] font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: "rgba(var(--danger-rgb), 0.16)",
-                  border: "1px solid rgba(var(--danger-rgb), 0.35)",
-                  color: "var(--danger)",
-                }}
+                className="adm-btn adm-btn--danger min-h-[44px]"
               >
                 Leave without saving
               </button>
@@ -710,24 +724,24 @@ export default function AdminSettingsPage() {
           {toasts.map((t) => (
             <div
               key={t.id}
-              className="flex items-center gap-2.5 rounded-[10px] px-4 py-2.5 text-[0.82rem] shadow-lg"
+              className="flex items-center gap-2.5 rounded-[12px] px-4 py-2.5 text-[0.82rem] shadow-lg"
               style={{
-                backgroundColor: "var(--as-card-bg)",
-                border: "1px solid var(--as-border)",
-                borderLeft: `3px solid ${t.ok ? "var(--accent2)" : "var(--danger)"}`,
+                backgroundColor: "var(--modal-bg)",
+                border: "1px solid var(--adm-border-strong)",
+                borderLeft: `3px solid ${t.ok ? "var(--adm-success)" : "var(--adm-danger)"}`,
                 color: "var(--as-text-primary)",
               }}
             >
               {t.ok ? (
                 <CheckCircle2
                   className="h-4 w-4 shrink-0"
-                  style={{ color: "var(--accent2)" }}
+                  style={{ color: "var(--adm-success)" }}
                   aria-hidden="true"
                 />
               ) : (
                 <AlertCircle
                   className="h-4 w-4 shrink-0"
-                  style={{ color: "var(--danger)" }}
+                  style={{ color: "var(--adm-danger)" }}
                   aria-hidden="true"
                 />
               )}

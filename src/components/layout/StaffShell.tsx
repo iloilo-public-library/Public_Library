@@ -6,6 +6,7 @@ import { StaffSidebar } from "@/components/layout/StaffSidebar";
 import { AdminFooter } from "@/components/layout/AdminFooter";
 import { LibrarianFooter } from "@/components/layout/LibrarianFooter";
 import { cn } from "@/lib/utils";
+import "@/components/admin/admin-system.css";
 
 interface StaffShellProps {
   title: string;
@@ -19,7 +20,7 @@ export function StaffShell({ role = "admin", children }: StaffShellProps) {
   const isAdmin = role === "admin";
 
   return (
-    <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
+    <div className="adm-shell flex min-h-[100dvh] flex-col overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[1300] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-on-accent focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-white"

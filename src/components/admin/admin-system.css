@@ -1,0 +1,924 @@
+/* ============================================================================
+   ICPL INSTITUTIONAL CIVIC DESIGN SYSTEM (ADM)
+   Unified 12px-radius modular card system for all Admin & Staff surfaces.
+   WCAG 2.1 AA compliant across all 6 themes:
+   default, dark, light, cobalt, riso, clay.
+   Zero neon glows, zero AI-slop gradients.
+   ============================================================================ */
+
+:root,
+html[data-theme="default"] {
+  --adm-radius: 12px;
+  --adm-radius-sm: 8px;
+  --adm-radius-lg: 14px;
+  --adm-transition: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  --adm-surface: rgba(255, 255, 255, 0.055);
+  --adm-surface-hover: rgba(255, 255, 255, 0.085);
+  --adm-surface-raised: #223344;
+  --adm-surface-subtle: rgba(255, 255, 255, 0.035);
+  --adm-input-bg: rgba(18, 30, 43, 0.78);
+
+  --adm-border: rgba(255, 255, 255, 0.11);
+  --adm-border-strong: rgba(255, 255, 255, 0.22);
+
+  --adm-text: var(--fg);
+  --adm-text-secondary: var(--tl);
+  --adm-text-muted: rgba(218, 232, 245, 0.78);
+
+  --adm-accent: #9fc1e1;
+  --adm-on-accent: #0d1a24;
+  --adm-accent-tint: rgba(159, 193, 225, 0.14);
+
+  --adm-success: #5dd4a0;
+  --adm-success-tint: rgba(72, 199, 142, 0.14);
+
+  --adm-warn: #ffb443;
+  --adm-warn-tint: rgba(255, 152, 0, 0.14);
+
+  --adm-danger: #ff7b7b;
+  --adm-danger-tint: rgba(255, 99, 99, 0.14);
+
+  --adm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --adm-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  --adm-shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
+html[data-theme="dark"] {
+  --adm-surface: rgba(255, 255, 255, 0.045);
+  --adm-surface-hover: rgba(255, 255, 255, 0.075);
+  --adm-surface-raised: #161c24;
+  --adm-surface-subtle: rgba(255, 255, 255, 0.03);
+  --adm-input-bg: rgba(9, 13, 18, 0.84);
+
+  --adm-border: rgba(255, 255, 255, 0.1);
+  --adm-border-strong: rgba(255, 255, 255, 0.2);
+
+  --adm-text: var(--fg);
+  --adm-text-secondary: var(--tl);
+  --adm-text-muted: rgba(201, 214, 227, 0.78);
+
+  --adm-accent: #9fc1e1;
+  --adm-on-accent: #0d1117;
+  --adm-accent-tint: rgba(159, 193, 225, 0.14);
+
+  --adm-success: #5dd4a0;
+  --adm-success-tint: rgba(72, 199, 142, 0.14);
+
+  --adm-warn: #ffb443;
+  --adm-warn-tint: rgba(255, 152, 0, 0.14);
+
+  --adm-danger: #ff7b7b;
+  --adm-danger-tint: rgba(255, 99, 99, 0.14);
+
+  --adm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --adm-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  --adm-shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+:is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) {
+  --adm-surface: var(--card-b);
+  --adm-surface-hover: #ffffff;
+  --adm-surface-raised: #ffffff;
+  --adm-surface-subtle: rgba(var(--fg-rgb), 0.04);
+  --adm-input-bg: rgba(255, 255, 255, 0.92);
+
+  --adm-border: rgba(var(--fg-rgb), 0.14);
+  --adm-border-strong: rgba(var(--fg-rgb), 0.25);
+
+  --adm-text: var(--fg);
+  --adm-text-secondary: var(--tl);
+  --adm-text-muted: rgba(var(--fg-rgb), 0.76);
+
+  --adm-accent: var(--accent);
+  --adm-on-accent: var(--on-accent);
+  --adm-accent-tint: rgba(var(--accent-rgb), 0.11);
+
+  --adm-success: #0d6950;
+  --adm-success-tint: rgba(13, 105, 80, 0.11);
+
+  --adm-warn: #9a4a0c;
+  --adm-warn-tint: rgba(154, 74, 12, 0.11);
+
+  --adm-danger: #b91c1c;
+  --adm-danger-tint: rgba(185, 28, 28, 0.1);
+
+  --adm-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --adm-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+  --adm-shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.11);
+}
+
+html[data-theme="cobalt"] {
+  --adm-surface-raised: #fbf9fd;
+}
+
+html[data-theme="riso"] {
+  --adm-surface-hover: #fffaf4;
+  --adm-surface-raised: #fef7ef;
+  --adm-input-bg: rgba(255, 251, 246, 0.94);
+}
+
+html[data-theme="clay"] {
+  --adm-surface-hover: #f7f1eb;
+  --adm-surface-raised: #f5ede6;
+  --adm-input-bg: rgba(250, 246, 241, 0.94);
+  --adm-accent: #155e54;
+  --adm-accent-tint: rgba(21, 94, 84, 0.12);
+}
+
+/* ── Page Rhythm & Typography ────────────────────────────────────────────── */
+
+.adm-shell {
+  color: var(--adm-text);
+}
+
+.adm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-section-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--adm-text-muted);
+}
+
+.adm-section-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--adm-border);
+}
+
+.adm-divider {
+  height: 1px;
+  width: 100%;
+  background: var(--adm-border);
+}
+
+/* ── Unified Civic Card Surface ──────────────────────────────────────────── */
+
+.adm-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  box-shadow: var(--adm-shadow-sm);
+  padding: 20px;
+  transition:
+    background-color var(--adm-transition),
+    border-color var(--adm-transition),
+    box-shadow var(--adm-transition);
+}
+
+.adm-card--flush {
+  padding: 0;
+}
+
+.adm-card--raised {
+  background: var(--adm-surface-raised);
+  box-shadow: var(--adm-shadow);
+}
+
+.adm-card--interactive:hover {
+  background: var(--adm-surface-hover);
+  border-color: var(--adm-border-strong);
+  box-shadow: var(--adm-shadow);
+}
+
+.adm-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--adm-text);
+  line-height: 1.3;
+}
+
+.adm-card-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--adm-text-muted);
+  line-height: 1.45;
+}
+
+.adm-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── Unified Page Header ─────────────────────────────────────────────────── */
+
+.adm-page-header {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  box-shadow: var(--adm-shadow-sm);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+
+.adm-page-header__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.adm-page-header__identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.adm-page-header__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--adm-radius);
+  background: var(--adm-accent-tint);
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  color: var(--adm-accent);
+}
+
+.adm-page-header__eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--adm-accent);
+  margin-bottom: 2px;
+}
+
+.adm-page-header__title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--adm-text);
+}
+
+.adm-page-header__subtitle {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--adm-text-muted);
+}
+
+.adm-page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-page-header__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface-subtle);
+  border: 1px solid var(--adm-border);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--adm-text-secondary);
+}
+
+/* ── KPI Strip & Cards ───────────────────────────────────────────────────── */
+
+.adm-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.adm-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 16px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  box-shadow: var(--adm-shadow-sm);
+  transition:
+    background-color var(--adm-transition),
+    border-color var(--adm-transition);
+}
+
+.adm-kpi-card:hover {
+  background: var(--adm-surface-hover);
+  border-color: var(--adm-border-strong);
+}
+
+.adm-kpi-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--adm-accent-tint);
+  color: var(--adm-accent);
+}
+
+.adm-kpi-card__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.adm-kpi-card__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--adm-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-kpi-card__value {
+  margin-top: 2px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--adm-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-kpi-card__hint {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--adm-text-muted);
+}
+
+.adm-kpi-card--accent .adm-kpi-card__icon {
+  background: var(--adm-accent-tint);
+  color: var(--adm-accent);
+}
+
+.adm-kpi-card--success .adm-kpi-card__icon {
+  background: var(--adm-success-tint);
+  color: var(--adm-success);
+}
+
+.adm-kpi-card--warn .adm-kpi-card__icon {
+  background: var(--adm-warn-tint);
+  color: var(--adm-warn);
+}
+
+.adm-kpi-card--danger {
+  border-color: rgba(var(--danger-rgb), 0.35);
+  background: var(--adm-danger-tint);
+}
+
+.adm-kpi-card--danger .adm-kpi-card__icon {
+  background: rgba(var(--danger-rgb), 0.16);
+  color: var(--adm-danger);
+}
+
+.adm-kpi-card--danger .adm-kpi-card__value {
+  color: var(--adm-danger);
+}
+
+/* ── Unified Toolbar & Filters ───────────────────────────────────────────── */
+
+.adm-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  box-shadow: var(--adm-shadow-sm);
+}
+
+.adm-toolbar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 260px;
+  min-width: 200px;
+}
+
+.adm-search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--adm-text-muted);
+  pointer-events: none;
+}
+
+.adm-search-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 36px 9px 38px;
+  background: var(--adm-input-bg);
+  border: 1px solid var(--adm-border);
+  border-radius: 10px;
+  color: var(--adm-text);
+  font-size: 0.875rem;
+  transition:
+    border-color var(--adm-transition),
+    box-shadow var(--adm-transition);
+}
+
+.adm-search-input::placeholder {
+  color: var(--adm-text-muted);
+}
+
+.adm-search-input:focus {
+  outline: none;
+  border-color: var(--adm-accent);
+  box-shadow: 0 0 0 2px var(--adm-accent-tint);
+}
+
+.adm-search-clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--adm-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--adm-text-muted);
+  cursor: pointer;
+  transition: background-color var(--adm-transition), color var(--adm-transition);
+}
+
+.adm-search-clear:hover {
+  background: var(--adm-surface-hover);
+  color: var(--adm-text);
+}
+
+.adm-pill-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-subtle);
+  color: var(--adm-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--adm-transition),
+    border-color var(--adm-transition),
+    color var(--adm-transition);
+}
+
+.adm-pill:hover {
+  background: var(--adm-surface-hover);
+  border-color: var(--adm-border-strong);
+  color: var(--adm-text);
+}
+
+.adm-pill.is-active {
+  background: var(--adm-accent);
+  border-color: var(--adm-accent);
+  color: var(--adm-on-accent);
+}
+
+/* ── Segmented Tabs ──────────────────────────────────────────────────────── */
+
+.adm-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--adm-surface-subtle);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+}
+
+.adm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: var(--adm-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--adm-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--adm-transition),
+    color var(--adm-transition);
+}
+
+.adm-tab:hover {
+  background: var(--adm-surface-hover);
+  color: var(--adm-text);
+}
+
+.adm-tab.is-active {
+  background: var(--adm-accent);
+  color: var(--adm-on-accent);
+}
+
+/* ── Unified Table Card ──────────────────────────────────────────────────── */
+
+.adm-table-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  box-shadow: var(--adm-shadow-sm);
+  overflow: hidden;
+}
+
+.adm-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8125rem;
+  color: var(--adm-text-secondary);
+}
+
+.adm-table thead tr {
+  background: var(--adm-surface-subtle);
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.adm-table th {
+  padding: 12px 16px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--adm-accent);
+  white-space: nowrap;
+}
+
+.adm-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--adm-border);
+  vertical-align: middle;
+}
+
+.adm-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.adm-table tbody tr {
+  transition: background-color var(--adm-transition);
+}
+
+.adm-table tbody tr:hover {
+  background: var(--adm-surface-hover);
+}
+
+.adm-empty-state {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--adm-text-muted);
+}
+
+.adm-empty-state__title {
+  margin: 8px 0 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--adm-text);
+}
+
+.adm-empty-state__desc {
+  margin: 0 auto;
+  max-width: 420px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--adm-text-muted);
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--adm-transition),
+    border-color var(--adm-transition),
+    color var(--adm-transition);
+}
+
+.adm-btn:disabled,
+.adm-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.adm-btn--sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--adm-radius-sm);
+  font-size: 0.78rem;
+}
+
+.adm-btn--icon {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: var(--adm-radius-sm);
+}
+
+.adm-btn--primary {
+  background: var(--adm-accent);
+  border-color: var(--adm-accent);
+  color: var(--adm-on-accent);
+}
+
+.adm-btn--primary:hover {
+  filter: brightness(0.95);
+}
+
+.adm-btn--secondary {
+  background: var(--adm-surface-subtle);
+  border-color: var(--adm-border);
+  color: var(--adm-text);
+}
+
+.adm-btn--secondary:hover {
+  background: var(--adm-surface-hover);
+  border-color: var(--adm-border-strong);
+}
+
+.adm-btn--outline {
+  background: transparent;
+  border-color: var(--adm-border-strong);
+  color: var(--adm-text);
+}
+
+.adm-btn--outline:hover {
+  background: var(--adm-surface-subtle);
+}
+
+.adm-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--adm-text-secondary);
+}
+
+.adm-btn--ghost:hover {
+  background: var(--adm-surface-subtle);
+  color: var(--adm-text);
+}
+
+.adm-btn--success {
+  background: var(--adm-success-tint);
+  border-color: rgba(var(--accent2-rgb), 0.35);
+  color: var(--adm-success);
+}
+
+.adm-btn--success:hover {
+  background: rgba(var(--accent2-rgb), 0.22);
+}
+
+.adm-btn--warn {
+  background: var(--adm-warn-tint);
+  border-color: rgba(var(--warn-rgb), 0.35);
+  color: var(--adm-warn);
+}
+
+.adm-btn--warn:hover {
+  background: rgba(var(--warn-rgb), 0.22);
+}
+
+.adm-btn--danger {
+  background: var(--adm-danger-tint);
+  border-color: rgba(var(--danger-rgb), 0.35);
+  color: var(--adm-danger);
+}
+
+.adm-btn--danger:hover {
+  background: rgba(var(--danger-rgb), 0.22);
+}
+
+/* ── Form Controls ───────────────────────────────────────────────────────── */
+
+.adm-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--adm-text-secondary);
+}
+
+.adm-input,
+.adm-select,
+.adm-textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 13px;
+  background: var(--adm-input-bg);
+  border: 1px solid var(--adm-border);
+  border-radius: 10px;
+  color: var(--adm-text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  transition:
+    border-color var(--adm-transition),
+    box-shadow var(--adm-transition);
+}
+
+.adm-textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.adm-input::placeholder,
+.adm-textarea::placeholder {
+  color: var(--adm-text-muted);
+}
+
+.adm-input:focus,
+.adm-select:focus,
+.adm-textarea:focus {
+  outline: none;
+  border-color: var(--adm-accent);
+  box-shadow: 0 0 0 2px var(--adm-accent-tint);
+}
+
+/* ── Badges & Alerts ─────────────────────────────────────────────────────── */
+
+.adm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.adm-badge--neutral {
+  background: var(--adm-surface-subtle);
+  border-color: var(--adm-border);
+  color: var(--adm-text-secondary);
+}
+
+.adm-badge--accent {
+  background: var(--adm-accent-tint);
+  border-color: rgba(var(--accent-rgb), 0.28);
+  color: var(--adm-accent);
+}
+
+.adm-badge--success {
+  background: var(--adm-success-tint);
+  border-color: rgba(var(--accent2-rgb), 0.28);
+  color: var(--adm-success);
+}
+
+.adm-badge--warn {
+  background: var(--adm-warn-tint);
+  border-color: rgba(var(--warn-rgb), 0.3);
+  color: var(--adm-warn);
+}
+
+.adm-badge--danger {
+  background: var(--adm-danger-tint);
+  border-color: rgba(var(--danger-rgb), 0.3);
+  color: var(--adm-danger);
+}
+
+.adm-alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: var(--adm-radius);
+  border: 1px solid var(--adm-border);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.adm-alert--info {
+  background: var(--adm-accent-tint);
+  border-color: rgba(var(--accent-rgb), 0.3);
+  color: var(--adm-text);
+}
+
+.adm-alert--success {
+  background: var(--adm-success-tint);
+  border-color: rgba(var(--accent2-rgb), 0.32);
+  color: var(--adm-success);
+}
+
+.adm-alert--warn {
+  background: var(--adm-warn-tint);
+  border-color: rgba(var(--warn-rgb), 0.32);
+  color: var(--adm-warn);
+}
+
+.adm-alert--danger {
+  background: var(--adm-danger-tint);
+  border-color: rgba(var(--danger-rgb), 0.32);
+  color: var(--adm-danger);
+}
+
+/* ── Focus & Motion Accessibility ────────────────────────────────────────── */
+
+.adm-shell :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+.adm-card :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+.adm-page :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+.adm-toolbar :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+.adm-table-card :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--adm-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-shell *,
+  .adm-card,
+  .adm-kpi-card,
+  .adm-btn,
+  .adm-pill,
+  .adm-tab,
+  .adm-input,
+  .adm-select,
+  .adm-textarea {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import useSWR from "swr";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   ArrowUpDown,
   CheckCircle2,
   ChevronLeft,
@@ -18,6 +20,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   Unlock,
   Users,
@@ -61,6 +64,32 @@ interface ToastItem {
 }
 
 const ROWS_PER_PAGE = 10;
+
+const ACCT_THEME_VARS = {
+  "--acct-card-bg": "var(--adm-surface)",
+  "--acct-card-hover": "var(--adm-surface-hover)",
+  "--acct-border": "var(--adm-border)",
+  "--acct-border-subtle": "var(--adm-border)",
+  "--acct-thead-bg": "var(--adm-surface-subtle)",
+  "--acct-row-hover": "var(--adm-surface-hover)",
+  "--acct-input-bg": "var(--adm-input-bg)",
+  "--acct-input-border": "var(--adm-border-strong)",
+  "--acct-pill-bg": "var(--adm-surface-subtle)",
+  "--acct-pill-border": "var(--adm-border)",
+  "--acct-inner-bg": "var(--adm-surface-subtle)",
+  "--acct-modal-bg": "var(--modal-bg)",
+  "--acct-modal-border": "var(--adm-border-strong)",
+  "--acct-toast-bg": "var(--adm-surface-raised)",
+  "--acct-text-primary": "var(--adm-text)",
+  "--acct-text-secondary": "var(--adm-text-secondary)",
+  "--acct-text-muted": "var(--adm-text-muted)",
+  "--acct-text-faint": "var(--adm-text-muted)",
+  "--accent": "var(--adm-accent)",
+  "--on-accent": "var(--adm-on-accent)",
+  "--accent2": "var(--adm-success)",
+  "--warn": "var(--adm-warn)",
+  "--danger": "var(--adm-danger)",
+} as CSSProperties;
 
 function getPageRange(current: number, total: number): (number | "…")[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -119,6 +148,18 @@ export function AccountManagementView({
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -367,172 +408,206 @@ export function AccountManagementView({
     (config.showLastSeenColumn ? 1 : 0) +
     (config.showAccountStatusColumn ? 1 : 0);
 
+  const kpiCards = [
+    {
+      label: config.totalStatLabel,
+      val: stats.total,
+      icon: Users,
+      tone: "accent" as const,
+      hint: "Registered records",
+    },
+    {
+      label: "Active",
+      val: stats.active,
+      icon: Circle,
+      tone: "success" as const,
+      hint: "Currently online",
+    },
+    {
+      label: "Offline",
+      val: stats.offline,
+      icon: Moon,
+      tone: "warn" as const,
+      hint: "Inactive session",
+    },
+    {
+      label: "Locked",
+      val: stats.locked,
+      icon: Lock,
+      tone: (stats.locked > 0 ? "danger" : "warn") as "danger" | "warn",
+      hint: "Security hold",
+    },
+    ...(config.showDeactivatedStat
+      ? [
+          {
+            label: "Deactivated",
+            val: stats.deactivated,
+            icon: PauseCircle,
+            tone: "accent" as const,
+            hint: "Disabled access",
+          },
+        ]
+      : []),
+  ];
+
+  const renderSortIcon = (key: SortKey) => {
+    if (sortKey !== key) {
+      return <ArrowUpDown className="h-3 w-3 opacity-45" aria-hidden="true" />;
+    }
+    return sortDir === "asc" ? (
+      <ArrowUp className="h-3 w-3" aria-hidden="true" />
+    ) : (
+      <ArrowDown className="h-3 w-3" aria-hidden="true" />
+    );
+  };
+
   return (
     <StaffShell title={config.topbarTitle}>
-      <div className="admin-accounts-page mx-auto max-w-[1500px] overflow-x-clip pb-8">
-        {/* Page Header */}
-        <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1
-              className="flex items-center gap-2.5 text-[1.75rem] font-bold tracking-[-0.03em]"
-              style={{ color: "var(--acct-text-primary)" }}
-            >
-              <HeaderIcon
-                className="h-7 w-7 shrink-0"
-                style={{ color: "var(--accent)" }}
-                aria-hidden="true"
-              />
-              <span>
-                {config.headingPrefix}{" "}
-                <span style={{ color: "var(--accent)" }}>
-                  {config.headingAccent}
-                </span>
-              </span>
-            </h1>
-            <p className="mt-1 text-[0.88rem]" style={{ color: "var(--tl)" }}>
-              {config.subtitle}
-            </p>
-          </div>
-
-          {config.enableAddModal && config.addRole && (
-            <button
-              type="button"
-              onClick={(e) => {
-                lastTriggerRef.current = e.currentTarget;
-                setAddError(null);
-                setAddOpen(true);
-              }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[12px] px-5 py-2.5 text-[0.88rem] font-bold transition hover:-translate-y-[1px] cursor-pointer whitespace-nowrap"
-              style={{
-                backgroundColor:
-                  config.addRole === "admin" ? "var(--warn)" : "var(--accent)",
-                color: "#0d1a24",
-              }}
-            >
-              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {config.addRole === "admin" ? "Add Admin" : "Add Librarian"}
-              </span>
-            </button>
-          )}
-        </div>
-
-        {/* Stat Cards */}
-        <div
-          className={`mb-6 grid grid-cols-2 gap-3.5 ${
-            config.showDeactivatedStat ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"
-          }`}
-        >
-          {[
-            {
-              label: config.totalStatLabel,
-              val: stats.total,
-              icon: Users,
-              bg: "rgba(var(--accent-rgb), 0.18)",
-              color: "var(--accent)",
-            },
-            {
-              label: "Active",
-              val: stats.active,
-              icon: Circle,
-              bg: "rgba(var(--accent2-rgb), 0.18)",
-              color: "var(--accent2)",
-            },
-            {
-              label: "Offline",
-              val: stats.offline,
-              icon: Moon,
-              bg: "rgba(var(--warn-rgb), 0.18)",
-              color: "var(--warn)",
-            },
-            {
-              label: "Locked",
-              val: stats.locked,
-              icon: Lock,
-              bg: "rgba(var(--danger-rgb), 0.18)",
-              color: "var(--danger)",
-            },
-            ...(config.showDeactivatedStat
-              ? [
-                  {
-                    label: "Deactivated",
-                    val: stats.deactivated,
-                    icon: PauseCircle,
-                    bg: "var(--acct-pill-bg)",
-                    color: "var(--acct-text-muted)",
-                  },
-                ]
-              : []),
-          ].map(({ label, val, icon: Icon, bg, color }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3.5 rounded-[14px] px-[18px] py-4 transition hover:-translate-y-0.5"
-              style={{
-                backgroundColor: "var(--acct-card-bg)",
-                border: "1px solid var(--acct-border)",
-              }}
-            >
-              <div
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
-                style={{ backgroundColor: bg, color }}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+      <div
+        className="admin-accounts-page adm-page overflow-x-clip pb-8"
+        style={ACCT_THEME_VARS}
+      >
+        {/* Structured Civic Page Header */}
+        <header className="adm-page-header !mb-0">
+          <div className="adm-page-header__row">
+            <div className="adm-page-header__identity">
+              <div className="adm-page-header__icon">
+                <HeaderIcon className="h-5 w-5" aria-hidden="true" />
               </div>
-              <div>
-                <div className="mb-0.5 text-[0.73rem]" style={{ color: "var(--tl)" }}>
-                  {label}
+              <div className="min-w-0">
+                <div className="adm-page-header__eyebrow">
+                  Iloilo City Public Library · Account Stewardship
                 </div>
-                {isLoading ? (
-                  <div
-                    className="h-5 w-10 animate-pulse rounded"
-                    style={{ backgroundColor: "var(--acct-pill-bg)" }}
-                  />
-                ) : (
-                  <div
-                    className="acct-tabular text-[1.4rem] font-bold leading-none"
-                    style={{ color: "var(--acct-text-primary)" }}
-                  >
-                    {val.toLocaleString()}
-                  </div>
-                )}
+                <h1 className="adm-page-header__title">
+                  {config.headingPrefix}{" "}
+                  <span style={{ color: "var(--adm-accent)" }}>
+                    {config.headingAccent}
+                  </span>
+                </h1>
+                <p className="adm-page-header__subtitle">{config.subtitle}</p>
               </div>
             </div>
-          ))}
-        </div>
 
-        {/* Unified Browse-Catalog Command Bar: 48px Search + Status Filter Pills + Sort + Counter */}
-        <div className="mb-5 space-y-2.5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="group relative flex-1">
-              <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent/20 via-accent2/10 to-accent/20 opacity-0 blur transition duration-300 group-focus-within:opacity-100" />
-              <div className="relative flex h-[48px] items-center rounded-2xl border border-white/12 bg-bg1/90 px-4 shadow-[0_8px_30px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-all duration-200 focus-within:border-accent/50 focus-within:bg-bg1">
-                <Search
-                  className="h-4.5 w-4.5 shrink-0 text-accent/80 transition-transform duration-200 group-focus-within:scale-110"
+            <div className="adm-page-header__actions">
+              {(debouncedSearch || filter !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput("");
+                    setFilter("all");
+                    setPage(1);
+                  }}
+                  className="adm-btn adm-btn--ghost adm-btn--sm"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset filters
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void mutate()}
+                className="adm-btn adm-btn--secondary adm-btn--sm"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  aria-label={config.searchPlaceholder}
-                  placeholder={config.searchPlaceholder}
-                  className="w-full bg-transparent py-2 pl-3 pr-3 text-[0.9rem] text-white placeholder:text-white/38 focus:outline-none"
-                />
-                {searchInput ? (
-                  <button
-                    type="button"
-                    aria-label="Clear search"
-                    onClick={() => setSearchInput("")}
-                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/8 text-white/60 transition hover:bg-white/15 hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                ) : (
-                  <kbd className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[0.68rem] font-medium text-white/45 sm:inline-flex">
-                    <span>⌘K</span>
-                  </kbd>
-                )}
+                Refresh
+              </button>
+              {config.enableAddModal && config.addRole && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    lastTriggerRef.current = e.currentTarget;
+                    setAddError(null);
+                    setAddOpen(true);
+                  }}
+                  className="adm-btn adm-btn--primary"
+                >
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {config.addRole === "admin" ? "Add Admin" : "Add Librarian"}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* KPI Strip */}
+        <section aria-label={`${config.topbarTitle} summary`}>
+          <div
+            className={`grid grid-cols-2 gap-3 ${
+              config.showDeactivatedStat
+                ? "sm:grid-cols-3 lg:grid-cols-5"
+                : "sm:grid-cols-4"
+            }`}
+          >
+            {kpiCards.map(({ label, val, icon: Icon, tone, hint }) => (
+              <div
+                key={label}
+                className={`adm-kpi-card adm-kpi-card--${tone}`}
+              >
+                <div className="adm-kpi-card__icon">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </div>
+                <div className="adm-kpi-card__body">
+                  <div className="adm-kpi-card__label">{label}</div>
+                  {isLoading ? (
+                    <div
+                      className="mt-1.5 h-5 w-10 animate-pulse rounded"
+                      style={{ backgroundColor: "var(--adm-surface-subtle)" }}
+                    />
+                  ) : (
+                    <div className="adm-kpi-card__value adm-tabular">
+                      {val.toLocaleString()}
+                    </div>
+                  )}
+                  <div className="adm-kpi-card__hint">{hint}</div>
+                </div>
               </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Unified Toolbar Card */}
+        <section className="adm-toolbar !mb-0" aria-label="Search and filter accounts">
+          <div className="adm-toolbar__row">
+            <div className="adm-search-box">
+              <Search className="adm-search-icon h-4 w-4" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                aria-label={config.searchPlaceholder}
+                placeholder={config.searchPlaceholder}
+                className="adm-search-input pr-16"
+              />
+              {searchInput ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setSearchInput("");
+                    searchInputRef.current?.focus();
+                  }}
+                  className="adm-search-clear"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <kbd
+                  className="pointer-events-none absolute right-2.5 hidden items-center rounded-md border px-1.5 py-0.5 font-mono text-[0.68rem] font-medium sm:inline-flex"
+                  style={{
+                    borderColor: "var(--adm-border)",
+                    backgroundColor: "var(--adm-surface-subtle)",
+                    color: "var(--adm-text-muted)",
+                  }}
+                >
+                  ⌘K
+                </kbd>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -540,26 +615,17 @@ export function AccountManagementView({
                 <div
                   role="group"
                   aria-label="Filter users by status"
-                  className="flex flex-wrap items-center gap-2"
+                  className="adm-pill-group"
                 >
                   {(
                     [
-                      { id: "all", label: "All Accounts", tone: "accent" },
-                      { id: "active", label: "Active", tone: "accent2" },
-                      { id: "deactivated", label: "Deactivated", tone: "warn" },
-                      { id: "locked", label: "Locked", tone: "danger" },
+                      { id: "all", label: "All Accounts" },
+                      { id: "active", label: "Active" },
+                      { id: "deactivated", label: "Deactivated" },
+                      { id: "locked", label: "Locked" },
                     ] as const
                   ).map((tab) => {
                     const active = filter === tab.id;
-                    const toneCls =
-                      tab.tone === "warn"
-                        ? "border-warn/45 bg-warn/15 text-warn"
-                        : tab.tone === "danger"
-                          ? "border-danger/45 bg-danger/15 text-danger"
-                          : tab.tone === "accent2"
-                            ? "border-accent2/45 bg-accent2/15 text-accent2"
-                            : "border-accent/45 bg-accent/15 text-accent";
-
                     return (
                       <button
                         key={tab.id}
@@ -569,11 +635,7 @@ export function AccountManagementView({
                           setFilter(tab.id);
                           setPage(1);
                         }}
-                        className={`inline-flex h-[48px] cursor-pointer items-center gap-2 rounded-2xl border px-4 text-xs font-semibold transition-all ${
-                          active
-                            ? toneCls
-                            : "border-white/12 bg-bg1/85 text-white/75 hover:border-white/22 hover:bg-white/8 hover:text-white"
-                        }`}
+                        className={`adm-pill ${active ? "is-active" : ""}`}
                       >
                         {tab.label}
                       </button>
@@ -585,19 +647,21 @@ export function AccountManagementView({
               <button
                 type="button"
                 onClick={() => toggleSort(sortKey === "name" ? "registered" : "name")}
-                className="inline-flex h-[48px] cursor-pointer items-center gap-2 rounded-2xl border border-white/12 bg-bg1/85 px-4 text-xs font-semibold text-white/80 transition hover:border-white/22 hover:bg-white/8 hover:text-white"
+                className="adm-btn adm-btn--secondary"
               >
-                <ArrowUpDown className="h-3.5 w-3.5 text-accent/80" aria-hidden="true" />
-                <span className="text-white/45">Sort:</span>
-                <span className="capitalize text-white">
-                  {sortKey ?? "Default"} ({sortDir === "asc" ? "↑" : "↓"})
+                <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="capitalize whitespace-nowrap">
+                  Sort: {sortKey ?? "Default"} ({sortDir === "asc" ? "↑" : "↓"})
                 </span>
               </button>
 
-              <div className="ml-auto flex h-[48px] items-center gap-1.5 rounded-2xl border border-white/8 bg-white/[0.03] px-3.5 text-xs text-tl lg:ml-0">
-                <span className="acct-tabular whitespace-nowrap">
-                  <strong className="font-semibold text-white">{processedRows.length}</strong> /{" "}
-                  {rows.length}{" "}
+              <div className="adm-page-header__meta adm-tabular">
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="whitespace-nowrap">
+                  <strong style={{ color: "var(--adm-text)" }}>
+                    {processedRows.length}
+                  </strong>{" "}
+                  / {rows.length}{" "}
                   {processedRows.length === 1 ? config.singularLabel : config.pluralLabel}
                 </span>
               </div>
@@ -605,8 +669,14 @@ export function AccountManagementView({
           </div>
 
           {(debouncedSearch || filter !== "all") && (
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <span className="text-[0.72rem] font-semibold uppercase tracking-wider text-white/40">
+            <div
+              className="flex flex-wrap items-center gap-2 border-t pt-2.5"
+              style={{ borderColor: "var(--adm-border)" }}
+            >
+              <span
+                className="text-[0.72rem] font-semibold uppercase tracking-wider"
+                style={{ color: "var(--adm-text-muted)" }}
+              >
                 Active filters:
               </span>
               {filter !== "all" && (
@@ -616,50 +686,37 @@ export function AccountManagementView({
                     setFilter("all");
                     setPage(1);
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/12 px-2.5 py-1 text-xs font-medium capitalize text-accent transition hover:bg-accent/20"
+                  className="adm-badge adm-badge--accent capitalize cursor-pointer"
                 >
                   <span>Status: {filter}</span>
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               )}
               {debouncedSearch && (
                 <button
                   type="button"
                   onClick={() => setSearchInput("")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 text-xs font-medium text-white/85 transition hover:bg-white/14"
+                  className="adm-badge adm-badge--neutral cursor-pointer"
                 >
                   <span>Query: &ldquo;{debouncedSearch}&rdquo;</span>
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Error State */}
         {error && !isLoading && (
-          <div
-            role="alert"
-            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-5 py-4"
-            style={{
-              backgroundColor: "rgba(var(--danger-rgb), 0.1)",
-              border: "1px solid rgba(var(--danger-rgb), 0.3)",
-              color: "var(--danger)",
-            }}
-          >
-            <span className="inline-flex items-center gap-2 text-sm font-semibold">
+          <div role="alert" className="adm-alert adm-alert--danger">
+            <span className="inline-flex items-center gap-2 font-semibold">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               Failed to load {config.pluralLabel}.
             </span>
             <button
               type="button"
               onClick={() => void mutate()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer"
-              style={{
-                backgroundColor: "var(--acct-pill-bg)",
-                border: "1px solid var(--acct-pill-border)",
-                color: "var(--acct-text-primary)",
-              }}
+              className="adm-btn adm-btn--secondary adm-btn--sm"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
@@ -668,156 +725,87 @@ export function AccountManagementView({
         )}
 
         {/* Table Card (Desktop / Tablet >= 640px) + Stacked Cards (< 640px) */}
-        <div
-          className="overflow-hidden rounded-[18px]"
-          style={{
-            backgroundColor: "var(--acct-card-bg)",
-            border: "1px solid var(--acct-border)",
-          }}
-        >
+        <div className="adm-table-card">
           {/* Desktop/Tablet Table */}
-          <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[920px] border-collapse">
+          <div className="adm-table-wrap hidden sm:block">
+            <table className="adm-table min-w-[920px]">
               <thead>
-                <tr style={{ backgroundColor: "var(--acct-thead-bg)" }}>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    #
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    Role
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={getAriaSort("name")}
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Role</th>
+                  <th scope="col" aria-sort={getAriaSort("name")}>
                     <button
                       type="button"
                       onClick={() => toggleSort("name")}
                       className="inline-flex min-h-[32px] items-center gap-1 uppercase cursor-pointer"
                     >
                       Name
-                      <ArrowUpDown className="h-3 w-3 opacity-70" aria-hidden="true" />
+                      {renderSortIcon("name")}
                     </button>
                   </th>
-                  {config.showUsernameColumn && (
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                      style={{ color: "var(--accent)" }}
-                    >
-                      Username
-                    </th>
-                  )}
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
+                  {config.showUsernameColumn && <th scope="col">Username</th>}
+                  <th scope="col">
                     {config.showAccountStatusColumn ? "Online Status" : "Status"}
                   </th>
                   {config.showAccountStatusColumn && (
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                      style={{ color: "var(--accent)" }}
-                    >
-                      Account Status
-                    </th>
+                    <th scope="col">Account Status</th>
                   )}
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    Lock Status
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={getAriaSort("attempts")}
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
+                  <th scope="col">Lock Status</th>
+                  <th scope="col" aria-sort={getAriaSort("attempts")}>
                     <button
                       type="button"
                       onClick={() => toggleSort("attempts")}
                       className="inline-flex min-h-[32px] items-center gap-1 uppercase cursor-pointer"
                     >
                       Failed Attempts
-                      <ArrowUpDown className="h-3 w-3 opacity-70" aria-hidden="true" />
+                      {renderSortIcon("attempts")}
                     </button>
                   </th>
-                  {config.showLastSeenColumn && (
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                      style={{ color: "var(--accent)" }}
-                    >
-                      Last Seen
-                    </th>
-                  )}
-                  <th
-                    scope="col"
-                    aria-sort={getAriaSort("registered")}
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
+                  {config.showLastSeenColumn && <th scope="col">Last Seen</th>}
+                  <th scope="col" aria-sort={getAriaSort("registered")}>
                     <button
                       type="button"
                       onClick={() => toggleSort("registered")}
                       className="inline-flex min-h-[32px] items-center gap-1 uppercase cursor-pointer"
                     >
                       Registered
-                      <ArrowUpDown className="h-3 w-3 opacity-70" aria-hidden="true" />
+                      {renderSortIcon("registered")}
                     </button>
                   </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-4 py-3 text-left text-[0.75rem] font-bold uppercase tracking-[0.07em]"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    Actions
-                  </th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
-                    <tr
-                      key={i}
-                      style={{ borderBottom: "1px solid var(--acct-border-subtle)" }}
-                    >
-                      <td colSpan={colSpan} className="px-4 py-3">
+                    <tr key={i}>
+                      <td colSpan={colSpan}>
                         <div
                           className="h-8 w-full animate-pulse rounded-lg"
-                          style={{ backgroundColor: "var(--acct-pill-bg)" }}
+                          style={{ backgroundColor: "var(--adm-surface-subtle)" }}
                         />
                       </td>
                     </tr>
                   ))
                 ) : visibleRows.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan={colSpan}
-                      className="px-5 py-14 text-center text-[0.88rem]"
-                      style={{ color: "var(--acct-text-muted)" }}
-                    >
-                      <UserX
-                        className="mx-auto mb-2.5 h-10 w-10 opacity-35"
-                        aria-hidden="true"
-                      />
-                      {debouncedSearch || filter !== "all"
-                        ? `No matching ${config.pluralLabel} found.`
-                        : config.emptyText}
+                    <td colSpan={colSpan} className="!p-0">
+                      <div className="adm-empty-state">
+                        <UserX
+                          className="mx-auto mb-2.5 h-9 w-9 opacity-45"
+                          aria-hidden="true"
+                        />
+                        <p className="adm-empty-state__title">
+                          {debouncedSearch || filter !== "all"
+                            ? `No matching ${config.pluralLabel} found`
+                            : config.emptyText}
+                        </p>
+                        <p className="adm-empty-state__desc">
+                          {debouncedSearch || filter !== "all"
+                            ? "Try adjusting your search query or status filter."
+                            : `New ${config.pluralLabel} will appear here once registered.`}
+                        </p>
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -832,45 +820,31 @@ export function AccountManagementView({
                     return (
                       <tr
                         key={row.id}
-                        className={`transition-colors hover:bg-white/[0.04] ${
+                        className={
                           !row.is_active && config.showAccountStatusColumn
-                            ? "opacity-60"
+                            ? "opacity-70"
                             : ""
-                        }`}
-                        style={{ borderBottom: "1px solid var(--acct-border-subtle)" }}
+                        }
                       >
                         <td
-                          className="acct-tabular px-4 py-3 text-[0.73rem]"
-                          style={{ color: "var(--acct-text-faint)" }}
+                          className="adm-tabular text-[0.75rem]"
+                          style={{ color: "var(--adm-text-muted)" }}
                         >
                           {rowNum}
                         </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className="inline-flex items-center rounded-full px-2.5 py-[3px] text-[0.72rem] font-bold capitalize"
-                            style={{
-                              backgroundColor: "rgba(var(--accent-rgb), 0.12)",
-                              border: "1px solid rgba(var(--accent-rgb), 0.25)",
-                              color: "var(--accent)",
-                            }}
-                          >
+                        <td>
+                          <span className="adm-badge adm-badge--accent capitalize">
                             {row.role}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td>
                           <div
-                            className="text-[0.88rem] font-semibold"
-                            style={{ color: "var(--acct-text-primary)" }}
+                            className="text-[0.86rem] font-semibold"
+                            style={{ color: "var(--adm-text)" }}
                           >
                             {row.fullname}
                             {isSelf && (
-                              <span
-                                className="ml-1.5 rounded-full px-2 py-0.5 text-[0.65rem] font-bold"
-                                style={{
-                                  backgroundColor: "rgba(var(--accent2-rgb), 0.15)",
-                                  color: "var(--accent2)",
-                                }}
-                              >
+                              <span className="adm-badge adm-badge--success ml-1.5">
                                 You
                               </span>
                             )}
@@ -878,28 +852,17 @@ export function AccountManagementView({
                         </td>
                         {config.showUsernameColumn && (
                           <td
-                            className="px-4 py-3 font-mono text-[0.77rem]"
-                            style={{ color: "var(--acct-text-muted)" }}
+                            className="font-mono text-[0.78rem]"
+                            style={{ color: "var(--adm-text-muted)" }}
                           >
                             {row.email || "—"}
                           </td>
                         )}
-                        <td className="px-4 py-3">
+                        <td>
                           <span
-                            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[0.72rem] font-bold"
-                            style={
-                              isOnline
-                                ? {
-                                    backgroundColor: "rgba(var(--accent2-rgb), 0.14)",
-                                    border: "1px solid rgba(var(--accent2-rgb), 0.3)",
-                                    color: "var(--accent2)",
-                                  }
-                                : {
-                                    backgroundColor: "var(--acct-pill-bg)",
-                                    border: "1px solid var(--acct-pill-border)",
-                                    color: "var(--acct-text-muted)",
-                                  }
-                            }
+                            className={`adm-badge ${
+                              isOnline ? "adm-badge--success" : "adm-badge--neutral"
+                            }`}
                           >
                             <span
                               className={`inline-block h-1.5 w-1.5 rounded-full bg-current ${
@@ -911,22 +874,13 @@ export function AccountManagementView({
                           </span>
                         </td>
                         {config.showAccountStatusColumn && (
-                          <td className="px-4 py-3">
+                          <td>
                             <span
-                              className="inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-[0.72rem] font-bold"
-                              style={
+                              className={`adm-badge ${
                                 row.is_active
-                                  ? {
-                                      backgroundColor: "rgba(var(--accent2-rgb), 0.12)",
-                                      border: "1px solid rgba(var(--accent2-rgb), 0.25)",
-                                      color: "var(--accent2)",
-                                    }
-                                  : {
-                                      backgroundColor: "rgba(var(--danger-rgb), 0.12)",
-                                      border: "1px solid rgba(var(--danger-rgb), 0.25)",
-                                      color: "var(--danger)",
-                                    }
-                              }
+                                  ? "adm-badge--success"
+                                  : "adm-badge--danger"
+                              }`}
                             >
                               {row.is_active ? (
                                 <>
@@ -942,48 +896,37 @@ export function AccountManagementView({
                             </span>
                           </td>
                         )}
-                        <td className="px-4 py-3">
+                        <td>
                           {row.is_locked ? (
                             <div>
-                              <span
-                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-[0.72rem] font-bold"
-                                style={{
-                                  backgroundColor: "rgba(var(--danger-rgb), 0.14)",
-                                  border: "1px solid rgba(var(--danger-rgb), 0.3)",
-                                  color: "var(--danger)",
-                                }}
-                              >
+                              <span className="adm-badge adm-badge--danger">
                                 <Lock className="h-3 w-3" aria-hidden="true" />
                                 Locked
                               </span>
                               {row.lock_until && (
                                 <div
                                   className="mt-1 text-[0.7rem]"
-                                  style={{ color: "var(--acct-text-faint)" }}
+                                  style={{ color: "var(--adm-text-muted)" }}
                                 >
                                   Until {formatTimeOnly(row.lock_until)}
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-[0.72rem] font-bold"
-                              style={{
-                                backgroundColor: "rgba(var(--accent2-rgb), 0.14)",
-                                border: "1px solid rgba(var(--accent2-rgb), 0.3)",
-                                color: "var(--accent2)",
-                              }}
-                            >
+                            <span className="adm-badge adm-badge--success">
                               <Unlock className="h-3 w-3" aria-hidden="true" />
                               Active
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td>
                           <span
-                            className="acct-tabular text-[0.82rem] font-bold"
+                            className="adm-tabular text-[0.82rem] font-bold"
                             style={{
-                              color: attempts >= 3 ? "var(--danger)" : "var(--accent2)",
+                              color:
+                                attempts >= 3
+                                  ? "var(--adm-danger)"
+                                  : "var(--adm-success)",
                             }}
                           >
                             {attempts}/5
@@ -991,23 +934,23 @@ export function AccountManagementView({
                         </td>
                         {config.showLastSeenColumn && (
                           <td
-                            className="whitespace-nowrap px-4 py-3 text-[0.75rem]"
-                            style={{ color: "var(--acct-text-secondary)" }}
+                            className="whitespace-nowrap text-[0.76rem]"
+                            style={{ color: "var(--adm-text-secondary)" }}
                           >
                             {row.last_seen ? (
                               formatDateTime(row.last_seen)
                             ) : (
-                              <span style={{ color: "var(--acct-text-faint)" }}>Never</span>
+                              <span style={{ color: "var(--adm-text-muted)" }}>Never</span>
                             )}
                           </td>
                         )}
                         <td
-                          className="acct-tabular whitespace-nowrap px-4 py-3 text-[0.75rem]"
-                          style={{ color: "var(--acct-text-secondary)" }}
+                          className="adm-tabular whitespace-nowrap text-[0.76rem]"
+                          style={{ color: "var(--adm-text-secondary)" }}
                         >
                           {formatDateOnly(row.created_at)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td>
                           <div className="flex flex-nowrap items-center gap-1.5">
                             {config.enableViewDetails && (
                               <button
@@ -1016,11 +959,7 @@ export function AccountManagementView({
                                   lastTriggerRef.current = e.currentTarget;
                                   setViewUser(row);
                                 }}
-                                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-[0.78rem] font-semibold transition cursor-pointer"
-                                style={{
-                                  border: "1px solid rgba(var(--accent-rgb), 0.3)",
-                                  color: "var(--accent)",
-                                }}
+                                className="adm-btn adm-btn--outline adm-btn--sm"
                               >
                                 <IdCard className="h-3.5 w-3.5" aria-hidden="true" />
                                 View
@@ -1032,11 +971,7 @@ export function AccountManagementView({
                                 type="button"
                                 disabled={busyId === row.id}
                                 onClick={() => void handleUnlock(row)}
-                                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-[0.78rem] font-semibold transition cursor-pointer disabled:opacity-50"
-                                style={{
-                                  border: "1px solid rgba(var(--accent2-rgb), 0.3)",
-                                  color: "var(--accent2)",
-                                }}
+                                className="adm-btn adm-btn--success adm-btn--sm"
                               >
                                 <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
                                 Unlock
@@ -1050,11 +985,7 @@ export function AccountManagementView({
                                 setResetError(null);
                                 setResetTarget(row);
                               }}
-                              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-[0.78rem] font-semibold transition cursor-pointer"
-                              style={{
-                                border: "1px solid rgba(var(--warn-rgb), 0.3)",
-                                color: "var(--warn)",
-                              }}
+                              className="adm-btn adm-btn--warn adm-btn--sm"
                             >
                               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                               Reset
@@ -1078,18 +1009,9 @@ export function AccountManagementView({
                                     row,
                                   });
                                 }}
-                                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-[0.78rem] font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-                                style={
-                                  row.is_active
-                                    ? {
-                                        border: "1px solid rgba(var(--warn-rgb), 0.3)",
-                                        color: "var(--warn)",
-                                      }
-                                    : {
-                                        border: "1px solid rgba(var(--accent2-rgb), 0.3)",
-                                        color: "var(--accent2)",
-                                      }
-                                }
+                                className={`adm-btn adm-btn--sm ${
+                                  row.is_active ? "adm-btn--warn" : "adm-btn--success"
+                                }`}
                               >
                                 {row.is_active ? (
                                   <>
@@ -1122,11 +1044,7 @@ export function AccountManagementView({
                                 lastTriggerRef.current = e.currentTarget;
                                 setConfirmState({ variant: "delete", row });
                               }}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
-                              style={{
-                                border: "1px solid rgba(var(--danger-rgb), 0.3)",
-                                color: "var(--danger)",
-                              }}
+                              className="adm-btn adm-btn--danger adm-btn--icon shrink-0"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1141,24 +1059,27 @@ export function AccountManagementView({
           </div>
 
           {/* Mobile Stacked Cards (< 640px) */}
-          <div className="divide-y sm:hidden" style={{ borderColor: "var(--acct-border-subtle)" }}>
+          <div className="divide-y sm:hidden" style={{ borderColor: "var(--adm-border)" }}>
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="p-4">
                   <div
                     className="h-24 w-full animate-pulse rounded-xl"
-                    style={{ backgroundColor: "var(--acct-pill-bg)" }}
+                    style={{ backgroundColor: "var(--adm-surface-subtle)" }}
                   />
                 </div>
               ))
             ) : visibleRows.length === 0 ? (
-              <div
-                className="px-5 py-12 text-center text-sm"
-                style={{ color: "var(--acct-text-muted)" }}
-              >
-                {debouncedSearch || filter !== "all"
-                  ? `No matching ${config.pluralLabel} found.`
-                  : config.emptyText}
+              <div className="adm-empty-state">
+                <UserX
+                  className="mx-auto mb-2 h-8 w-8 opacity-45"
+                  aria-hidden="true"
+                />
+                <p className="adm-empty-state__title">
+                  {debouncedSearch || filter !== "all"
+                    ? `No matching ${config.pluralLabel} found`
+                    : config.emptyText}
+                </p>
               </div>
             ) : (
               visibleRows.map((row) => {
@@ -1168,36 +1089,30 @@ export function AccountManagementView({
                   <div
                     key={row.id}
                     className={`space-y-3 p-4 ${
-                      !row.is_active && config.showAccountStatusColumn ? "opacity-65" : ""
+                      !row.is_active && config.showAccountStatusColumn ? "opacity-70" : ""
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-bold">
+                        <div
+                          className="truncate text-sm font-bold"
+                          style={{ color: "var(--adm-text)" }}
+                        >
                           {row.fullname} {isSelf ? "(You)" : ""}
                         </div>
                         {config.showUsernameColumn && (
                           <div
                             className="truncate font-mono text-xs"
-                            style={{ color: "var(--acct-text-muted)" }}
+                            style={{ color: "var(--adm-text-muted)" }}
                           >
                             {row.email}
                           </div>
                         )}
                       </div>
                       <span
-                        className="shrink-0 rounded-full px-2.5 py-0.5 text-[0.7rem] font-bold"
-                        style={
-                          isOnline
-                            ? {
-                                backgroundColor: "rgba(var(--accent2-rgb), 0.14)",
-                                color: "var(--accent2)",
-                              }
-                            : {
-                                backgroundColor: "var(--acct-pill-bg)",
-                                color: "var(--acct-text-muted)",
-                              }
-                        }
+                        className={`adm-badge shrink-0 ${
+                          isOnline ? "adm-badge--success" : "adm-badge--neutral"
+                        }`}
                       >
                         {isOnline ? "Active" : "Offline"}
                       </span>
@@ -1205,15 +1120,15 @@ export function AccountManagementView({
 
                     <div
                       className="flex flex-wrap gap-2 text-xs"
-                      style={{ color: "var(--acct-text-muted)" }}
+                      style={{ color: "var(--adm-text-muted)" }}
                     >
                       <span>Registered: {formatDateOnly(row.created_at)}</span>
                       <span>· Attempts: {row.failed_attempts || 0}/5</span>
                       {row.is_locked && (
-                        <span style={{ color: "var(--danger)" }}>· Locked</span>
+                        <span style={{ color: "var(--adm-danger)" }}>· Locked</span>
                       )}
                       {config.showAccountStatusColumn && !row.is_active && (
-                        <span style={{ color: "var(--warn)" }}>· Deactivated</span>
+                        <span style={{ color: "var(--adm-warn)" }}>· Deactivated</span>
                       )}
                     </div>
 
@@ -1225,11 +1140,7 @@ export function AccountManagementView({
                             lastTriggerRef.current = e.currentTarget;
                             setViewUser(row);
                           }}
-                          className="min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                          style={{
-                            border: "1px solid rgba(var(--accent-rgb), 0.3)",
-                            color: "var(--accent)",
-                          }}
+                          className="adm-btn adm-btn--outline adm-btn--sm min-h-[44px]"
                         >
                           View
                         </button>
@@ -1239,11 +1150,7 @@ export function AccountManagementView({
                           type="button"
                           disabled={busyId === row.id}
                           onClick={() => void handleUnlock(row)}
-                          className="min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                          style={{
-                            border: "1px solid rgba(var(--accent2-rgb), 0.3)",
-                            color: "var(--accent2)",
-                          }}
+                          className="adm-btn adm-btn--success adm-btn--sm min-h-[44px]"
                         >
                           Unlock
                         </button>
@@ -1255,11 +1162,7 @@ export function AccountManagementView({
                           setResetError(null);
                           setResetTarget(row);
                         }}
-                        className="min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                        style={{
-                          border: "1px solid rgba(var(--warn-rgb), 0.3)",
-                          color: "var(--warn)",
-                        }}
+                        className="adm-btn adm-btn--warn adm-btn--sm min-h-[44px]"
                       >
                         Reset
                       </button>
@@ -1274,13 +1177,9 @@ export function AccountManagementView({
                               row,
                             });
                           }}
-                          className="min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-40"
-                          style={{
-                            border: row.is_active
-                              ? "1px solid rgba(var(--warn-rgb), 0.3)"
-                              : "1px solid rgba(var(--accent2-rgb), 0.3)",
-                            color: row.is_active ? "var(--warn)" : "var(--accent2)",
-                          }}
+                          className={`adm-btn adm-btn--sm min-h-[44px] ${
+                            row.is_active ? "adm-btn--warn" : "adm-btn--success"
+                          }`}
                         >
                           {row.is_active ? "Deactivate" : "Reactivate"}
                         </button>
@@ -1293,11 +1192,7 @@ export function AccountManagementView({
                           lastTriggerRef.current = e.currentTarget;
                           setConfirmState({ variant: "delete", row });
                         }}
-                        className="flex h-11 w-11 items-center justify-center rounded-lg cursor-pointer disabled:opacity-35"
-                        style={{
-                          border: "1px solid rgba(var(--danger-rgb), 0.3)",
-                          color: "var(--danger)",
-                        }}
+                        className="adm-btn adm-btn--danger adm-btn--icon !h-11 !w-11"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -1311,23 +1206,23 @@ export function AccountManagementView({
           {/* Pagination (Users / Members page, matching legacy 10 rows/page) */}
           {config.enablePagination && processedRows.length > ROWS_PER_PAGE && (
             <div
-              className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
               style={{
-                borderTop: "1px solid var(--acct-border)",
-                backgroundColor: "var(--acct-inner-bg)",
+                borderTop: "1px solid var(--adm-border)",
+                backgroundColor: "var(--adm-surface-subtle)",
               }}
             >
               <div
-                className="acct-tabular text-[0.78rem]"
-                style={{ color: "var(--tl)" }}
+                className="adm-tabular text-[0.78rem]"
+                style={{ color: "var(--adm-text-secondary)" }}
               >
                 Showing{" "}
-                <strong style={{ color: "var(--acct-text-primary)" }}>
+                <strong style={{ color: "var(--adm-text)" }}>
                   {(safePage - 1) * ROWS_PER_PAGE + 1}–
                   {Math.min(safePage * ROWS_PER_PAGE, processedRows.length)}
                 </strong>{" "}
                 of{" "}
-                <strong style={{ color: "var(--acct-text-primary)" }}>
+                <strong style={{ color: "var(--adm-text)" }}>
                   {processedRows.length}
                 </strong>{" "}
                 {config.pluralLabel}
@@ -1338,12 +1233,7 @@ export function AccountManagementView({
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
-                  style={{
-                    backgroundColor: "var(--acct-pill-bg)",
-                    border: "1px solid var(--acct-pill-border)",
-                    color: "var(--acct-text-secondary)",
-                  }}
+                  className="adm-btn adm-btn--secondary adm-btn--sm min-h-[44px]"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   Prev
@@ -1354,7 +1244,7 @@ export function AccountManagementView({
                     <span
                       key={`e-${idx}`}
                       className="px-2 text-xs"
-                      style={{ color: "var(--acct-text-faint)" }}
+                      style={{ color: "var(--adm-text-muted)" }}
                     >
                       …
                     </span>
@@ -1364,20 +1254,9 @@ export function AccountManagementView({
                       type="button"
                       aria-current={item === safePage ? "page" : undefined}
                       onClick={() => setPage(item)}
-                      className="min-h-[44px] min-w-[44px] rounded-lg px-2 text-xs font-bold cursor-pointer"
-                      style={
-                        item === safePage
-                          ? {
-                              backgroundColor: "rgba(var(--accent-rgb), 0.22)",
-                              border: "1px solid rgba(var(--accent-rgb), 0.5)",
-                              color: "var(--accent)",
-                            }
-                          : {
-                              backgroundColor: "var(--acct-pill-bg)",
-                              border: "1px solid var(--acct-pill-border)",
-                              color: "var(--acct-text-secondary)",
-                            }
-                      }
+                      className={`adm-btn adm-btn--sm min-h-[44px] min-w-[44px] ${
+                        item === safePage ? "adm-btn--primary" : "adm-btn--secondary"
+                      }`}
                     >
                       {item}
                     </button>
@@ -1388,12 +1267,7 @@ export function AccountManagementView({
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
-                  style={{
-                    backgroundColor: "var(--acct-pill-bg)",
-                    border: "1px solid var(--acct-pill-border)",
-                    color: "var(--acct-text-secondary)",
-                  }}
+                  className="adm-btn adm-btn--secondary adm-btn--sm min-h-[44px]"
                 >
                   Next
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1490,35 +1364,36 @@ export function AccountManagementView({
             {toasts.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center gap-2.5 rounded-[11px] px-4 py-3 text-[0.84rem] shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+                className="flex items-center gap-2.5 rounded-[12px] px-4 py-3 text-[0.84rem]"
                 style={{
-                  backgroundColor: "var(--acct-toast-bg)",
+                  backgroundColor: "var(--adm-surface-raised)",
                   border: `1px solid ${
                     t.type === "success"
-                      ? "rgba(var(--accent2-rgb), 0.4)"
+                      ? "rgba(var(--accent2-rgb), 0.45)"
                       : t.type === "warn"
-                      ? "rgba(var(--warn-rgb), 0.4)"
-                      : "rgba(var(--danger-rgb), 0.4)"
+                      ? "rgba(var(--warn-rgb), 0.45)"
+                      : "rgba(var(--danger-rgb), 0.45)"
                   }`,
-                  color: "var(--acct-text-primary)",
+                  boxShadow: "var(--adm-shadow-lg)",
+                  color: "var(--adm-text)",
                 }}
               >
                 {t.type === "success" ? (
                   <CheckCircle2
                     className="h-4 w-4 shrink-0"
-                    style={{ color: "var(--accent2)" }}
+                    style={{ color: "var(--adm-success)" }}
                     aria-hidden="true"
                   />
                 ) : t.type === "warn" ? (
                   <PauseCircle
                     className="h-4 w-4 shrink-0"
-                    style={{ color: "var(--warn)" }}
+                    style={{ color: "var(--adm-warn)" }}
                     aria-hidden="true"
                   />
                 ) : (
                   <AlertCircle
                     className="h-4 w-4 shrink-0"
-                    style={{ color: "var(--danger)" }}
+                    style={{ color: "var(--adm-danger)" }}
                     aria-hidden="true"
                   />
                 )}
