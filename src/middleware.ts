@@ -346,6 +346,38 @@ function setSessionCookie(response: NextResponse, signedToken: string): void {
   });
 }
 
+function createNextResponseWithCsp(request: NextRequest, pathname: string): NextResponse {
+  const isPageRequest =
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/_next") &&
+    !STATIC_ASSET_RE.test(pathname);
+  if (isPageRequest && process.env.NODE_ENV === "production") {
+    const nonce = btoa(crypto.randomUUID());
+    const cspHeaderValue = [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://covers.openlibrary.org https://books.google.com https://images.unsplash.com https://*.supabase.co`,
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https://covers.openlibrary.org https://books.google.com https://images.unsplash.com https://*.supabase.co",
+      "connect-src 'self' https://*.supabase.co https://api.dropboxapi.com https://content.dropboxapi.com",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join("; ");
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set("Content-Security-Policy", cspHeaderValue);
+    const response = NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
+    response.headers.set("Content-Security-Policy", cspHeaderValue);
+    return response;
+  }
+  return NextResponse.next();
+}
+
 export async function middleware(request: NextRequest) {
   const csrfBlocked = verifyCsrfOrigin(request);
   if (csrfBlocked) {
@@ -355,7 +387,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isAlwaysAllowedPath(pathname)) {
-    return NextResponse.next();
+    return createNextResponseWithCsp(request, pathname);
   }
 
   const systemModeResult = await getSystemModeSettingsEdge();
@@ -431,33 +463,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const isPageRequest = !pathname.startsWith("/api/") && !STATIC_ASSET_RE.test(pathname);
-  let response: NextResponse;
-  if (isPageRequest && process.env.NODE_ENV === "production") {
-    const nonce = btoa(crypto.randomUUID());
-    const cspHeaderValue = [
-      "default-src 'self'",
-      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://covers.openlibrary.org https://books.google.com https://images.unsplash.com https://*.supabase.co`,
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
-      "img-src 'self' data: blob: https://covers.openlibrary.org https://books.google.com https://images.unsplash.com https://*.supabase.co",
-      "connect-src 'self' https://*.supabase.co https://api.dropboxapi.com https://content.dropboxapi.com",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; ");
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-nonce", nonce);
-    requestHeaders.set("Content-Security-Policy", cspHeaderValue);
-    response = NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      },
-    });
-    response.headers.set("Content-Security-Policy", cspHeaderValue);
-  } else {
-    response = NextResponse.next();
-  }
+  const response = createNextResponseWithCsp(request, pathname);
 
   // Sliding 1h session expiry on active authenticated requests
   if (session) {

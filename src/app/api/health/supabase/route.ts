@@ -16,12 +16,13 @@ export async function GET() {
       .select("id", { count: "exact", head: true });
 
     if (error) {
+      console.error("[health/supabase] schema check failed:", error);
       return NextResponse.json(
         {
           ok: false,
           connected: true,
           schemaReady: false,
-          error: error.message,
+          error: "Database connection check failed",
           hint: "Run supabase/migrations/001_initial_schema.sql in Supabase SQL Editor.",
         },
         { status: 200 }
@@ -35,8 +36,9 @@ export async function GET() {
       booksCount: count ?? 0,
     });
   } catch (err) {
+    console.error("[health/supabase] unexpected error:", err);
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : "Unknown error" },
+      { ok: false, error: "Database connection check failed" },
       { status: 500 }
     );
   }

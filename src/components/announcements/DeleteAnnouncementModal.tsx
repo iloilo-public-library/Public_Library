@@ -140,8 +140,8 @@ export function DeleteAnnouncementModal({
             type="button"
             disabled={deleting}
             onClick={() => void onConfirm()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2 text-[0.88rem] font-bold text-white transition cursor-pointer disabled:opacity-50"
-            style={{ backgroundColor: "var(--danger)" }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2 text-[0.88rem] font-bold transition cursor-pointer disabled:opacity-50"
+            style={{ backgroundColor: "var(--danger)", color: "#ffffff" }}
           >
             {deleting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

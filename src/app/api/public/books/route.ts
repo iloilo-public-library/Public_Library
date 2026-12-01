@@ -79,7 +79,8 @@ export async function GET(request?: Request) {
     const { data, error } = await query;
 
     if (error) {
-      return NextResponse.json({ books: [], error: error.message }, { status: 500 });
+      console.error("[public/books] query failed:", error);
+      return NextResponse.json({ books: [], error: "Failed to load books" }, { status: 500 });
     }
 
     let books = ((data ?? []) as BookRow[]).map((b) => {
@@ -141,7 +142,7 @@ export async function GET(request?: Request) {
       }
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to query Supabase";
-    return NextResponse.json({ books: [], error: message }, { status: 500 });
+    console.error("[public/books] unexpected error:", err);
+    return NextResponse.json({ books: [], error: "Failed to load books" }, { status: 500 });
   }
 }
