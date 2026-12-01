@@ -135,6 +135,9 @@
 - Restructured `/user/settings` with a sticky left sidebar (`Overview`, `Personal Details`, `Password & Security`, `Preferences`) while keeping all existing profile, password, OTP/PIN, privacy controls, and session history intact. (`12816ff`)
 - Added 4 daylight themes (`light` Ice White/Deep Teal/Peach, `cobalt` Mauve Lavender, `riso` Riso Cream, `clay` Raw Clay) in `globals.css`, `staff-i18n.ts`, `layout.tsx`, and `/user/settings` Preferences, wired live Filipino/Hiligaynon translations across landing and member pages, replaced `public/images/logo.png` with a transparent emblem PNG, and unified theme-matched header and section contrast across all 6 themes. (`12816ff`)
 
+#### December 1, 2026
+- Removed ISBN uniqueness constraints (`022_allow_shared_isbn.sql`), duplicate-ISBN errors, and ISBN-based loan/lookup fallbacks across backend repositories, APIs, Zod validators, and borrowing UI pickers so canonical `books.id` and `copy_id` govern all identity operations while preserving shared ISBN search and auto-fill. (`f9cd807`)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -149,6 +152,7 @@
 | 2026-11-23 | 15:08 | `27e76f2` | `feat(ui): add animated page-turning book loader and ambient library backdrop` |
 | 2026-11-24 | 08:40 | `db485f2` | `ui: refine login card layout and overhaul public topbar with glassmorphism and scroll blur` |
 | 2026-11-24 | 14:30 | `12816ff` | `feat(ui): overhaul member portal, about us, 6 themes, i18n translations, and transparent logo` |
+| 2026-12-01 | 10:41 | `f9cd807` | `fix: allow shared ISBNs and enforce canonical book_id/copy_id identity` |
 
 
 
