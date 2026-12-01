@@ -11,9 +11,9 @@
 <br /><br />
 
 **Version:** 3.0 (Hardened Release)  
-**Status:** For Head IT Review  
-**Prepared by:** Iloilo City Public Library Modernization Team (DASMO Iloilo City)  
-**Date:** November 30, 2026
+**Status:** For Head IT & Stakeholder Review  
+**Prepared by:** Group 3  
+**Date:** December 1, 2026
 
 <br /><br /><br />
 
@@ -25,51 +25,55 @@
 
 ### 1.1 Document Purpose
 
-This Software Requirements Specification (SRS) defines the functional requirements, non-functional quality attributes, business rules, system architecture, database schema, and operational setup of the **Iloilo City Public Library Management System**. It serves as the official technical handover and review manuscript for the Head of Information Technology at DASMO Iloilo City prior to production sign-off and future on-premise MySQL migration.
+This Software Requirements Specification (SRS) explains how the **Iloilo City Public Library Management System** works, what rules it enforces, how it protects patron data, and how to run and maintain it. It is written for both **library leadership and non-technical stakeholders** reviewing day-to-day operations and the **Head of Information Technology at DASMO Iloilo City** preparing for production sign-off and future City Hall MySQL migration.
+
+> **How to Read This Document:**
+> - **Sections 1 through 6** are written in clear, everyday language so library heads, librarians, and city officials can understand every workflow, rule, and safety feature without needing an IT background. Short **IT Reference** notes appear at the bottom of technical items so IT reviewers can trace exact system modules.
+> - **Sections 7 and 8** provide the complete database map, column dictionary, software list, and installation guide for the Head IT and technical operations team.
 
 ### 1.2 Product Scope
 
-The legacy prototype of the library portal ran across a local Python Flask and XAMPP MySQL desktop installation (`127.0.0.1:5000`) storing uploads on local disk, encrypting public catalog fields with local keys, and executing backups via in-process Python threads. That architecture introduced single-machine reliability risks, blocked full-text catalog search, and lacked copy-level condition tracking.
+Previously, the project began as the PHINMA University of Iloilo Cybersecurity-Enhanced Library Management System (CELMS) capstone prototype running on a **single local office computer** using Python Flask and a local XAMPP MySQL database (`127.0.0.1:5000`, with 14 initial tables). Files were stored only on that computer's hard drive, public book fields were locked with local encryption keys that prevented normal search, and backups stopped if that computer turned off.
 
-The upgraded system replaces that prototype with a single cloud-ready **Next.js 16 (TypeScript) + Supabase PostgreSQL** web platform featuring:
-- Public book catalog search (`/browse`), event listings, and institutional information pages.
-- Multi-method patron and staff authentication (password, email OTP, 6-digit PIN, QR code sign-in, and password/PIN reset).
-- Three-step online patron registration with Valid ID upload and explicit RA 10173 Data Privacy Act consent.
-- A self-service Member Portal (borrowed books tracking, loan renewal requests, borrow history, favorites, search history, event calendar, notifications, and multi-language/theme preferences).
-- Dedicated Librarian and Administrator workspaces covering copy-level book cataloging (`book_copies`), atomic borrowing and return circulation workflows, overdue fine assessment, fine payments and waivers, lost/damaged replacement tracking, patron account approvals, CSV exports, automated/manual Dropbox backups, and security/audit logs.
+Version 3.0 upgrades and hardens that foundation into an **always-online, 28-table cloud-ready web portal** built on **Next.js 16 (TypeScript) and Supabase PostgreSQL**, preserving core security features such as the Iloilo City trivia CAPTCHA, email OTP, RBAC, and encryption:
+- **Public Book Search & Info:** Anyone can search the library catalog online (`/browse`), check real-time shelf availability, see upcoming library events, and read library announcements.
+- **Flexible, Protected Sign-In:** Patrons and staff can sign in with a password, a quick QR code scan, an optional email One-Time Passcode (OTP), or a 6-digit security PIN, and reset forgotten passwords or PINs by email.
+- **3-Step Online Membership Sign-Up:** Citizens apply online in three guided steps, upload a Valid ID photo, and explicitly check the mandatory Philippine Data Privacy Act (RA 10173) consent box.
+- **Member Self-Service Portal:** Approved members can view borrowed books and due dates, request renewals online, review borrowing history and fines, save favorite books, manage notifications, and switch between English, Filipino, and Hiligaynon or choose from 6 dark and daylight themes.
+- **Librarian & Administrator Workspaces:** Staff track every individual physical book copy (`book_copies`), process borrow and return transactions safely without double-counting, collect overdue fines or record waivers, issue permanent wallet-sized library cards, approve patron accounts, download safe spreadsheet exports, back up files to Dropbox, and review audit logs.
 
 **Outside Scope:**
-- The legacy Python Flask application (`legacy-flask/`) is archived for historical reference only and is out of scope for deployment or maintenance.
-- Online payment gateway processing (credit cards, e-wallets, or bank transfers); all fine payments are recorded over-the-counter in PHP by library staff.
-- Direct hardware integration with dedicated RFID security gates or proprietary POS thermal printer drivers; the system prints standard receipts and physical library cards through browser print views.
+- The old Python Flask prototype (`legacy-flask/`) is kept only for historical reference and will not be deployed or maintained.
+- Online payment apps or credit cards (such as GCash, Maya, or online banking gateways) are not directly connected; staff record all fine payments at the front desk in Philippine Pesos (PHP).
+- Specialized hardware such as walk-through RFID security gates or proprietary thermal receipt drivers are not integrated; library cards and borrowing slips print cleanly from standard web browsers.
 
-### 1.3 Definitions and Terminology
+### 1.3 Definitions and Terminology (Plain-Language Glossary)
 
-| Term / Abbreviation | Definition |
+| Term | Plain-English Meaning |
 | :--- | :--- |
-| **Administrator** | Authorized system administrator with full oversight over staff/member accounts, role changes, fine waivers, system maintenance/lockdown, backups, and security/error logs. |
-| **Librarian** | Authorized library staff member responsible for cataloging books, issuing library cards, processing checkouts, returns, renewals, incidents, and fine collections, without access to patron contact PII. |
-| **Registered Member** | Approved citizen patron holding an authenticated account linked to a member library card, eligible to access the Member Portal and submit online renewal requests. |
-| **Walk-In Borrower** | Patron assisted directly at the front desk by staff using a walk-in borrower library card entry without requiring an online member login. |
-| **Copy-Level Inventory (`book_copies`)** | Database tracking of each individual physical volume under a book title using a unique copy number and accession barcode identifier. |
-| **Accession Number** | Unique library property identifier assigned to each physical copy (e.g., `ICPL-0001-C001`) for physical inventory and condition auditing. |
-| **RBAC** | Role-Based Access Control enforcing distinct permissions for `user` (member), `librarian`, and `admin` roles at middleware, API route, and repository layers. |
-| **MFA / OTP / PIN** | Multi-Factor Authentication supporting optional email One-Time Passcodes (OTP) and 6-digit Personal Identification Numbers (PIN). |
-| **RLS** | Row Level Security in PostgreSQL restricting direct anonymous key reads while server routes execute authorized operations using app-layer checks. |
-| **CSP / CSRF / SSRF** | Content Security Policy, Cross-Site Request Forgery, and Server-Side Request Forgery browser and backend protections. |
-| **RA 10173** | Republic Act No. 10173, the Philippine Data Privacy Act of 2012, governing lawful processing, consent logging, and protection of citizen PII. |
-| **Centavo Integer Math** | Internal financial computation storing and calculating PHP currency strictly in integer centavos (e.g., `50000` centavos for ₱500.00) to eliminate floating-point rounding drift. |
-| **DASMO** | City government IT infrastructure environment targeted for future database migration to MySQL 8+. |
+| **Administrator (`admin`)** | Top-level library system manager. Has full control over staff and member accounts, role approvals, fine waivers, lost-book settlements, holiday closures, emergency system lockdowns, cloud backups, and audit logs. |
+| **Librarian (`librarian`)** | Front-desk library staff. Manages book cataloging, individual copy conditions, library card creation, checkouts, returns, renewals, fine collection, events, and announcements. Cannot view private patron phone numbers, home addresses, or Valid ID images. |
+| **Registered Member (`user`)** | Approved citizen patron with a personal portal account linked to a member library card. Can track loans, save favorites, and request renewals online. |
+| **Walk-In Borrower (`borrower`)** | Visitor assisted directly at the front desk by staff using a walk-in library card record without needing an online account. |
+| **Copy-Level Inventory (`book_copies`)** | Tracking each physical copy of a book individually instead of only keeping one lump-sum count, so staff know exactly which physical copy is available, borrowed, damaged, or lost. |
+| **Accession Number** | Unique sticker/barcode property number placed on each individual physical copy (for example, `ICPL-0001-C001`). |
+| **Role-Based Access Control (RBAC)** | Digital permission levels ensuring patrons, librarians, and administrators can only see pages and perform actions allowed for their role. |
+| **All-or-Nothing Saving (Atomic RPC)** | A database safety rule where multi-step actions (like checking out a book and updating shelf counts) either succeed completely together or cancel cleanly together—never leaving half-finished or mismatched records. |
+| **Multi-Factor Authentication (MFA / OTP / PIN)** | Extra sign-in checks beyond a password, such as a temporary code sent by email (OTP) or a 6-digit personal PIN. |
+| **Centavo Integer Math** | Counting money strictly in whole centavos inside the computer (for example, storing ₱500.00 as `50000` centavos) so rounding errors can never add or drop a single centavo. |
+| **RA 10173** | Philippine Data Privacy Act of 2012, which requires clear citizen consent before collecting personal details and strict protection of personal information and Valid IDs. |
+| **Security Shields (RLS / CSP / CSRF / SSRF)** | Built-in safety locks that block direct database snooping (RLS), stop unsafe browser scripts (CSP), reject forged web requests from outside sites (CSRF), and prevent the server from fetching internal/private network links (SSRF). |
+| **DASMO** | The Iloilo City Government IT environment where the database is planned to move from cloud PostgreSQL to an on-premise MySQL server in Phase 2. |
 
 ### 1.4 Document Overview
 
-- **Section 2 (Product Overview):** Workflow perspective, role-based capabilities, user classes, constraints, dependencies, and future roadmap.
-- **Section 3 (System Requirements):** External interfaces, 16 formal functional requirements (`FR-01`–`FR-16`), 10 non-functional requirements (`NFR-01`–`NFR-10`), 12 business rules (`BR-01`–`BR-12`), and security/privacy/compliance controls.
-- **Section 4 (MVP and Future Direction):** Production release scope and phased DASMO MySQL handover plan.
-- **Section 5 (System Flowchart):** End-to-end authentication/routing and circulation process flowcharts.
-- **Section 6 (Use Case Diagram):** UML-style actor use case map and detailed use case specifications (`UC-01`–`UC-10`).
-- **Section 7 (ERD and Data Dictionary):** Entity Relationship Diagram and complete column definitions across all 28 database tables (`001`–`020`).
-- **Section 8 (Technical Documentation):** Exact software stack, module architecture, and installation/configuration guide.
+- **Section 2 (Product Overview):** Plain-language summary of how the portal works for each user group, current limits, external tools used, and future plans.
+- **Section 3 (System Requirements):** Screens and devices supported, 16 core system features (`FR-01`–`FR-16`), 10 quality standards (`NFR-01`–`NFR-10`), 12 library policy rules (`BR-01`–`BR-12`), and privacy/security safeguards.
+- **Section 4 (MVP and Future Direction):** What is ready for launch today and the step-by-step plan for the future DASMO MySQL handover.
+- **Section 5 (System Flowchart):** Visual step-by-step diagrams for Sign-In Safety Checks and Book Borrowing/Return Workflows.
+- **Section 6 (Use Case Diagram):** Actor overview diagram plus 10 step-by-step guides (`UC-01`–`UC-10`) showing normal actions and error handling.
+- **Section 7 (ERD and Data Dictionary):** Plain-language table guide plus complete technical diagram and column reference for all 28 database tables (`001`–`021`).
+- **Section 8 (Technical Documentation):** Software versions, folder guide, environment setup, and terminal commands for IT staff.
 
 ---
 
@@ -77,52 +81,51 @@ The upgraded system replaces that prototype with a single cloud-ready **Next.js 
 
 ### 2.1 Product Perspective
 
-The Iloilo City Public Library Management System is a standalone, full-stack web application built on **Next.js 16 App Router** and hosted cloud infrastructure, replacing the legacy desktop Flask/XAMPP application. Public visitors and members interact over standard HTTPS browsers, while staff operate dedicated portals sharing unified API routes (`/api/*`), domain services (`src/services/`), Zod validators (`src/validators/`), and data repositories (`src/repositories/`).
+The Iloilo City Public Library Management System is a unified, modern web portal used through ordinary desktop or mobile web browsers. Citizens browse books and manage their accounts online, while librarians and administrators sign in to dedicated front-desk workspaces.
 
-Currently backed by **Supabase PostgreSQL**, all core security, authentication, circulation validation, and currency math are enforced at the **Next.js application layer** (`requireSession`, `requireStaff`, `requireAdmin`, `verifyRepositoryActor`) rather than relying exclusively on Postgres RLS policies. This ensures a structured migration path to **DASMO MySQL 8+** with a documented **38.5% Postgres-specific footprint** (`10` of `26` hardened audit fixes and `444` Supabase `.from()` calls + `8` PL/pgSQL RPCs).
+Behind the scenes, all safety rules—such as verifying who is signed in, checking staff roles, enforcing borrowing limits, and calculating overdue fines in centavos—run directly inside the application server (`Next.js`), not solely inside cloud database settings. This makes the system resilient today and simplifies moving the database to City Hall's **DASMO MySQL** server later, with **38.5% (`10` of `26`)** of audited security fixes relying on PostgreSQL-specific features documented for conversion.
 
 ### 2.2 Product Functions
 
-- **Public Visitor:** Browse and search the live catalog, filter by category/condition/availability, inspect book details and shelf locations, view recurring library events and global announcements, sign up online (`SignupWizard`), and submit QR login handoffs.
-- **Registered Member:** Sign in with password, MFA (OTP/PIN), or QR scan; track active borrowed books and due dates; request loan renewals; inspect full return history and fines; manage favorite books and search history; view targeted notifications; switch UI language (`English`, `Filipino`, `Hiligaynon`) and themes; and request account deactivation or deletion.
-- **Librarian:** Access operational dashboards; add, edit, and retire physical copies (`book_copies`); catalog titles via ISBN auto-fill; register member and walk-in library cards; process returns, renewals, fine payments, and lost/damaged incidents; print permanent library cards and borrowing slips; approve/reject member registrations and renewals; and manage events and announcements without viewing patron phone/address/ID PII.
-- **Administrator:** Perform all Librarian functions plus approve/manage Librarian and Admin accounts, assign/revoke roles, waive overdue fines, perform admin backdated checkouts/returns, resolve replacement cases, delete return/audit records, inspect decrypted patron Valid IDs and contact details, export CSV reports, manage library closed holidays, toggle maintenance mode or emergency system lockdown, and trigger manual or scheduled Dropbox backups.
+- **Public Visitors:** Search and filter the library catalog by title, author, category, ISBN, or accession barcode; see whether a book is *Available to Borrow* or *Reading Room Only*; inspect shelf locations; read library announcements and events; register online with Valid ID upload; or sign in via QR code.
+- **Registered Members:** Sign in securely with password, email OTP, 6-digit PIN, or QR scan; see active borrowed books and due dates; submit online renewal requests; view borrow history and any unpaid fines; bookmark favorites and check search history; read personal notifications; switch UI themes or languages (`English`, `Filipino`, `Hiligaynon`); and request account deactivation or deletion.
+- **Librarians:** View daily circulation summaries; add books (manually or via ISBN lookup) and track individual copies; register Member and Walk-In Borrower cards; lend and return books; handle renewals, overdue fine payments, and damaged/lost reports; print reusable physical library cards and borrowing receipts; review patron sign-up and renewal requests; and post announcements or events (with patron contact phone numbers, home addresses, and Valid ID photos automatically hidden).
+- **Administrators:** Perform every librarian task plus approve librarian/admin accounts, assign or revoke roles, waive overdue fines with recorded justification, handle backdated staff corrections, mark lost-book replacements as settled, delete erroneous return/audit records, view encrypted patron Valid IDs and contact details, export CSV reports, manage library closed holidays, toggle maintenance mode or emergency lockdown, review security logs, and trigger Dropbox cloud backups.
 
 ### 2.3 Target Users
 
-| User Class | Role Key | Primary Responsibilities & Access Level |
+| User Group | System Role | What They Do in the System |
 | :--- | :--- | :--- |
-| **Public Visitor** | Unauthenticated | Read-only catalog search (`/browse`), About Us, Events view, Registration (`/signup`), and Login (`/login`). |
-| **Registered Member** | `user` | Self-service portal under `/user/*` scoped strictly to their own loans, renewals, favorites, history, and preferences. |
-| **Librarian** | `librarian` | Front-desk catalog, copy inventory, and circulation workflows under `/librarian/*`; contact PII and Valid IDs are redacted. |
-| **Administrator** | `admin` | Full governance, user/staff management, fine waivers, system settings, audit logs, and cloud backups under `/admin/*` and `/system-settings`. |
-| **DASMO IT Operations** | Infrastructure / DevOps | Environment provisioning, Supabase/MySQL administration, CI/CD security checks, cron secret rotation, and disaster recovery. |
+| **Public Visitor** | Visitor (Not signed in) | Searches the public book catalog, views events and About Us info, registers for membership, and signs in. |
+| **Registered Member** | `user` | Uses the Member Portal (`/user/*`) to track personal loans, submit renewal requests, save favorites, and adjust language or theme settings. |
+| **Librarian** | `librarian` | Runs daily front-desk catalog, copy inventory, and circulation tasks (`/librarian/*`); private patron contact info and Valid ID images are hidden. |
+| **Administrator** | `admin` | Manages staff approvals, roles, fine waivers, closed holidays, maintenance/lockdown, security logs, and Dropbox backups (`/admin/*`, `/system-settings`). |
+| **DASMO IT Team** | IT Operations | Hosts the application, manages environment secrets, runs security checks, applies database updates, and oversees the future MySQL transition. |
 
 ### 2.4 Product Limitations
 
-- Over-the-counter fine collection only; no online payment processor (GCash, Maya, card) is connected.
-- Requires active internet connectivity; there is no offline local synchronization cache for front-desk terminals.
-- Card and receipt printing relies on standard browser print stylesheets (`window.print()`) rather than native thermal printer SDKs.
-- Data retention and legal hold controls in `/system-settings` currently display retention policies and lock destructive purge buttons as read-only safeguards pending backend automated purge scheduling.
-- Atomic database RPCs (`create_book_with_copies`, `borrow_book_copy_atomic`, `borrow_card_books_atomic`, `process_book_return_atomic`) currently use PostgreSQL PL/pgSQL and must be ported to MySQL InnoDB stored procedures or application transactions during DASMO handover.
+- **Front-Desk Payments Only:** Fines and lost-book payments are collected in person and recorded by staff; no online credit card or e-wallet payment checkout is integrated.
+- **Requires Internet Connection:** Because all staff terminals share live inventory counts to prevent double-lending, an active internet connection is required.
+- **Standard Browser Printing:** Physical library cards and borrowing slips print through standard browser print dialogs (`window.print()`) rather than specialized thermal receipt hardware drivers.
+- **Retention Cleanup Safeguard:** The System Settings page displays official retention periods and locks destructive cleanup buttons under Legal Hold until automated server purge jobs are enabled in Phase 3.
+- **Database Procedures Use PostgreSQL Today:** All-or-nothing borrow, return, and book-creation routines currently run as PostgreSQL stored procedures (`001`–`021`) and will be translated into MySQL transactions during the DASMO handover.
 
 ### 2.5 Assumptions and Dependencies
 
-- Users access the portal using modern evergreen browsers (Chrome, Edge, Firefox, Safari) with JavaScript and cookies enabled.
-- Production hosting runs Node.js 20+ with verified HTTPS termination (`x-real-ip` / trusted proxy headers).
-- The application depends on:
-  - **PostgreSQL (Supabase):** Core relational datastore (migrations `001` through `020` applied).
-  - **Dropbox API:** Encrypted/cloud storage for book cover uploads, event banners, Valid ID documents, library card photos, and compressed database/file backups.
-  - **Resend API:** Transactional email delivery for MFA OTPs, password/PIN resets, and optional event reminders.
-  - **Open Library & Google Books APIs:** Optional ISBN metadata lookup invoked from server-side routes through SSRF-hardened HTTPS validation.
-- Official library operational dates, due dates, closed holidays, and overnight cron windows follow the **Asia/Manila (UTC+8)** timezone.
+- Users have a current web browser (Chrome, Edge, Firefox, or Safari) with JavaScript and cookies enabled.
+- Production servers run Node.js 20 or newer over encrypted HTTPS connections.
+- The system connects to four external services:
+  - **Supabase PostgreSQL:** Stores all library records (`001` through `021` database updates applied).
+  - **Dropbox:** Safely stores uploaded book covers, event banners, Valid ID images, card photos, and compressed backup archives.
+  - **Resend Email Service:** Sends login OTP codes, password/PIN reset links, and optional event reminder emails.
+  - **Open Library & Google Books:** Looks up book details and cover images when staff enter an ISBN (with built-in URL safety checks blocking private network addresses).
+- All loan dates, overdue day calculations, closed holidays, and overnight reminders follow **Philippine Time (`Asia/Manila`, UTC+8)**.
 
 ### 2.6 Future Scope
 
-- Full **DASMO MySQL 8+ / MariaDB** migration replacing Supabase `.from()` calls and PostgreSQL RPCs with unified SQL transactions.
-- Execution of automated data retention purge jobs integrated with the existing Legal Hold safeguard.
-- Direct USB/Bluetooth hardware barcode scanner integration workflows and SMS due-date notifications.
-- Execution of CI-integrated k6 load benchmarks (`test/k6/load.js`) and full live browser `axe-core` WCAG verification against staging environments.
+- **Phase 2 (City Hall MySQL Handover):** Move database operations from cloud PostgreSQL (`444` table queries across `54` files and `8` stored procedures) to City Hall's on-premise **DASMO MySQL 8+ / MariaDB** server.
+- **Phase 3 (Governance & Quality Expansion):** Activate automated scheduled record purging synchronized with Legal Hold, run automated live browser accessibility (`axe-core`) and high-traffic stress (`k6`) checks in CI, and publish formal IT recovery runbooks.
+- **Future Conveniences:** Optional SMS due-date reminders, offline front-desk fallback queue, and direct USB/RFID hardware integrations.
 
 ---
 
@@ -130,232 +133,240 @@ Currently backed by **Supabase PostgreSQL**, all core security, authentication, 
 
 ### 3.1 External Interfaces
 
-- **User Interfaces:** Responsive web interface built with React 19 and Tailwind CSS v4 supporting 6 themes (Midnight Navy dark/indigo/slate variants and 4 high-contrast daylight themes: Daylight Light, Cobalt, Riso Cream, Raw Clay), minimum 44x44px touch targets, modal focus traps, keyboard arrow navigation, skip-to-content landmarks, and live English, Filipino, and Hiligaynon translations.
-- **Hardware Interfaces:** Standard workstation monitors, mobile devices, keyboard wedge barcode scanners (supporting ISBN/Accession code search entry), and office laser/inkjet or cardstock printers for permanent wallet-sized physical library cards and borrowing receipts.
-- **Software & External API Interfaces:**
-  - **PostgreSQL REST & RPC Client (`@supabase/supabase-js` / `@supabase/ssr`):** Server-side database queries and transactional stored procedures over HTTPS.
-  - **Dropbox Content & API (`api.dropboxapi.com`, `content.dropboxapi.com`):** OAuth refresh-token uploads, temporary preview links, cleanup deletes, and compressed JSON backup archives.
-  - **Resend Email Service:** HTTPS REST calls for OTP codes, password/PIN reset links, and event reminder batches.
-  - **Metadata Fetchers (`www.googleapis.com`, `openlibrary.org`):** Server-side ISBN lookup and thumbnail downloaders restricted by manual-redirect SSRF validation.
-  - **Cron / Scheduler Endpoints (`/api/backup`, `/api/cron/event-reminders`):** Authenticated via constant-time `Authorization: Bearer <CRON_SECRET>` headers.
+- **Screens & Accessibility:** Works across desktop monitors, tablets, and phones. Offers 6 high-contrast themes (midnight dark variants plus 4 bright daylight themes: Light, Cobalt, Riso Cream, Raw Clay), large 44x44px buttons, keyboard navigation inside menus and pop-ups, and full English, Filipino, and Hiligaynon translations.
+- **Office Hardware:** Works with everyday PCs, mobile devices, USB barcode scanners (typing ISBN or Accession numbers straight into search boxes), and standard office printers for wallet-sized physical library cards and transaction receipts.
+- **Connected Online Services:** Communicates over secure HTTPS links with Supabase PostgreSQL for live library data, Dropbox for protected document and backup storage, Resend for verification emails, and Google Books / Open Library for optional ISBN metadata auto-fill.
 
 ### 3.2 Functional Requirements
 
-#### FR-01 — Multi-Method Authentication & Session Management
-- **Actor:** Registered Member, Librarian, Administrator
-- **Requirement:** The system shall authenticate users via email/username and bcrypt-verified password, optional OTP/PIN MFA challenges, and time-limited QR login tokens, issuing HTTP-only session cookies recorded in `login_sessions` and enforcing single-use 30-minute reset tokens.
-- **Acceptance Criteria:** Valid credentials create an active row in `login_sessions` (`logout_at IS NULL`); five failed login attempts lock the account temporarily (`423`); logout marks `logout_at` and revoked cookies are immediately rejected (`401`) across all authenticated routes.
+#### FR-01 — Flexible Sign-In and Instant Sign-Out Control
+- **Who Uses It:** Registered Members, Librarians, Administrators
+- **What the System Does:** Lets users sign in using email or username plus password, passes an Iloilo City trivia CAPTCHA check to block automated bots, supports optional email One-Time Passcodes (OTP), 6-digit PINs, or a quick QR scan, and lets users reset forgotten passwords or PINs using single-use links valid for 30 minutes.
+- **How We Verify It Works:** Each sign-in creates an active tracked session; 5 consecutive wrong attempts lock the account temporarily for protection; signing out immediately voids the browser session so even a saved cookie cannot reopen private pages.
+- *IT Reference:* `auth.service.ts`, `login_sessions` (`logout_at IS NULL`), HTTP `401`/`423`.
 
-#### FR-02 — Online Patron Registration & RA 10173 Consent
-- **Actor:** Public Visitor
-- **Requirement:** The system shall provide a 3-step registration wizard (`SignupWizard`) requiring complete personal profile details, Valid ID image upload, password criteria validation, and mandatory explicit RA 10173 privacy consent.
-- **Acceptance Criteria:** Submission without `privacy_consent === true` is rejected by both client validation and server Zod validation (`400`); valid submissions create a pending user (`is_approved = FALSE`) and persist `consent_granted_at` in UTC ISO format.
+#### FR-02 — Online Patron Sign-Up and Mandatory Data Privacy Consent
+- **Who Uses It:** Public Visitors
+- **What the System Does:** Guides new patrons through a 3-step registration form collecting personal details, a clear photo of their Valid ID, a strong password, and mandatory agreement to the RA 10173 Data Privacy notice.
+- **How We Verify It Works:** Submitting without checking the privacy consent box is blocked on both the screen and the server. Approved submissions save as "Pending Approval" alongside the exact UTC date and time privacy consent was granted.
+- *IT Reference:* `SignupWizard.tsx`, `validators/auth.ts`, migration `020_add_consent_timestamp.sql` (`consent_granted_at`).
 
-#### FR-03 — Public Catalog Search & Accessibility
-- **Actor:** Public Visitor, Registered Member
-- **Requirement:** The system shall allow unauthenticated and authenticated users to search catalog titles, authors, categories, ISBNs, call numbers, and accession numbers with plain-language bilingual labels (`Shelf Location / Call Number`, `Book Code / ISBN`, `Available to Borrow`, `Reading Room Only`).
-- **Acceptance Criteria:** Filtered results return accurate copy availability from `book_inventory` and `book_copies`, render in under 500ms on indexed fields, and display step-by-step front-desk borrowing instructions in `BookDetailModal`.
+#### FR-03 — Plain-Language Public Book Search
+- **Who Uses It:** Public Visitors, Registered Members
+- **What the System Does:** Allows anyone to search books by title, author, category, ISBN, call number, or physical copy accession number, showing clear plain-language tags like *Shelf Location / Call Number*, *Available to Borrow*, and *Reading Room Only*.
+- **How We Verify It Works:** Matching books load quickly using high-speed search indexes, display accurate on-shelf counts, and provide clear front-desk borrowing instructions when a book is clicked.
+- *IT Reference:* `/browse`, `BookDetailModal`, `books` / `book_inventory` / `book_copies`, `pg_trgm` indexes.
 
-#### FR-04 — Atomic Book Cataloging & Copy-Level Inventory
-- **Actor:** Librarian, Administrator
-- **Requirement:** The system shall create a new book record, its `book_inventory` summary row, and its tracked `book_copies` rows atomically through `create_book_with_copies`, supporting optional ISBN auto-fill and unique catalog/accession identifiers.
-- **Acceptance Criteria:** Duplicate catalog codes or accession numbers roll back the entire transaction and raise a structured `BookConflictError` (`409`); counter mismatches violating non-negative or `sum <= volumes` check constraints return HTTP `400`.
+#### FR-04 — Safe Book Creation with Individual Copy Tracking
+- **Who Uses It:** Librarians, Administrators
+- **What the System Does:** Creates a book title, its summary stock record, and every physical copy row together as one all-or-nothing step, optionally fetching details automatically by ISBN.
+- **How We Verify It Works:** If a catalog code or accession barcode already exists, the entire save cancels cleanly without leaving half-saved book records or broken stock counts.
+- *IT Reference:* `create_book_with_copies` RPC (`018`, `021`), `BookConflictError` (`409`).
 
-#### FR-05 — Physical Copy Condition & Lifecycle Management
-- **Actor:** Librarian, Administrator
-- **Requirement:** The system shall track individual physical copies across conditions (`Good`, `Fair`, `Damaged`, `Destroyed`, `Lost`, `Under Repair`) and circulation statuses (`Available`, `Borrowed`, `Reserved`, `Unusable`) using optimistic concurrency and anti-resurrection guards.
-- **Acceptance Criteria:** Retiring or updating a `Destroyed`/`Lost` `Unusable` copy back into circulation is blocked (`409`); concurrent updates colliding on `updated_at` return HTTP `409`; inventory summary counters recompute automatically from `book_copies`.
+#### FR-05 — Physical Copy Condition & Anti-Resurrection Rules
+- **Who Uses It:** Librarians, Administrators
+- **What the System Does:** Tracks each individual copy's physical condition (*Good*, *Fair*, *Damaged*, *Destroyed*, *Lost*, *Under Repair*) and availability (*Available*, *Borrowed*, *Reserved*, *Unusable*), preventing simultaneous conflicting edits.
+- **How We Verify It Works:** Copies marked *Destroyed* or *Lost* cannot be accidentally placed back into circulation, simultaneous edits by two staff members return a conflict warning instead of overwriting data, and total book counts automatically recalculate from individual copies.
+- *IT Reference:* `src/repositories/inventory.ts`, `book_copies.updated_at` optimistic check (`409`), migrations `014`/`017`/`018`.
 
-#### FR-06 — Library Card Issuance & Permanent Printable Physical Card
-- **Actor:** Librarian, Administrator
-- **Requirement:** The system shall allow staff to register Member or Walk-In Borrower library cards via `/admin/library-cards` or `/librarian/library-cards` and print both a permanent, reusable wallet-sized Library Card (`PrintLibraryCardModal`) and a separate transactional borrowing receipt.
-- **Acceptance Criteria:** The printable physical library card excludes temporary book lists and due dates, displaying library seal, patron name, photo/avatar, card number, tier badge, issued/expiry dates, `*ICPL-XXXXXX*` barcode, and signature lines cleanly under `@media print`.
+#### FR-06 — Permanent Printable Library Cards and Borrowing Slips
+- **Who Uses It:** Librarians, Administrators
+- **What the System Does:** Lets staff issue Member or Walk-In Borrower library cards and print two separate documents: a permanent wallet-sized Library Card for everyday visits, and a transaction receipt showing borrowed titles and due dates.
+- **How We Verify It Works:** The permanent physical card displays the official library seal, patron name and photo, card ID, membership tier, validity dates, scannable barcode, and signature lines without cluttering it with single-visit book lists.
+- *IT Reference:* `/admin/library-cards`, `/librarian/library-cards`, `PrintLibraryCardModal`.
 
-#### FR-07 — Atomic Book Checkout & Borrowing Limits
-- **Actor:** Librarian, Administrator
-- **Requirement:** The system shall execute all book checkouts through atomic database RPCs (`borrow_book_copy_atomic` / `borrow_card_books_atomic`), failing closed with `503` if RPCs are unavailable and enforcing member eligibility guards, Reference Section blocks, and the maximum active borrow limit.
-- **Acceptance Criteria:** Simultaneous checkouts for the last available copy produce exactly one success and one `409` conflict; Reference Section or non-borrowable books return `400`; members exceeding `MAX_ACTIVE_BORROWS` (`2`), having unpaid fines >= ₱1.00, having expired cards, having pending replacements, or marked inactive/unapproved are rejected (`400`/`403`/`409`).
+#### FR-07 — Safe Book Checkout & Borrowing Limit Enforcement
+- **Who Uses It:** Librarians, Administrators
+- **What the System Does:** Checks patron eligibility and completes checkouts all-or-nothing so two front-desk clerks can never lend the exact same copy at the exact same moment.
+- **How We Verify It Works:** If two staff click Checkout on the last available copy simultaneously, one succeeds and the second is safely blocked. Borrowing is also blocked if a patron is inactive, has an expired card, has a pending lost-book replacement, owes ₱1.00 or more in unpaid fines, already holds 2 books, or selects a *Reference / Reading Room Only* book.
+- *IT Reference:* `borrow_book_copy_atomic` / `borrow_card_books_atomic` RPCs (`503` fail-closed, `400`/`403`/`409`).
 
-#### FR-08 — Atomic Book Return & Overdue Fine Calculation
-- **Actor:** Librarian, Administrator
-- **Requirement:** The system shall process all book returns atomically via `process_book_return_atomic` using integer centavo arithmetic in Asia/Manila working days (Monday–Saturday excluding Sundays and `library_holidays`) at ₱10.00/day per returned volume, capped at `MAXIMUM_OVERDUE_FINE_CAP_PHP` (₱500.00).
-- **Acceptance Criteria:** Repeating a return on an already-returned or terminally resolved loan returns `409` (`ALREADY_RETURNED`); overdue fines accumulate only on open working days, never suffer floating-point drift, never exceed ₱500.00, and atomically update `book_returns`, `book_return_items`, `library_card_books`, `book_copies`, and `book_inventory`.
+#### FR-08 — Book Returns & Automatic Working-Day Fine Calculation
+- **Who Uses It:** Librarians, Administrators
+- **What the System Does:** Records returned books alongside their inspected condition and calculates overdue fines automatically at ₱10.00 per open working day per book (Monday to Saturday, skipping Sundays and declared library holidays), capped at ₱500.00.
+- **How We Verify It Works:** Submitting a return twice for the same loan is rejected cleanly so fines cannot double. Overdue math executes strictly in integer centavos, pauses on Sundays and closed holidays, stops at the ₱500.00 cap, and updates stock counts together in one safe step.
+- *IT Reference:* `process_book_return_atomic` RPC (`021`), `policy.ts`, `rules.ts`, `library_holidays` (`016`).
 
-#### FR-09 — Loan Renewal Management
-- **Actor:** Registered Member, Librarian, Administrator
-- **Requirement:** The system shall allow active members to submit at most one pending renewal request per card and allow staff to approve or directly execute renewals up to a maximum of 2 renewals, extending `date_return` by 7 days capped at 14 days from issue/today.
-- **Acceptance Criteria:** Renewal is blocked (`409`) if the card is expired, overdue, at max 2 renewals, has pending replacements, has unpaid fines >= ₱1.00, or if another patron holds a `Reserved` copy when no `Available` copies remain; optimistic locking prevents double-click renewal races.
+#### FR-09 — Loan Renewal Requests & Staff Approvals
+- **Who Uses It:** Registered Members, Librarians, Administrators
+- **What the System Does:** Allows eligible members to submit one pending renewal request per card from their portal, and allows staff to approve or directly extend due dates by 7 days (up to 2 renewals and a 14-day maximum span).
+- **How We Verify It Works:** Renewals are blocked automatically when the card is expired, overdue, already renewed twice, owes ₱1.00 or more in unpaid fines, has a pending replacement, or when another patron holds a reservation on the last available copy.
+- *IT Reference:* `uq_ar_pending_renew_card`, `renewLibraryCardAtomically`, `account_requests`.
 
-#### FR-10 — Fine Payment Recording, Idempotency & Admin Waiver
-- **Actor:** Librarian (record payment), Administrator (record payment & waive fine)
-- **Requirement:** The system shall record partial or full fine payments into `fine_payments` using required unique `idempotency_key` values and permit Administrators alone to waive fines with a mandatory reason.
-- **Acceptance Criteria:** Retrying a request with the same `idempotency_key` returns the original payment cleanly (`idempotent_replay: true`) without double-charging; overpayments exceeding the remaining centavo balance fail (`400`); non-admins attempting `waive_fine` receive `403`.
+#### FR-10 — Fine Collection, Duplicate Protection & Admin Waivers
+- **Who Uses It:** Librarians (collect payments), Administrators (collect payments and waive fines)
+- **What the System Does:** Records partial or full cash/desk fine payments safely against duplicate clicks using a unique payment key, while allowing only Administrators to waive fines after writing an explanation.
+- **How We Verify It Works:** If a slow connection resends the same payment request, the system recognizes the unique key and returns the existing receipt without charging twice. Payments larger than what is owed are rejected, and non-administrators attempting to waive a fine are blocked.
+- *IT Reference:* `fine_payments.idempotency_key` (`015`), `record_fine_payment`, `waive_fine` (`403` for non-admin).
 
-#### FR-11 — Lost & Damaged Replacement Workflow
-- **Actor:** Librarian, Administrator
-- **Requirement:** The system shall flag loans returned as `Damaged`, `Destroyed`, or `Lost` under `replacement_pending` (requiring an affidavit reference of at least 3 characters for `Lost` items) and block new checkouts for that patron until an Administrator resolves the replacement (`replaced`, `paid_equivalent`, or `waived`).
-- **Acceptance Criteria:** Reporting a lost book without a valid affidavit fails (`400`); new borrows by the patron fail with `409` (`REPLACEMENT_PENDING`) until resolved and recorded with resolver metadata.
+#### FR-11 — Lost & Damaged Book Replacement Tracking
+- **Who Uses It:** Librarians, Administrators
+- **What the System Does:** Flags loans returned as *Damaged*, *Destroyed*, or *Lost* as "Replacement Pending" (requiring a written affidavit reference for lost books) and pauses further borrowing by that patron until resolved.
+- **How We Verify It Works:** Reporting a lost book without an affidavit reference of at least 3 characters is rejected. Once flagged, new loans for that patron remain blocked until an Administrator marks the item replaced, paid at equivalent value, or formally waived.
+- *IT Reference:* `017_replacement_status.sql`, `affidavit_reference`, `replacement_pending` / `REPLACEMENT_PENDING` (`409`).
 
-#### FR-12 — Member Portal Features
-- **Actor:** Registered Member
-- **Requirement:** The system shall provide authenticated patrons access to their currently borrowed books, return history, saved favorites, personal search history, announcements drawer, and UI theme/language settings under `/user/*`.
-- **Acceptance Criteria:** All `/api/user/*` endpoints require `role = 'user'` (`403` for wrong role, `401` for revoked sessions), reject mass-assignment of privileged columns (`role`, `fine_balance`, `is_active`, `is_approved`, `__proto__`), and confirm before logging out in `MemberShell`.
+#### FR-12 — Member Portal & Account Safeguards
+- **Who Uses It:** Registered Members
+- **What the System Does:** Provides approved members a dedicated space to check active loans, past returns, favorites, search history, announcements, and language/theme preferences, with a confirmation dialog before logging out.
+- **How We Verify It Works:** Only verified members can open member pages or endpoints, and attempts to sneak privileged fields (such as changing one's own role or fine balance) through settings forms are automatically stripped and rejected.
+- *IT Reference:* `/user/*`, `/api/user/*` (`401`/`403`), `MemberShell.tsx`, `src/validators/user.ts`.
 
-#### FR-13 — Library Events Calendar & Automated Reminders
-- **Actor:** Librarian, Administrator, Cron Runner
-- **Requirement:** The system shall support creating single and recurring events (`daily`, `weekly`, `monthly`, `yearly`) with per-occurrence exceptions (`skipped`, `modified`) and automated reminder delivery deduplicated in `event_reminder_log`.
-- **Acceptance Criteria:** Event start/end dates and times are validated against calendar constraints; reminder dispatches record one row per `(event_id, occurrence_date, remind_before_minutes)` to prevent duplicate emails.
+#### FR-13 — Library Events Calendar & Reminder Emails
+- **Who Uses It:** Librarians, Administrators, Automated Scheduler
+- **What the System Does:** Lets staff create one-time or recurring library events (daily, weekly, monthly, or yearly), adjust or skip single dates without breaking the whole series, and dispatch automated email reminders.
+- **How We Verify It Works:** Date and time ranges are validated cleanly, and a reminder log guarantees only one reminder batch is sent per event date and lead-time window.
+- *IT Reference:* `events`, `event_exceptions`, `event_reminders`, `event_reminder_log`, `/api/cron/event-reminders`.
 
-#### FR-14 — Announcements & Targeted Notifications
-- **Actor:** Librarian, Administrator, Registered Member
-- **Requirement:** The system shall support publishing pinned, categorized (`general`, `urgent`, `event`, `reminder`) global or user-targeted announcements and persisting member read/dismiss state in `notification_reads`.
-- **Acceptance Criteria:** Public unauthenticated callers only see global announcements (`target_user_id IS NULL`); members see both global and their own targeted notices and can dismiss or mark them read.
+#### FR-14 — Library Announcements & Reader Notifications
+- **Who Uses It:** Librarians, Administrators, Registered Members
+- **What the System Does:** Publishes public or member-specific announcements tagged by priority (*general*, *urgent*, *event*, *reminder*) and tracks which notices each member has read or dismissed.
+- **How We Verify It Works:** Public visitors see only library-wide announcements, while signed-in members see both library-wide notices and messages sent specifically to their account.
+- *IT Reference:* `announcements` (`target_user_id IS NULL` for public), `notification_reads`.
 
-#### FR-15 — Administrative Controls, Audit Logs & Backups
-- **Actor:** Administrator, Cron Runner
-- **Requirement:** The system shall provide real-time dashboard analytics, CSV exports (with formula-injection neutralization), maintenance/emergency lockdown toggles, Data Retention & Legal Hold visibility, audit/error logging, and Dropbox backups.
-- **Acceptance Criteria:** CSV exports log `export_csv` audit entries; role changes, fine waivers, backdated overrides, purges, and failed logins are logged with monotonic UTC timestamps; destructive retention purge buttons remain locked whenever Legal Hold is active; and `middleware.ts` fails closed (`503`) if `system_settings` cannot be verified.
+#### FR-15 — Admin Dashboard, Reports, Lockdown & Cloud Backups
+- **Who Uses It:** Administrators, Automated Scheduler
+- **What the System Does:** Displays live library metrics, exports spreadsheet-safe CSV files, toggles maintenance or emergency lockdown modes, displays retention rules with Legal Hold locks, records security/audit events, and saves encrypted backups to Dropbox.
+- **How We Verify It Works:** Every export, role change, fine waiver, override, and failed sign-in writes a chronological UTC audit log; purge buttons stay disabled while Legal Hold is active; and if the database becomes unreachable during a system-setting check, the portal safely blocks entry with a 503 screen instead of failing open.
+- *IT Reference:* `src/middleware.ts` (`503` fail-closed), `/system-settings`, `/api/backup`, `error_logs`, `backup_logs`.
 
-#### FR-16 — Role-Based Patron PII Redaction
-- **Actor:** Librarian
-- **Requirement:** The system shall redact patron contact information (`phone_number`, `address`, decrypted contact strings, and Valid ID images) from all API responses and CSV exports served to `librarian` actors.
-- **Acceptance Criteria:** Automated unit and regression tests verify `phone_number`, `address`, and `/api/admin/valid-id/*` return redacted/denied results (`403`) for Librarian sessions while remaining accessible to Administrators.
+#### FR-16 — Automatic Privacy Hiding for Librarians
+- **Who Uses It:** Librarians
+- **What the System Does:** Automatically removes sensitive personal contact details (phone numbers, street addresses, and Valid ID photos) from screens, API responses, and CSV downloads accessed by Librarians.
+- **How We Verify It Works:** Automated checks confirm Librarians receive redacted values on circulation queries and are blocked from opening Valid ID endpoints, while Administrators retain full authorized access.
+- *IT Reference:* `/api/admin/valid-id/*` (`403` for `librarian`), `redactPatronPii` across repositories/CSV exports.
 
 ---
 
 ### 3.3 Non-Functional Requirements
 
-| ID | Category | Requirement | Measurable Target / Verification |
+| ID | Quality Standard | What It Means in Practice | How It Is Measured / Verified |
 | :--- | :--- | :--- | :--- |
-| **NFR-01** | Cryptographic Storage | Passwords and 6-digit PINs shall be hashed with `bcryptjs`, never stored or logged in plaintext; sensitive patron PII and Valid IDs stored securely via Fernet/AES and Dropbox private storage. | Zero plaintext credentials in DB or logs (`audit-logger` PII scrubbing). |
-| **NFR-02** | Access Control | Every private API route and repository helper shall enforce `requireSession`/`requireStaff`/`requireAdmin`/`requireRole` and active `login_sessions` verification (`logout_at IS NULL`). | `wave2-authz.test.ts` (10/10) + `wave1-security.test.ts` (18/18) passing. |
-| **NFR-03** | Performance & Scale | Catalog queries across titles, authors, categories, and accession numbers shall leverage B-Tree and `pg_trgm` GIN indexes. | k6 threshold (`test/k6/load.js`): `p(95) < 500ms`, error rate `< 1%`. |
-| **NFR-04** | Reliability & Fail-Closed Design | Database outages on `system_settings` in Edge middleware, missing secret keys in server clients, or unavailable checkout/return RPCs shall fail closed. | HTTP `503` returned cleanly; zero non-atomic split-write fallbacks in checkout/return/catalog create. |
-| **NFR-05** | Accessibility (WCAG 2.1 AA) | UI shall maintain `>= 4.5:1` text contrast across all 6 themes, `>= 44x44px` touch targets, `>= 14px` body copy, skip-to-content links, modal focus traps, and arrow-key tab navigation. | Verified in `wave3-uiux.test.ts` (8/8); live `:3000` `axe-core` scan pending server launch. |
-| **NFR-06** | Localization (i18n) | Staff and member interfaces shall support English (`english`), Filipino (`tagalog`), and Hiligaynon (`hiligaynon`) without duplicate dictionary keys. | `staff-i18n.ts` deduplicated cleanly (`wave1-security.test.ts` / `uiuxagent.spec.ts` passing). |
-| **NFR-07** | Currency Precision | All monetary computations (overdue fines, partial payments, cap limits) shall execute strictly in integer centavos. | Zero floating-point drift across 10,000+ iterations (`wave2-inventory-peso.test.ts`). |
-| **NFR-08** | Auditability & Timezone | All audit logs shall record server-generated monotonic UTC ISO timestamps, while circulation due dates and holidays evaluate in `Asia/Manila` (`UTC+8`). | Verified across `wave2-audit.test.ts`, `wave3-data-integrity.test.ts`, and `wave3-integration.test.ts`. |
-| **NFR-09** | Automated Verification | All TypeScript types, ESLint rules, and regression suites shall pass continuously via CI (`.github/workflows/security.yml`). | `tsc --noEmit` (exit `0`), `npm run lint` (exit `0`), Vitest (`130/130` tests across `13` files passing). |
-| **NFR-10** | DASMO MySQL Portability | Security controls, authz guards, state machines, and centavo math shall live in the Next.js TypeScript layer with documented Postgres portability inventory. | `FINAL_AUDIT_REPORT.md` tracks `38.5%` Postgres-specific fixes (`10/26`) and MySQL migration blockers. |
+| **NFR-01** | Protected Secrets & IDs | Passwords and 6-digit PINs are scrambled irreversibly (`bcryptjs`) and never saved in readable text or logs; Valid IDs and personal contact details are encrypted. | Zero readable passwords or PII leaks in database or log files (`audit-logger` scrubbing). |
+| **NFR-02** | Strict Access Checks | Every private screen and server endpoint verifies an active sign-in session and user role before loading or changing data. | `wave2-authz.test.ts` (10/10) and `wave1-security.test.ts` (18/18) passing. |
+| **NFR-03** | Fast Catalog Search | Book searches across title, author, category, and accession codes use high-speed database indexes so pages stay responsive as the collection grows. | k6 load benchmark (`test/k6/load.js`): 95% of requests under `500ms`, `< 1%` error rate. |
+| **NFR-04** | Safe Fail-Closed Behavior | If the database is unreachable or a transaction procedure is missing, the system stops safely rather than bypassing security or leaving partial edits. | Returns HTTP `503`; zero partial split-writes allowed in checkout, return, or cataloging. |
+| **NFR-05** | Accessibility (WCAG 2.1 AA) | High text contrast across all 6 light/dark themes, large tap buttons (`>= 44x44px`), keyboard navigation, skip links, and focus locks inside pop-ups. | `wave3-uiux.test.ts` (8/8) passing; live browser `axe-core` audit ready on running server. |
+| **NFR-06** | Local Language Support | Staff and member portals switch cleanly between **English**, **Filipino**, and **Hiligaynon** without missing or duplicate translation labels. | `staff-i18n.ts` verified with zero duplicate keys. |
+| **NFR-07** | Exact Currency Math | All fines, partial payments, and caps calculate in whole centavos internally so totals never drift by fractions of a peso. | Verified across 10,000+ simulated cycles in `wave2-inventory-peso.test.ts`. |
+| **NFR-08** | Accurate Audit Clocks & Local Hours | Security logs use exact sequential server UTC timestamps for investigations, while due dates and holidays use Philippine Time (`Asia/Manila`). | Verified across `wave2-audit.test.ts`, `wave3-data-integrity.test.ts`, and `wave3-integration.test.ts`. |
+| **NFR-09** | Continuous Automated Testing | Every code update runs automated TypeScript type checks, ESLint quality checks, and 130 security/regression tests in GitHub Actions CI. | `tsc --noEmit` (exit `0`), `npm run lint` (exit `0`), Vitest (`130/130` tests across 13 suites). |
+| **NFR-10** | Ready for City Hall MySQL | Security rules and fine math stay in the Next.js app layer so switching databases later requires changing only the data connector layer. | `FINAL_AUDIT_REPORT.md` tracks `38.5%` Postgres-specific fixes (`10/26`) for DASMO handover. |
 
 ---
 
-### 3.4 Business Rules
+### 3.4 Business Rules (Official Library Policies Built Into the Software)
 
-| ID | Rule | Enforcing Modules |
-| :--- | :--- | :--- |
-| **BR-01** | **Maximum Active Loans:** A patron may have at most **2** active borrowed books (`MAX_ACTIVE_BORROWS = 2`) at one time. | `src/lib/circulation/policy.ts`, `017_replacement_status.sql` |
-| **BR-02** | **Loan Duration:** Default checkout loan period is **3 days** (`DEFAULT_LOAN_DAYS = 3`); maximum allowed due span is **14 days** (`MAX_LOAN_DAYS = 14`). | `src/lib/circulation/policy.ts`, `rules.ts` |
-| **BR-03** | **Renewals Limit:** A library card loan may be renewed at most **2 times**, extending the due date by **7 days** per renewal (`MAX_RENEWALS = 2`, `RENEWAL_EXTENSION_DAYS = 7`), capped at 14 days total. | `src/lib/circulation/policy.ts`, `library-cards.ts` |
-| **BR-04** | **Working-Day Overdue Calculation:** Overdue fines accrue at **₱10.00 per working day per returned volume** (`DAILY_OVERDUE_FINE_PHP = 10`, `GRACE_PERIOD_DAYS = 0`), excluding Sundays and closed dates in `library_holidays`. Due dates landing on closed days shift to the next open working day. | `src/lib/circulation/policy.ts`, `rules.ts`, `016`, `019` |
-| **BR-05** | **Maximum Overdue Fine Cap:** Overdue fines stop accumulating at **₱500.00** (`MAXIMUM_OVERDUE_FINE_CAP_PHP = 500`, configurable via `MAXIMUM_OVERDUE_FINE_CAP_PHP` env var). | `src/lib/circulation/policy.ts`, `rules.ts` |
-| **BR-06** | **Unpaid Fine Borrow/Renew Block:** Any unpaid, unwaived fine balance **>= ₱1.00** (`BLOCKING_UNPAID_FINE_PHP = 1`) blocks new checkouts and loan renewals until settled or waived. | `src/lib/circulation/policy.ts`, `library-cards.ts` |
-| **BR-07** | **Reference Section Room-Use-Only:** Books flagged `is_borrowable = FALSE` or classified under Reference / General Reference cannot be checked out (`400`). | `src/lib/circulation/rules.ts`, `017_replacement_status.sql` |
-| **BR-08** | **Lost Book Affidavit & Replacement Lock:** Reporting a book as `Lost` requires an affidavit reference (`>= 3` characters) and blocks new borrowing (`replacement_pending`) until resolved by an Admin. | `src/validators/admin.ts`, `library-cards.ts`, `017` |
-| **BR-09** | **Copy Condition Gate:** Only copies with `circulation_status = 'Available'` and `condition IN ('Good', 'Fair')` can be borrowed; `Destroyed` and `Lost` (`Unusable`) copies cannot be checked out or resurrected. | `014`, `017`, `src/repositories/inventory.ts` |
-| **BR-10** | **Admin-Only Privileges:** Role mutations, fine waivers, deleting return/audit records, backdated checkouts/returns (with mandatory `backdate_reason`), and viewing patron Valid IDs/contact details are restricted strictly to `admin`. | `src/app/api/admin/data/route.ts`, `rbac.ts`, `library-cards.ts` |
-| **BR-11** | **Mandatory RA 10173 Signup Consent:** No citizen account may register unless `privacy_consent === true`, recorded with `consent_granted_at`. | `SignupWizard.tsx`, `validators/auth.ts`, `020` |
-| **BR-12** | **No Negative or Drift Inventory:** `book_inventory` counters (`available`, `borrowed`, `damaged`, `destroyed`, `lost`) must remain `>= 0` and their sum must strictly satisfy `<= volumes`. | `018_book_inventory_constraints_and_rpc.sql` |
+| ID | Library Policy Rule | Plain-Language Explanation | Enforcing Modules |
+| :--- | :--- | :--- | :--- |
+| **BR-01** | **2-Book Borrow Limit** | A patron may hold at most **2 active borrowed books** at a time (`MAX_ACTIVE_BORROWS = 2`). | `policy.ts`, `017_replacement_status.sql` |
+| **BR-02** | **Loan Duration** | Standard borrowing period is **3 days** (`DEFAULT_LOAN_DAYS = 3`), with a hard limit of **14 days** (`MAX_LOAN_DAYS = 14`). | `policy.ts`, `rules.ts` |
+| **BR-03** | **Maximum 2 Renewals** | Loans may be renewed up to **2 times**, adding **7 days** each time, never exceeding 14 days from issue/today. | `policy.ts`, `library-cards.ts` |
+| **BR-04** | **₱10/Working-Day Fine** | Late books accrue **₱10.00 per working day per returned book**, automatically skipping **Sundays** and **registered library holidays**. Due dates falling on closed days shift to the next open day. | `policy.ts`, `rules.ts`, `016`, `019` |
+| **BR-05** | **₱500.00 Overdue Fine Cap** | Total overdue fine stops growing once it reaches **₱500.00** (`MAXIMUM_OVERDUE_FINE_CAP_PHP = 500`, configurable via env var). | `policy.ts`, `rules.ts` |
+| **BR-06** | **Unpaid Fine Borrow Block** | Patrons owing **₱1.00 or more** in unpaid, unwaived fines cannot borrow new books or renew loans until settled. | `policy.ts`, `library-cards.ts` |
+| **BR-07** | **Reference Room-Use Only** | Books marked **Reference** or non-borrowable (`is_borrowable = FALSE`) cannot be checked out for home use. | `rules.ts`, `017_replacement_status.sql` |
+| **BR-08** | **Lost Book Affidavit & Hold** | Reporting a book as *Lost* requires an affidavit reference (3+ characters) and blocks further borrowing until resolved by an Admin. | `validators/admin.ts`, `library-cards.ts`, `017` |
+| **BR-09** | **Copy Condition Gate** | Only copies marked *Available* and in *Good* or *Fair* condition may be lent out; *Destroyed* and *Lost* copies are permanently locked out of circulation. | `014`, `017`, `inventory.ts` |
+| **BR-10** | **Admin-Only Special Powers** | Only Administrators can change user roles, waive fines, delete audit/return rows, enter backdated transactions (with mandatory reason), or view patron Valid IDs and contact details. | `admin/data/route.ts`, `rbac.ts` |
+| **BR-11** | **Mandatory Privacy Consent** | New members cannot finish signing up unless they tick the RA 10173 Data Privacy consent box, saved with an exact UTC timestamp. | `SignupWizard.tsx`, `validators/auth.ts`, `020` |
+| **BR-12** | **Accurate Stock Counters** | Available, borrowed, damaged, destroyed, and lost copy counts can never go below zero and can never exceed total volumes owned. | `018_book_inventory_constraints_and_rpc.sql` |
 
 ---
 
 ### 3.5 Security, Privacy and Compliance
 
-The system underwent a 5-wave OWASP Top 10 (2021) & RA 10173 security hardening and regression audit covering 104 test specifications:
+All security improvements were tested across **104 security, concurrency, and privacy checks** aligned with **OWASP Top 10 (2021)** and **RA 10173**:
 
-- **Authentication & Session Integrity:** `requireSession` and `verifyRepositoryActor` validate active `login_sessions` rows (`logout_at IS NULL`) on every request; `auth.service.ts` enforces 30-minute single-use CAS-consumed reset tokens and per-IP + per-account anti-enumeration rate limits (`rate-limit.ts`), halving thresholds conservatively and logging warnings during in-memory fallbacks.
-- **CSRF, CSP & Header Hardening:** `src/middleware.ts` enforces `Origin`/`Referer` host verification against `Host` on all state-changing `/api/*` mutations using cookies (`403` on mismatch, exempting `/api/cron/*` with Bearer credentials). `next.config.ts` enforces `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, private `Cache-Control` across authenticated APIs and `/logout`, and strict production `script-src` CSP (`'unsafe-inline'`/`'unsafe-eval'` stripped in production).
-- **SSRF, Path Traversal, Mass Assignment & Open Redirects:** `src/lib/storage/thumbnail.ts` blocks loopback, RFC1918, and link-local/metadata IPs (`127.0.0.1`, `169.254.169.254`) across manual redirects; `src/lib/storage/index.ts` enforces `COVER_NAME_RE` and `isSafeDropboxPath`; `/api/user/settings` rejects restricted/prototype-pollution keys (`role`, `fine_balance`, `__proto__`); `redirect.ts` and auth routes restrict redirect params to verified relative paths.
-- **Cryptographic Constant-Time Checks & Step-Up Auth:** Cron endpoints (`/api/backup`, `/api/cron/event-reminders`) and signed export paths validate tokens/HMAC signatures using `crypto.timingSafeEqual`; `/api/auth/step-up` supports session-bound admin step-up verification.
-- **RA 10173 Compliance & Auditability:** Mandatory signup consent timestamping (`020_add_consent_timestamp.sql`), field-level PII redaction for librarians, automatic PII scrubbing in logs (`audit-logger.ts`), Data Retention & Legal Hold UI safeguards (`/system-settings`), encrypted/compressed Dropbox backups, and unified audit logging across role changes, fine waivers, overrides, purges, exports, and failed logins.
+- **Account Lockout & Instant Sign-Out (`requireSession`, `auth.service.ts`):** Every sign-in tracks an active server session (`login_sessions` where `logout_at IS NULL`) and immediately rejects signed-out cookies. Five wrong password/OTP/PIN tries lock the account temporarily, rate limits slow down automated guessing (switching cleanly to stricter conservative limits with warning logs if database counters are unreachable), and reset links expire in 30 minutes after a single use.
+- **Safe Web Forms & Browser Locks (`middleware.ts`, `next.config.ts`):** State-changing actions verify they originate from the library website itself (blocking cross-site CSRF tricks), and production browser security headers block unauthorized scripts (`strict script-src` CSP without `unsafe-inline` or `unsafe-eval`), block clickjacking frames (`X-Frame-Options: DENY`), and stop browsers from caching private responses.
+- **Blocking Unsafe Links & Profile Tampering (`thumbnail.ts`, `redirect.ts`):** Cover-image downloads block private internal server addresses (`127.0.0.1`, `169.254.169.254`, local network ranges) even across redirects, login redirects stay inside the portal, and user settings forms strip out protected fields such as `role`, `fine_balance`, or `is_approved`.
+- **Extra Verification for Sensitive Admin Actions (`/api/auth/step-up`, `crypto.timingSafeEqual`):** Scheduled backup/reminder jobs and signed exports use constant-time secret comparison, and sensitive admin overrides support step-up password re-verification.
+- **Citizen Data Privacy & Cloud Backups (RA 10173):** Every new sign-up logs explicit privacy consent (`020`), Librarians never see patron phone numbers/addresses/Valid IDs, automatic log cleaners scrub sensitive values (`audit-logger.ts`), destructive cleanup buttons stay locked behind Legal Hold flags in `/system-settings`, and compressed backups archive safely to Dropbox.
 
 ---
 
 ## 4. MVP and Future Direction
 
-### 4.1 Minimum Viable Product
+### 4.1 Minimum Viable Product (Ready Today)
 
-The Version 3.0 Hardened Release encompasses the full operational MVP ready for Head IT review and production use:
-- Public catalog browsing, event discovery, and accessible walk-in/member registration (`SignupWizard`).
-- Multi-factor authentication (password, OTP, PIN, QR login) with active session revocation.
-- Complete Member Portal (active loans, renewal requests, borrow history, favorites, search history, announcements, notifications, theme/language switcher).
-- Complete Librarian and Administrator front-desk workflows (atomic book creation with copy-level accession tracking, Member & Walk-In borrowing, atomic returns with ₱10/working-day centavo fines capped at ₱500.00, partial/full fine payments with idempotency, replacements, permanent library card & receipt printing, and Admin oversight/backups).
-- Continuous quality gates (`npx tsc --noEmit`, `npm run lint`, 130 Vitest regression tests across 13 suites, GitHub Actions CI security workflow, and Playwright E2E test specifications).
+Version 3.0 delivers the complete everyday library platform ready for Head IT approval and public launch:
+- Public catalog browsing, library calendar, announcements, and accessible 3-step member registration with RA 10173 consent.
+- Multi-option sign-in (password, OTP, PIN, QR scan) with lockout protection and instant logout revocation.
+- Full Member Portal (borrowed items, renewal requests, borrow history, favorites, search history, 6 accessible themes, English/Filipino/Hiligaynon support).
+- Full Librarian & Administrator desk system (atomic book creation and copy tracking, Member & Walk-In borrowing, atomic returns with ₱10/working-day centavo fines capped at ₱500, partial/full cash payments with duplicate protection, lost-book replacement holds, permanent printable physical library cards and borrowing receipts, holiday schedules, Dropbox backups, and audit logs).
+- Automated quality checks passing across TypeScript, ESLint, 130 Vitest regression tests, Playwright E2E scripts, and GitHub Actions CI.
 
 ### 4.2 Future Development
 
-- **Phase 2 — DASMO MySQL 8+ Infrastructure Migration:**
-  - Replace the 444 Supabase `.from()` calls across 54 files and 4 `.rpc()` calls with a clean MySQL repository layer (Prisma/Drizzle/`mysql2` transactions).
-  - Translate the 8 PL/pgSQL atomic RPCs (`create_book_with_copies`, `borrow_book_copy_atomic`, `borrow_card_books_atomic`, `process_book_return_atomic`) into InnoDB `SELECT ... FOR UPDATE` transactions, convert 14 PostgreSQL partial indexes into generated columns or composite indexes, replace `RETURNING` with `LAST_INSERT_ID()`, and port `pg_trgm` searches to MySQL `FULLTEXT` or external search indexes.
-- **Phase 3 — Operational & Governance Enhancements:**
-  - Implement server-side automated retention purge cron jobs respecting Legal Hold status flags.
-  - Execute full CI k6 load benchmarks (`test/k6/load.js`), `npm audit`, and live `axe-core` browser audits against deployed staging URLs.
-  - Author formal infrastructure runbooks (`docs/SLO.md`, `docs/SPOF.md`, `docs/adr/`).
-  - Optional future integrations: dedicated SMS notifications, offline queue resilience, and USB/RFID circulation terminal extensions.
+- **Phase 2 — Moving to City Hall's DASMO MySQL Server:**
+  - Replace the `444` Supabase table queries across `54` files and `4` RPC wrappers with a unified MySQL repository adapter (`mysql2`, Drizzle, or Prisma transactions).
+  - Translate the `8` PostgreSQL all-or-nothing procedures into MySQL InnoDB row-locked transactions (`SELECT ... FOR UPDATE`), convert `14` Postgres partial indexes into generated/composite indexes, replace `RETURNING` clauses with `LAST_INSERT_ID()`, and switch `pg_trgm` text search to MySQL `FULLTEXT` indexes.
+- **Phase 3 — Operations & Future Conveniences:**
+  - Enable automated scheduled purging connected to the existing Legal Hold safeguard, wire live `k6` stress tests and `axe-core` browser accessibility scans into staging CI, publish formal IT runbooks, and expand long-term capstone recommendations including a versatile AI library chatbot, union cataloging across partner libraries, automated security patch alerts, SMS notifications, and USB/RFID desk extensions.
 
 ---
 
 ## 5. System Flowchart
 
-### 5.1 Authentication, Security Gate & Portal Routing Flowchart
+### 5.1 Sign-In, Safety Checks & Role Access Flowchart
 
 ```mermaid
 flowchart TD
-    Start(["Start: User Requests Portal or API"]) --> MwGuard{"Middleware Security Gate"}
-    MwGuard -->|"Cross-Origin API Mutation"| Deny403["Return 403 Forbidden (CSRF Blocked)"]
-    MwGuard -->|"DB Unreachable (Fail-Closed)"| Deny503["Return 503 Maintenance / Unavailable"]
-    MwGuard -->|"Maintenance Active & Non-Admin"| MaintView["Redirect / Render Maintenance Page"]
-    MwGuard -->|"Checks Passed"| AuthCheck{"Authenticated Session & Active in login_sessions?"}
-    AuthCheck -->|"No / Revoked"| LoginFlow["Login Page (/login) or QR Login"]
-    LoginFlow --> CredsValid{"Valid Password / QR / CAPTCHA?"}
-    CredsValid -->|"No (Increment Failed Attempts)"| LockCheck{"5+ Failed Attempts?"}
-    LockCheck -->|"Yes"| Locked423["Lock Account (423) & Log Security Event"]
-    LockCheck -->|"No"| ErrLogin["Display Error & Log Failed Login"]
-    CredsValid -->|"Yes"| MfaCheck{"OTP or PIN MFA Enabled?"}
-    MfaCheck -->|"Yes"| VerifyMfa{"Valid OTP / PIN Code?"}
+    Start(["Start: Visitor or Staff Opens Website"]) --> MwGuard{"System Safety Gate (Middleware)"}
+    MwGuard -->|"Outside Site Forgery Attempt"| Deny403["Blocked: Return 403 Forbidden (CSRF Protection)"]
+    MwGuard -->|"Database Unreachable"| Deny503["Safe Stop: Show 503 Unavailable (Fail-Closed)"]
+    MwGuard -->|"Maintenance Active (Non-Admin)"| MaintView["Show Maintenance Notice Page"]
+    MwGuard -->|"Safety Checks Passed"| AuthCheck{"Already Signed In with Active Session?"}
+    AuthCheck -->|"No or Signed Out"| LoginFlow["Open Sign-In Screen (/login or QR Scan)"]
+    LoginFlow --> CredsValid{"Password / QR / Security Check Valid?"}
+    CredsValid -->|"No (Add Failed Try)"| LockCheck{"5 Failed Tries Reached?"}
+    LockCheck -->|"Yes"| Locked423["Temporarily Lock Account (423) & Log Event"]
+    LockCheck -->|"No"| ErrLogin["Show Friendly Error & Record Warning"]
+    CredsValid -->|"Yes"| MfaCheck{"Extra Email OTP or 6-Digit PIN Enabled?"}
+    MfaCheck -->|"Yes"| VerifyMfa{"OTP or PIN Matches?"}
     VerifyMfa -->|"No"| ErrLogin
-    VerifyMfa -->|"Yes"| CreateSession["Create HTTP-Only Cookie + login_sessions Row"]
+    VerifyMfa -->|"Yes"| CreateSession["Save Active Session & Secure Browser Cookie"]
     MfaCheck -->|"No"| CreateSession
-    AuthCheck -->|"Yes"| RoleRoute{"Verify User Role"}
+    AuthCheck -->|"Yes"| RoleRoute{"Check User Account Role"}
     CreateSession --> RoleRoute
-    RoleRoute -->|"role = user"| MemberPortal["Member Portal (/user/home, browse, borrowed, settings)"]
-    RoleRoute -->|"role = librarian"| LibrarianPortal["Librarian Workspace (/librarian/* - Contact PII Redacted)"]
-    RoleRoute -->|"role = admin"| AdminPortal["Admin Workspace (/admin/*, /system-settings - Full Control)"]
+    RoleRoute -->|"Member (user)"| MemberPortal["Open Member Portal (/user/home, browse, borrowed, settings)"]
+    RoleRoute -->|"Librarian (librarian)"| LibrarianPortal["Open Librarian Desk (/librarian/* - Contact Info Hidden)"]
+    RoleRoute -->|"Administrator (admin)"| AdminPortal["Open Admin Console (/admin/*, /system-settings - Full Access)"]
     MemberPortal --> End(["End"])
     LibrarianPortal --> End
     AdminPortal --> End
 ```
 
-### 5.2 Atomic Book Checkout, Renewal & Return Circulation Flowchart
+### 5.2 Book Borrowing, Renewal & Return Workflow Flowchart
 
 ```mermaid
 flowchart TD
-    Start(["Start: Patron Requests Book at Desk"]) --> TabChoice{"Member or Walk-In Borrower?"}
-    TabChoice -->|"Member"| MemberElig{"Active, Approved, Card Not Expired, No Pending Replacement, Fines < 1 PHP?"}
-    MemberElig -->|"No"| BlockBorrow["Reject Checkout (400 / 403 / 409)"]
+    Start(["Start: Patron Requests Book at Front Desk"]) --> TabChoice{"Registered Member or Walk-In Borrower?"}
+    TabChoice -->|"Member"| MemberElig{"Active Account, Approved, Valid Card, No Replacement Hold, Fines Below 1 PHP?"}
+    MemberElig -->|"No"| BlockBorrow["Stop Checkout: Show Exact Reason to Clerk"]
     MemberElig -->|"Yes"| RefCheck
-    TabChoice -->|"Walk-In Borrower"| RefCheck{"Book Borrowable & Non-Reference Section?"}
+    TabChoice -->|"Walk-In Borrower"| RefCheck{"Is Book Borrowable (Not Reference Only)?"}
     RefCheck -->|"No (Reference Only)"| BlockBorrow
-    RefCheck -->|"Yes"| LimitCheck{"Active + Requested <= 2 Volumes?"}
+    RefCheck -->|"Yes"| LimitCheck{"Total Borrowed Books 2 or Fewer?"}
     LimitCheck -->|"No"| BlockBorrow
-    LimitCheck -->|"Yes"| AtomicBorrow["Call borrow_book_copy_atomic / borrow_card_books_atomic RPC"]
-    AtomicBorrow --> CopyAvail{"Copy Available & Good/Fair?"}
-    CopyAvail -->|"No (Concurrent Conflict)"| Conflict409["Rollback Card & Return 409 Conflict"]
-    CopyAvail -->|"Yes"| Issued["Copy = Borrowed; Sync book_inventory; Print Slip & Physical Card"]
-    Issued --> PatronAction{"Subsequent Patron Event"}
-    PatronAction -->|"Request Renewal"| RenewCheck{"Renewals < 2, Not Overdue, No Blocking Reserve, Fines < 1 PHP?"}
-    RenewCheck -->|"No"| RejectRenew["Deny Renewal (400 / 409)"]
-    RenewCheck -->|"Yes"| ExtendDue["Extend date_return (+7d, Max 14d) Optimistically"]
+    LimitCheck -->|"Yes"| AtomicBorrow["Run All-or-Nothing Checkout Save"]
+    AtomicBorrow --> CopyAvail{"Copy Available & Good or Fair Condition?"}
+    CopyAvail -->|"No (Taken by Another Clerk)"| Conflict409["Cancel Save Cleanly & Show 409 Conflict"]
+    CopyAvail -->|"Yes"| Issued["Mark Copy Borrowed; Update Stock; Print Card & Slip"]
+    Issued --> PatronAction{"Next Patron Action"}
+    PatronAction -->|"Requests Renewal"| RenewCheck{"Fewer Than 2 Renewals, Not Overdue, No Hold Reserve, Fines Below 1 PHP?"}
+    RenewCheck -->|"No"| RejectRenew["Decline Renewal & Keep Current Due Date"]
+    RenewCheck -->|"Yes"| ExtendDue["Add 7 Days (Max 14 Days Total) & Save"]
     ExtendDue --> ReturnFlow
-    PatronAction -->|"Return Book(s)"| ReturnFlow["Staff Submits Return Condition (Good/Fair/Damaged/Destroyed/Lost)"]
-    ReturnFlow --> AtomicReturn["Call process_book_return_atomic RPC (Monotonic Working-Day Centavo Fine <= 500 PHP)"]
-    AtomicReturn --> IncidentCheck{"Damaged / Destroyed / Lost?"}
-    IncidentCheck -->|"No (Good/Fair)"| Restock["Copy = Available; Recompute book_inventory"]
-    IncidentCheck -->|"Yes"| Unusable["Copy = Unusable; Flag replacement_pending; Wait Admin Resolution"]
-    Restock --> FinePay{"Unpaid Fine > 0?"}
+    PatronAction -->|"Returns Book(s)"| ReturnFlow["Clerk Inspects Return Condition (Good, Fair, Damaged, Destroyed, Lost)"]
+    ReturnFlow --> AtomicReturn["Run All-or-Nothing Return & Compute Fine (10 PHP/Working Day, Max 500 PHP)"]
+    AtomicReturn --> IncidentCheck{"Book Damaged, Destroyed, or Lost?"}
+    IncidentCheck -->|"No (Good or Fair)"| Restock["Mark Copy Available & Recalculate Stock"]
+    IncidentCheck -->|"Yes"| Unusable["Mark Copy Unusable; Pause Borrowing Until Admin Resolves"]
+    Restock --> FinePay{"Unpaid Fine Greater Than 0?"}
     Unusable --> FinePay
-    FinePay -->|"Yes (Pay / Waive)"| SettleFine["Record fine_payments (Idempotency Key) or Admin Waive"]
-    FinePay -->|"No"| End(["End: Transaction Logged"])
+    FinePay -->|"Yes (Pay or Waive)"| SettleFine["Record Payment (Unique Key) or Admin Waiver"]
+    FinePay -->|"No"| End(["End: Return Complete & Logged"])
     SettleFine --> End
 ```
 
@@ -371,19 +382,19 @@ flowchart LR
     Admin(["Administrator"])
 
     subgraph "Iloilo City Public Library System"
-        UC_Browse["Browse & Search Catalog"]
-        UC_Signup["Register Online + RA 10173 Consent"]
-        UC_Auth["Sign In (Password / OTP / PIN / QR)"]
-        UC_MemberPortal["View Loans, History, Favorites & Request Renewal"]
-        UC_Prefs["Change Theme, Language & Account Requests"]
-        UC_Catalog["Manage Books & Physical Copy Inventory"]
-        UC_Checkout["Issue Library Cards & Atomic Checkout"]
-        UC_Return["Process Book Returns & Fine Payments"]
-        UC_PrintCard["Print Permanent Physical Card & Slip"]
-        UC_Notices["Manage Events & Announcements"]
-        UC_Users["Manage Member, Librarian & Admin Accounts"]
-        UC_Waive["Waive Fines & Resolve Replacements"]
-        UC_SysAdmin["System Lockdown, Audit Logs, Exports & Backups"]
+        UC_Browse["Search & Browse Book Catalog"]
+        UC_Signup["Register Online + RA 10173 Privacy Consent"]
+        UC_Auth["Sign In (Password / Email OTP / 6-Digit PIN / QR)"]
+        UC_MemberPortal["Track Loans, History, Favorites & Request Renewal"]
+        UC_Prefs["Switch Theme, Language & Account Requests"]
+        UC_Catalog["Add Books & Track Every Physical Copy"]
+        UC_Checkout["Issue Library Cards & Lend Books Safely"]
+        UC_Return["Accept Returns, Inspect Copies & Collect Fines"]
+        UC_PrintCard["Print Permanent Wallet Library Card & Slip"]
+        UC_Notices["Post Events, Reminders & Announcements"]
+        UC_Users["Approve Patrons & Manage Staff Accounts"]
+        UC_Waive["Waive Fines & Close Lost-Book Replacements"]
+        UC_SysAdmin["Holiday Dates, Audit Logs, Lockdown & Backups"]
     end
 
     Visitor --> UC_Browse
@@ -416,90 +427,103 @@ flowchart LR
 ### 6.1 Use Case Description
 
 #### UC-01 — Search Public Book Catalog
-- **Actor:** Public Visitor, Registered Member
-- **Precondition:** User navigates to `/browse` or `/user/browse`.
-- **Main Flow:** User enters a keyword (title, author, topic, ISBN, accession ID) or selects a collection/availability filter and clicks a book card to inspect shelf location and borrowing steps.
-- **Alternative Flow:** No matching titles exist; the system displays an empty state with a "Reset / Clear Filters" prompt.
-- **Postcondition:** Matching catalog titles, physical availability counts, and shelf locations are displayed.
+- **Who Performs It:** Public Visitor or Registered Member
+- **Starting Point:** User opens `/browse` (or `/user/browse` when signed in).
+- **Normal Steps:** User types a book title, author, topic, ISBN, or barcode number, or picks a category filter, then selects a book to view its exact shelf location and borrowing instructions.
+- **If Nothing Matches:** The page shows a clear "No books found" message with a button to clear filters.
+- **End Result:** Matching books, shelf locations, and live copy counts appear cleanly.
 - **Related Requirement:** FR-03
 
-#### UC-02 — Online Patron Registration with RA 10173 Consent
-- **Actor:** Public Visitor
-- **Precondition:** Visitor accesses the registration form and has a valid email address and government/school ID image.
-- **Main Flow:** Visitor completes the 3-step `SignupWizard`, uploads a Valid ID, ticks the mandatory RA 10173 Data Privacy consent checkbox, and submits.
-- **Alternative Flow:** Invalid email, weak password, missing Valid ID, or unchecked consent checkbox prevents submission and renders inline field validation errors (`400`).
-- **Postcondition:** A pending user account (`is_approved = FALSE`) is created with `consent_granted_at` timestamped in UTC.
+#### UC-02 — Online Member Sign-Up with RA 10173 Privacy Consent
+- **Who Performs It:** Public Visitor
+- **Starting Point:** Visitor opens `/signup` with an email address and a Valid ID photo ready.
+- **Normal Steps:** Visitor fills out the 3-step form, uploads their Valid ID, ticks the mandatory RA 10173 Data Privacy consent box, and submits.
+- **If Something Is Missing or Wrong:** Missing consent, weak passwords, or missing IDs stop submission and display clear inline messages.
+- **End Result:** A pending membership account is saved along with the exact UTC consent timestamp for staff review.
 - **Related Requirement:** FR-02
 
-#### UC-03 — Multi-Method Sign-In & Session Activation
-- **Actor:** Registered Member, Librarian, Administrator
-- **Precondition:** User has a registered, active, approved account.
-- **Main Flow:** User submits username/email + password (or scans QR login token), completes optional OTP/PIN verification, and is redirected to their role-specific home portal.
-- **Alternative Flow:** Invalid credentials increment `failed_attempts`; after 5 consecutive failures, the account is locked (`423`), the failure is logged, and access is denied.
-- **Postcondition:** A `login_sessions` row is created (`logout_at = NULL`) and an HTTP-only signed cookie is issued.
+#### UC-03 — Secure Sign-In & Session Protection
+- **Who Performs It:** Registered Member, Librarian, Administrator
+- **Starting Point:** User opens `/login` or scans a QR code at the desk.
+- **Normal Steps:** User enters email/username and password (or confirms QR login), finishes OTP/PIN check if turned on, and enters their portal.
+- **If Credentials Fail:** Wrong attempts are counted; after 5 failed tries in a row, the account pauses temporarily to block guessing.
+- **End Result:** An active session is recorded on the server and protected by a secure HTTP-only cookie.
 - **Related Requirement:** FR-01
 
-#### UC-04 — Atomic Book Creation with Copy-Level Tracking
-- **Actor:** Librarian, Administrator
-- **Precondition:** Staff actor is signed in and authorized on `/admin/books` or `/librarian/books`.
-- **Main Flow:** Staff fills book metadata (or auto-fills via ISBN lookup), sets volume counts/conditions and shelf location, and submits; backend invokes `create_book_with_copies`.
-- **Alternative Flow:** Duplicate catalog code or accession number triggers PG `23505`, rolling back all inserts cleanly and returning a `BookConflictError` (`409`).
-- **Postcondition:** Synchronized rows exist in `books`, `book_inventory`, and `book_copies` with unique accession barcodes.
+#### UC-04 — Add New Book & Generate Physical Copy Barcodes
+- **Who Performs It:** Librarian or Administrator
+- **Starting Point:** Staff member opens the Books screen (`/librarian/books` or `/admin/books`).
+- **Normal Steps:** Staff types book details (or fetches them by ISBN), enters how many copies exist and their condition/shelf location, and clicks Save.
+- **If a Code Already Exists:** Any duplicate catalog code or accession barcode cancels the whole save safely so no half-created book records remain.
+- **End Result:** The catalog title, stock totals, and individual tracked copies save together in perfect sync.
 - **Related Requirement:** FR-04, FR-05
 
-#### UC-05 — Atomic Book Checkout & Library Card Issuance
-- **Actor:** Librarian, Administrator
-- **Precondition:** Patron is eligible (member active/approved, card not expired, fines < ₱1.00, no pending replacements) and copy condition is `Good`/`Fair` and `Available`.
-- **Main Flow:** Staff selects member or enters walk-in details, scans/selects up to 2 borrowable books, and submits checkout; backend invokes `borrow_book_copy_atomic` / `borrow_card_books_atomic`.
-- **Alternative Flow:** Book belongs to Reference Section (`400`), borrow limit exceeded (`409`), or another clerk claims the copy simultaneously (`409`); transaction rolls back with no orphan card.
-- **Postcondition:** Copy status changes to `Borrowed`, `library_card_books` records the active loan, and `book_inventory` counts are recomputed.
+#### UC-05 — Issue Library Card & Lend Books at Front Desk
+- **Who Performs It:** Librarian or Administrator
+- **Starting Point:** Patron is eligible (active account, valid card, unpaid fines under ₱1.00, no lost-book hold) and selects up to 2 borrowable copies in Good or Fair condition.
+- **Normal Steps:** Staff chooses a Member or creates a Walk-In Borrower card, selects the exact book copies, and confirms checkout.
+- **If Blocked or Taken Simultaneously:** Reference-only books, overdue/blocked patrons, or copies grabbed milliseconds earlier by another clerk stop safely with a clear notice and zero orphan cards.
+- **End Result:** The copy status switches to Borrowed, the loan is saved, and shelf availability updates automatically.
 - **Related Requirement:** FR-06, FR-07
 
-#### UC-06 — Print Permanent Physical Library Card & Receipt
-- **Actor:** Librarian, Administrator
-- **Precondition:** A `library_cards` record exists in `/admin/records-returns` or `/librarian/records-returns`.
-- **Main Flow:** Staff clicks "Print Library Card", verifies the patron's name, photo, tier badge, validity dates, and `*ICPL-XXXXXX*` barcode in `PrintLibraryCardModal`, and prints on cardstock.
-- **Alternative Flow:** Staff cancels preview without printing.
-- **Postcondition:** Patron receives a durable physical library ID free of single-transaction book lists.
+#### UC-06 — Print Permanent Wallet Library Card & Receipt
+- **Who Performs It:** Librarian or Administrator
+- **Starting Point:** Patron has a library card listed in Records & Returns.
+- **Normal Steps:** Staff clicks "Print Library Card", checks the patron's name, photo, membership tier, validity dates, and scannable `*ICPL-XXXXXX*` barcode, and prints it on cardstock. Staff can separately print a transaction slip for current loans.
+- **If Canceled:** Staff closes the preview without printing and no data changes.
+- **End Result:** Patron leaves with a reusable permanent library card free of single-visit due dates.
 - **Related Requirement:** FR-06
 
-#### UC-07 — Atomic Book Return & Working-Day Fine Assessment
-- **Actor:** Librarian, Administrator
-- **Precondition:** Target library card has at least one `borrowed` or `overdue` book.
-- **Main Flow:** Staff selects returned items and their physical conditions (`Good`, `Fair`, `Damaged`, `Destroyed`, `Lost`), enters notes/affidavit if damaged/lost, and submits; backend executes `process_book_return_atomic`.
-- **Alternative Flow:** Items already returned reject with `409` (`ALREADY_RETURNED`); Lost books lacking an affidavit reference (`>= 3` chars) reject with `400`.
-- **Postcondition:** Working-day overdue fine (₱10.00/day excluding Sundays/holidays, integer centavos, capped at ₱500.00) is saved, copy status updates (`Available` or `Unusable`), and `book_inventory` recomputes atomically.
+#### UC-07 — Process Book Returns & Automatic Overdue Fines
+- **Who Performs It:** Librarian or Administrator
+- **Starting Point:** A library card has at least one active or overdue borrowed book.
+- **Normal Steps:** Staff selects the returned copy, marks its inspected condition (*Good*, *Fair*, *Damaged*, *Destroyed*, or *Lost*), adds inspection notes or an affidavit reference if lost, and submits.
+- **If Already Returned or Missing Affidavit:** Submitting an already-closed return stops safely without adding duplicate fines; reporting a Lost book without an affidavit reference of at least 3 characters is rejected.
+- **End Result:** Any late fine (₱10.00 per open working day excluding Sundays and holidays, capped at ₱500.00) is saved in centavos, and copy availability recalculates automatically.
 - **Related Requirement:** FR-08, FR-11
 
-#### UC-08 — Online Member Renewal Request & Approval
-- **Actor:** Registered Member, Librarian, Administrator
-- **Precondition:** Member holds an active, non-expired, non-overdue loan with fewer than 2 renewals used and no blocking reservations or fines.
-- **Main Flow:** Member submits a renewal request from `/user/borrowed`; staff reviews and approves it, triggering `renewLibraryCardAtomically` (`+7` days, capped at 14 days).
-- **Alternative Flow:** Duplicate pending renewal request is blocked by partial unique index `uq_ar_pending_renew_card`; concurrent approval collision returns `409`.
-- **Postcondition:** `date_return` and renewal slot (`renewal1_checked` / `renewal2_checked`) update atomically.
+#### UC-08 — Online Renewal Request & Staff Approval
+- **Who Performs It:** Registered Member (requests), Librarian or Administrator (approves)
+- **Starting Point:** Member holds an active, on-time loan with fewer than 2 renewals used and no blocking unpaid fines or reservations.
+- **Normal Steps:** Member clicks Request Renewal in `/user/borrowed`; staff reviews the request and approves it, extending the due date by 7 days (up to 14 days maximum).
+- **If Ineligible or Duplicate:** Duplicate pending requests or concurrent staff clicks are blocked safely.
+- **End Result:** The updated due date and renewal checkmark save cleanly.
 - **Related Requirement:** FR-09
 
-#### UC-09 — Over-the-Counter Fine Payment & Admin Waiver
-- **Actor:** Librarian (payment), Administrator (payment or waiver)
-- **Precondition:** Library card has a positive unpaid fine balance.
-- **Main Flow:** Staff submits a payment amount (`<=` outstanding balance) with a unique `idempotency_key` (`fine_payments`); or Admin submits `waive_fine` with a written reason and optional step-up verification.
-- **Alternative Flow:** Duplicate `idempotency_key` returns `idempotent_replay: true` cleanly; Librarian attempting `waive_fine` is blocked with `403`.
-- **Postcondition:** When remaining balance reaches zero centavos or is waived, affected `book_returns`/`library_card_books` are marked settled and audited.
+#### UC-09 — Record Fine Payment or Admin Fine Waiver
+- **Who Performs It:** Librarian (collect payment), Administrator (collect payment or waive fine)
+- **Starting Point:** Library card shows an unpaid fine balance.
+- **Normal Steps:** Staff enters the cash payment amount (up to the owed balance) using a unique transaction key, or an Administrator enters a waiver reason to forgive the balance.
+- **If Retried or Unauthorized:** Slow-connection retries with the same key return the original receipt without double-charging; non-administrators attempting a waiver are blocked.
+- **End Result:** Remaining balance updates in exact centavos and settled loans are marked paid or waived in the audit trail.
 - **Related Requirement:** FR-10, FR-15
 
-#### UC-10 — System Maintenance Lockdown, Legal Hold & Cloud Backup
-- **Actor:** Administrator
-- **Precondition:** Actor is an active, verified Administrator on `/system-settings`.
-- **Main Flow:** Admin views Data Retention & Legal Hold locks, toggles maintenance mode or emergency lockdown, or clicks manual backup to archive DB tables and files into Dropbox.
-- **Alternative Flow:** Missing `CRON_SECRET` / invalid admin credentials reject with `401`/`403`; while Legal Hold is active, purge buttons remain locked (`disabled`); DB outage during middleware checks returns `503` fail-closed.
-- **Postcondition:** Updated settings and `backup_logs` / `error_logs` entries are stored with monotonic UTC timestamps.
+#### UC-10 — Holiday Dates, Emergency Lockdown, Legal Hold & Cloud Backup
+- **Who Performs It:** Administrator
+- **Starting Point:** Administrator signs in and opens `/system-settings`.
+- **Normal Steps:** Administrator registers closed library holidays (pausing late fines on those dates), checks Legal Hold safeguards before any record cleanup, activates maintenance/lockdown if needed, or starts a manual Dropbox backup.
+- **If Unauthorized or Locked:** Non-admins or invalid scheduler keys are denied, and Legal Hold keeps record purge buttons locked.
+- **End Result:** Settings, holiday closures, and backup history save cleanly with exact UTC timestamps.
 - **Related Requirement:** FR-15
 
 ---
 
 ## 7. Entity Relationship Diagram (ERD) and Data Dictionary
 
-### 7.1 Entity Relationship Diagram
+> **Note for Non-Technical Readers:** This section shows how the library's digital filing cabinets (database tables) organize every book, card, loan, event, and security record. Subsection **7.1** summarizes all 28 filing cabinets in everyday terms; subsections **7.2** and **7.3** provide the full technical blueprint for the IT team.
+
+### 7.1 Plain-Language Map of Library Records
+
+| Group | What It Keeps Track Of | Database Tables Included |
+| :--- | :--- | :--- |
+| **People & Sign-In Safety** | Patron and staff accounts, active sign-in sessions, temporary QR login codes, and login rate-limit counters. | `users`, `login_sessions`, `qr_login_tokens`, `auth_rate_limits` |
+| **Books & Physical Copies** | Master book details, live shelf stock summaries, and individual physical volume barcode/condition records. | `books`, `book_inventory`, `book_copies` |
+| **Cards, Borrowing & Fines** | Issued library cards, borrowed book line items, return receipts, returned volume conditions, cash fine payments, and holiday closures. | `library_cards`, `library_card_books`, `book_returns`, `book_return_items`, `fine_payments`, `library_holidays` |
+| **Approvals & Notices** | Membership/renewal/deactivation requests, library announcements, and which notices each member has read. | `account_requests`, `announcements`, `notification_reads` |
+| **Member Preferences & Events** | Theme/language choices, saved favorites, search history, calendar events, recurring rule exceptions, and email reminder logs. | `staff_appearance`, `user_appearance`, `user_favorites`, `user_search_history`, `events`, `event_categories`, `event_exceptions`, `event_reminders`, `event_reminder_log` |
+| **System Health & Backups** | Cloud backup history, maintenance/lockdown toggles, and chronological audit/security/error logs. | `backup_logs`, `system_settings`, `error_logs` |
+
+### 7.2 Entity Relationship Diagram
 
 ```mermaid
 erDiagram
@@ -540,503 +564,506 @@ erDiagram
     events ||--o{ event_reminder_log : "logs delivery"
 ```
 
-### 7.2 Data Dictionary / Column Definitions
+### 7.3 Data Dictionary / Column Definitions
 
-All column definitions below reflect the complete schema across applied migrations `001` through `020`.
+All column definitions below reflect the complete schema across database updates `001` through `021`.
 
 #### Table: `users`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Auto-generated unique user identifier (`IDENTITY`). |
-| `username` | `VARCHAR(255)` | Unique | Normalized email or blind-index login identifier (widened in `013`). |
-| `email_display` | `TEXT` | None | Encrypted/masked or display email for staff reference. |
+| `id` | `INTEGER` | Primary Key | Auto-generated unique account number (`IDENTITY`). |
+| `username` | `VARCHAR(255)` | Unique | Login email or protected lookup identifier (widened in `013`). |
+| `email_display` | `TEXT` | None | Encrypted or masked email displayed to authorized staff. |
 | `firstname` | `VARCHAR(255)` | None | Encrypted user first name. |
 | `lastname` | `VARCHAR(255)` | None | Encrypted user last name. |
-| `password` | `VARCHAR(255)` | None | Bcrypt password hash. |
-| `created_at` | `TIMESTAMPTZ` | None | Account creation timestamp (`NOW()`). |
-| `failed_attempts` | `INTEGER` | None | Consecutive failed login attempt counter. |
-| `is_locked` | `BOOLEAN` | None | Whether login lockout is active. |
-| `lock_until` | `TIMESTAMPTZ` | None | Timestamp when temporary login lock expires. |
-| `otp_code` | `VARCHAR(255)` | None | Hashed one-time verification code for MFA/reset. |
-| `otp_expiry` | `TIMESTAMPTZ` | None | OTP expiration timestamp. |
-| `status` | `VARCHAR(10)` | None | Presence indicator (`offline`/`online`). |
-| `last_seen` | `TIMESTAMPTZ` | None | Timestamp of last verified activity. |
-| `role` | `VARCHAR(20)` | None | Access role (`user`, `librarian`, `admin`). |
+| `password` | `VARCHAR(255)` | None | Scrambled password hash (`bcryptjs`). |
+| `created_at` | `TIMESTAMPTZ` | None | Account creation date and time (`NOW()`). |
+| `failed_attempts` | `INTEGER` | None | Count of consecutive wrong password/OTP/PIN tries. |
+| `is_locked` | `BOOLEAN` | None | Whether temporary account lockout is active. |
+| `lock_until` | `TIMESTAMPTZ` | None | Date and time when temporary lock ends. |
+| `otp_code` | `VARCHAR(255)` | None | Scrambled temporary email passcode for verification. |
+| `otp_expiry` | `TIMESTAMPTZ` | None | Expiration time for email passcode. |
+| `status` | `VARCHAR(10)` | None | Activity badge (`offline` or `online`). |
+| `last_seen` | `TIMESTAMPTZ` | None | Last verified activity timestamp. |
+| `role` | `VARCHAR(20)` | None | Permission level (`user`, `librarian`, `admin`). |
 | `phone_number` | `VARCHAR(255)` | None | Encrypted patron/staff phone number. |
-| `reset_token` | `VARCHAR(255)` | None | Hashed single-use password reset token. |
-| `reset_token_expiry` | `TIMESTAMPTZ` | None | Password reset token expiration (30-min TTL). |
+| `reset_token` | `VARCHAR(255)` | None | Scrambled single-use password reset key. |
+| `reset_token_expiry` | `TIMESTAMPTZ` | None | Password reset key expiration (30-minute limit). |
 | `age` | `VARCHAR(255)` | None | Encrypted patron age field. |
-| `is_active` | `BOOLEAN` | None | Account active flag (`FALSE` blocks login & borrowing). |
-| `is_approved` | `BOOLEAN` | None | Staff/Admin approval flag (`FALSE` until verified). |
-| `otp_enabled` | `BOOLEAN` | None | Whether email OTP MFA is enabled. |
-| `pin_enabled` | `BOOLEAN` | None | Whether 6-digit PIN MFA is enabled. |
-| `pin_code` | `VARCHAR(255)` | None | Bcrypt hash of 6-digit security PIN. |
-| `pin_set_at` | `TIMESTAMPTZ` | None | Timestamp when PIN was configured. |
-| `pin_reset_token` | `VARCHAR(255)` | None | Hashed single-use PIN reset token. |
-| `pin_reset_token_expiry` | `TIMESTAMPTZ` | None | PIN reset token expiration timestamp. |
-| `gender` | `VARCHAR(120)` | None | Patron demographic gender field. |
+| `is_active` | `BOOLEAN` | None | Active toggle (`FALSE` blocks sign-in and borrowing). |
+| `is_approved` | `BOOLEAN` | None | Staff approval toggle (`FALSE` until reviewed). |
+| `otp_enabled` | `BOOLEAN` | None | Whether email passcode verification is turned on. |
+| `pin_enabled` | `BOOLEAN` | None | Whether 6-digit PIN verification is turned on. |
+| `pin_code` | `VARCHAR(255)` | None | Scrambled 6-digit security PIN (`bcryptjs`). |
+| `pin_set_at` | `TIMESTAMPTZ` | None | When security PIN was configured. |
+| `pin_reset_token` | `VARCHAR(255)` | None | Scrambled single-use PIN reset key. |
+| `pin_reset_token_expiry` | `TIMESTAMPTZ` | None | PIN reset key expiration timestamp. |
+| `gender` | `VARCHAR(120)` | None | Patron gender profile entry. |
 | `school` | `VARCHAR(255)` | None | Patron school or institution. |
-| `city` | `VARCHAR(120)` | None | Patron city/municipality. |
+| `city` | `VARCHAR(120)` | None | Patron city or municipality. |
 | `province` | `VARCHAR(120)` | None | Patron province. |
 | `education_level` | `VARCHAR(120)` | None | Patron education level. |
 | `occupation` | `VARCHAR(120)` | None | Patron occupation. |
-| `is_government` | `BOOLEAN` | None | Whether patron works for LGU/government. |
-| `office_phone` | `VARCHAR(120)` | None | Office telephone for LGU personnel. |
-| `valid_id_path` | `VARCHAR(512)` | None | Dropbox/storage path to uploaded Valid ID image. |
-| `consent_granted_at` | `TIMESTAMPTZ` | None | UTC timestamp when patron accepted RA 10173 notice (`020`). |
+| `is_government` | `BOOLEAN` | None | Whether patron works for city/government office. |
+| `office_phone` | `VARCHAR(120)` | None | Office telephone for LGU staff. |
+| `valid_id_path` | `VARCHAR(512)` | None | Protected cloud folder path to uploaded Valid ID image. |
+| `consent_granted_at` | `TIMESTAMPTZ` | None | Exact UTC time patron agreed to RA 10173 privacy notice (`020`). |
 
 #### Table: `login_sessions`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Auto-generated session ID. |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Authenticated user owning the session. |
-| `session_token` | `CHAR(32)` | Unique | Server-tracked active session token. |
-| `login_at` | `TIMESTAMPTZ` | None | Session sign-in timestamp. |
-| `last_active_at` | `TIMESTAMPTZ` | None | Most recent authenticated request timestamp. |
-| `logout_at` | `TIMESTAMPTZ` | None | Explicit logout/revocation timestamp (`NULL` = active). |
+| `id` | `INTEGER` | Primary Key | Auto-generated sign-in session ID. |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | User account owning the active session. |
+| `session_token` | `CHAR(32)` | Unique | Server-side session token matching browser cookie. |
+| `login_at` | `TIMESTAMPTZ` | None | Sign-in date and time. |
+| `last_active_at` | `TIMESTAMPTZ` | None | Most recent activity timestamp. |
+| `logout_at` | `TIMESTAMPTZ` | None | Sign-out timestamp (`NULL` means still active). |
 
 #### Table: `qr_login_tokens`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Auto-generated QR handoff ID. |
-| `token` | `VARCHAR(64)` | Unique | Ephemeral QR sign-in challenge token. |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | User confirming the QR sign-in (`NULL` while pending). |
-| `status` | `VARCHAR(20)` | None | Token state (`pending`, `confirmed`, `expired`). |
+| `id` | `INTEGER` | Primary Key | Auto-generated QR sign-in challenge ID. |
+| `token` | `VARCHAR(64)` | Unique | Short-lived QR login challenge code. |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | User who confirmed the QR scan (`NULL` while waiting). |
+| `status` | `VARCHAR(20)` | None | Challenge state (`pending`, `confirmed`, `expired`). |
 | `created_at` | `TIMESTAMPTZ` | None | Challenge creation time. |
 | `expires_at` | `TIMESTAMPTZ` | None | Challenge expiration time. |
 
 #### Table: `auth_rate_limits`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `key` | `VARCHAR(255)` | Primary Key | Composite rate-limit bucket key (action + IP/identifier). |
-| `attempts` | `INTEGER` | None | Hit count within current window (`>= 0`). |
-| `window_start` | `TIMESTAMPTZ` | None | Start of current rate-limit window. |
-| `blocked_until` | `TIMESTAMPTZ` | None | Optional lockout end timestamp (`NULL` if unblocked). |
-| `updated_at` | `TIMESTAMPTZ` | None | Last bucket update timestamp. |
+| `key` | `VARCHAR(255)` | Primary Key | Rate-limit counter name (action plus IP or account). |
+| `attempts` | `INTEGER` | None | Number of tries during current window (`>= 0`). |
+| `window_start` | `TIMESTAMPTZ` | None | Start time of current counting window. |
+| `blocked_until` | `TIMESTAMPTZ` | None | Temporary cooldown expiration (`NULL` if allowed). |
+| `updated_at` | `TIMESTAMPTZ` | None | Last counter update timestamp. |
 
 #### Table: `books`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | Primary Key | Canonical numeric Book ID (`IDENTITY`). |
-| `call_number` | `VARCHAR(255)` | None | Dewey / Library shelf call number. |
-| `catalog_code` | `VARCHAR(64)` | Unique (Partial) | Normalized library catalog code (`uq_books_catalog_code` where not NULL). |
+| `call_number` | `VARCHAR(255)` | None | Shelf / Dewey call number. |
+| `catalog_code` | `VARCHAR(64)` | Unique (Partial) | Normalized library catalog code (`uq_books_catalog_code`). |
 | `date_received` | `DATE` | None | Date acquired by the library. |
-| `class` | `VARCHAR(500)` | None | Classification label or genre class. |
-| `author` | `VARCHAR(1000)` | None | Author(s) of the work. |
+| `class` | `VARCHAR(500)` | None | Genre class or classification label. |
+| `author` | `VARCHAR(1000)` | None | Book author(s). |
 | `title` | `VARCHAR(1000)` | None | Book title. |
-| `isbn` | `VARCHAR(1000)` | Unique (Partial) | Optional ISBN (`uq_books_isbn_non_empty` normalized where non-empty). |
+| `isbn` | `VARCHAR(1000)` | Unique (Partial) | Optional ISBN (`uq_books_isbn_non_empty` normalized). |
 | `edition` | `VARCHAR(100)` | None | Book edition label. |
 | `page_count` | `INTEGER` | None | Page count (`NULL` or `>= 0`). |
-| `category` | `VARCHAR(500)` | None | Collection/subject category. |
+| `category` | `VARCHAR(500)` | None | Subject collection category. |
 | `source_of_fund` | `VARCHAR(255)` | None | Acquisition funding source. |
-| `cost_price` | `NUMERIC(10, 2)` | None | Replacement/acquisition unit price in PHP. |
+| `cost_price` | `NUMERIC(10, 2)` | None | Unit acquisition/replacement cost in PHP. |
 | `publisher` | `VARCHAR(1000)` | None | Publisher name. |
-| `copy_right` | `VARCHAR(255)` | None | Copyright notice/year. |
+| `copy_right` | `VARCHAR(255)` | None | Copyright year/notice. |
 | `subtitle` | `VARCHAR(500)` | None | Book subtitle. |
-| `published_date` | `VARCHAR(20)` | None | Publication year or date string. |
-| `description` | `TEXT` | None | Synopsis or catalog notes. |
-| `language` | `CHAR(5)` | None | ISO language code (default `'en'`). |
-| `thumbnail_url` | `VARCHAR(800)` | None | Validated cover image URL or asset path. |
-| `api_source` | `VARCHAR(50)` | None | Metadata origin (`Manual`, `Google Books`, `Open Library`). |
-| `is_borrowable` | `BOOLEAN` | None | `FALSE` for Reference / Room-Use-Only works. |
-| `created_at` | `TIMESTAMPTZ` | None | Record creation timestamp. |
-| `updated_at` | `TIMESTAMPTZ` | None | Record last-modified timestamp. |
+| `published_date` | `VARCHAR(20)` | None | Publication year or date. |
+| `description` | `TEXT` | None | Summary or catalog description. |
+| `language` | `CHAR(5)` | None | Short language code (default `'en'`). |
+| `thumbnail_url` | `VARCHAR(800)` | None | Validated cover image web link or storage path. |
+| `api_source` | `VARCHAR(50)` | None | Catalog entry source (`Manual`, `Google Books`, `Open Library`). |
+| `is_borrowable` | `BOOLEAN` | None | `FALSE` for Reference / Reading-Room-Only books. |
+| `created_at` | `TIMESTAMPTZ` | None | Record creation time. |
+| `updated_at` | `TIMESTAMPTZ` | None | Record last-edited time. |
 
 #### Table: `book_inventory`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Inventory summary ID. |
-| `book_id` | `INTEGER` | Foreign Key (`books.id`), Unique | One-to-one reference to catalog book. |
-| `volumes` | `INTEGER` | None | Total cataloged copies (`>= 0`). |
-| `available_copies` | `INTEGER` | None | Copies currently borrowable (`>= 0`). |
-| `borrowed_copies` | `INTEGER` | None | Copies currently checked out (`>= 0`). |
-| `damaged_copies` | `INTEGER` | None | Copies flagged `Damaged` or `Under Repair` (`>= 0`). |
-| `destroyed_copies` | `INTEGER` | None | Copies flagged `Destroyed` (`>= 0`, added in `009`/`018`). |
-| `lost_copies` | `INTEGER` | None | Copies flagged `Lost` (`>= 0`). |
-| `condition_status` | `VARCHAR(32)` | None | Derived condition summary label (e.g., `All Good`). |
-| `damage_notes` | `TEXT` | None | General inventory damage remarks. |
-| `shelf_location` | `VARCHAR(255)` | None | Physical section/shelf designation. |
-| `status` | `VARCHAR(50)` | None | Overall availability (`Available` or `Out of Stock`). |
-| `created_at` | `TIMESTAMPTZ` | None | Row creation timestamp. |
-| `updated_at` | `TIMESTAMPTZ` | None | Last recomputed timestamp. |
+| `id` | `INTEGER` | Primary Key | Stock summary row ID. |
+| `book_id` | `INTEGER` | Foreign Key (`books.id`), Unique | One-to-one link to master book record. |
+| `volumes` | `INTEGER` | None | Total physical copies owned (`>= 0`). |
+| `available_copies` | `INTEGER` | None | Copies currently ready to borrow (`>= 0`). |
+| `borrowed_copies` | `INTEGER` | None | Copies currently out on loan (`>= 0`). |
+| `damaged_copies` | `INTEGER` | None | Copies marked `Damaged` or `Under Repair` (`>= 0`). |
+| `destroyed_copies` | `INTEGER` | None | Copies marked `Destroyed` (`>= 0`, `009`/`018`). |
+| `lost_copies` | `INTEGER` | None | Copies marked `Lost` (`>= 0`). |
+| `condition_status` | `VARCHAR(32)` | None | Overall condition summary (for example, `All Good`). |
+| `damage_notes` | `TEXT` | None | General stock damage notes. |
+| `shelf_location` | `VARCHAR(255)` | None | Shelf or section name. |
+| `status` | `VARCHAR(50)` | None | Summary status (`Available` or `Out of Stock`). |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
+| `updated_at` | `TIMESTAMPTZ` | None | Last recalculated time. |
 
 #### Table: `book_copies`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Physical copy ID. |
-| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Parent book title (`UNIQUE(book_id, copy_number)`). |
-| `copy_number` | `INTEGER` | None | Sequential copy index (`>= 1`). |
-| `accession_number` | `VARCHAR(64)` | Unique | Unique property barcode ID (e.g., `ICPL-0001-C001`). |
-| `condition` | `VARCHAR(24)` | None | Physical state (`Good`, `Fair`, `Damaged`, `Destroyed`, `Lost`, `Under Repair`). |
-| `circulation_status` | `VARCHAR(24)` | None | Loan status (`Available`, `Borrowed`, `Reserved`, `Unusable`). |
-| `condition_notes` | `TEXT` | None | Per-copy inspection/repair comments. |
-| `shelf_location` | `VARCHAR(120)` | None | Specific shelf location override. |
-| `acquired_at` | `DATE` | None | Copy acquisition date. |
-| `created_at` | `TIMESTAMPTZ` | None | Record creation timestamp. |
-| `updated_at` | `TIMESTAMPTZ` | None | Optimistic concurrency update timestamp. |
+| `id` | `INTEGER` | Primary Key | Physical volume ID. |
+| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Master book ID (`UNIQUE(book_id, copy_number)`). |
+| `copy_number` | `INTEGER` | None | Sequential copy count (`>= 1`). |
+| `accession_number` | `VARCHAR(64)` | Unique | Unique barcode/property sticker ID (for example, `ICPL-0001-C001`). |
+| `condition` | `VARCHAR(24)` | None | Physical grade (`Good`, `Fair`, `Damaged`, `Destroyed`, `Lost`, `Under Repair`). |
+| `circulation_status` | `VARCHAR(24)` | None | Shelf status (`Available`, `Borrowed`, `Reserved`, `Unusable`). |
+| `condition_notes` | `TEXT` | None | Inspection or repair notes for this specific volume. |
+| `shelf_location` | `VARCHAR(120)` | None | Specific shelf override. |
+| `acquired_at` | `DATE` | None | Date acquired (`Asia/Manila` date default refined in `021`). |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
+| `updated_at` | `TIMESTAMPTZ` | None | Last-edited timestamp used to block conflicting simultaneous edits. |
 
 #### Table: `library_cards`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Unique library card / transaction card ID. |
+| `id` | `INTEGER` | Primary Key | Unique library card / circulation record ID. |
 | `card_number` | `VARCHAR(32)` | Unique | Optional custom formatted card number. |
-| `card_type_category` | `VARCHAR(20)` | None | Classification (`member` or `borrower`). |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Linked member user (`NULL` for walk-in borrowers). |
-| `firstname` | `VARCHAR(100)` | None | Encrypted/stored cardholder first name. |
-| `lastname` | `VARCHAR(100)` | None | Encrypted/stored cardholder last name. |
-| `phone_number` | `VARCHAR(100)` | None | Encrypted contact number (redacted for librarians). |
-| `address` | `TEXT` | None | Encrypted street/barangay address (redacted for librarians). |
-| `date_issued` | `DATE` | None | Card/loan issue date. |
+| `card_type_category` | `VARCHAR(20)` | None | Patron category (`member` or `borrower`). |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Linked online member (`NULL` for Walk-In Borrowers). |
+| `firstname` | `VARCHAR(100)` | None | Cardholder first name. |
+| `lastname` | `VARCHAR(100)` | None | Cardholder last name. |
+| `phone_number` | `VARCHAR(100)` | None | Encrypted phone number (hidden from librarians). |
+| `address` | `TEXT` | None | Encrypted home address (hidden from librarians). |
+| `date_issued` | `DATE` | None | Date card or loan started. |
 | `date_return` | `DATE` | None | Scheduled loan due date. |
-| `renewal1_checked` | `BOOLEAN` | None | Whether first renewal slot was used. |
-| `renewal1_date` | `DATE` | None | Date first renewal occurred. |
-| `renewal2_checked` | `BOOLEAN` | None | Whether second renewal slot was used. |
-| `renewal2_date` | `DATE` | None | Date second renewal occurred. |
-| `card_type` | `VARCHAR(20)` | None | Tier (`regular` or `city_govt`). |
-| `valid_until` | `VARCHAR(200)` | None | Expiration date or `'Until Retirement'` for LGU staff. |
-| `photo_path` | `VARCHAR(500)` | None | Cardholder photo storage path. |
-| `registered_by` | `INTEGER` | Foreign Key (`users.id`) | Staff user who issued/created the card. |
-| `created_at` | `TIMESTAMPTZ` | None | Record creation timestamp. |
-| `updated_at` | `TIMESTAMPTZ` | None | Record update timestamp. |
+| `renewal1_checked` | `BOOLEAN` | None | Whether 1st renewal was used. |
+| `renewal1_date` | `DATE` | None | Date of 1st renewal. |
+| `renewal2_checked` | `BOOLEAN` | None | Whether 2nd renewal was used. |
+| `renewal2_date` | `DATE` | None | Date of 2nd renewal. |
+| `card_type` | `VARCHAR(20)` | None | Membership tier (`regular` or `city_govt`). |
+| `valid_until` | `VARCHAR(200)` | None | Card expiration date or `'Until Retirement'` for LGU staff. |
+| `photo_path` | `VARCHAR(500)` | None | Cardholder photo path. |
+| `registered_by` | `INTEGER` | Foreign Key (`users.id`) | Staff account that created the card. |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
+| `updated_at` | `TIMESTAMPTZ` | None | Last-updated time. |
 
 #### Table: `library_card_books`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Loan line-item ID. |
-| `card_id` | `INTEGER` | Foreign Key (`library_cards.id`) | Parent library card. |
-| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Canonical catalog book ID. |
-| `copy_id` | `INTEGER` | Foreign Key (`book_copies.id`) | Specific claimed copy (`uq_lcb_active_copy` where active). |
-| `book_title` | `VARCHAR(400)` | None | Snapshot of book title at checkout. |
-| `book_author` | `VARCHAR(300)` | None | Snapshot of book author at checkout. |
-| `book_isbn` | `VARCHAR(30)` | None | Snapshot of ISBN at checkout. |
-| `quantity` | `INTEGER` | None | Quantity checked out on line item (`>= 1`). |
-| `loan_status` | `VARCHAR(30)` | None | Status (`borrowed`, `returned`, `overdue`, `lost`, `replacement_pending`, `replaced`, `paid_equivalent`, `waived`). |
-| `added_at` | `TIMESTAMPTZ` | None | Loan creation timestamp. |
+| `id` | `INTEGER` | Primary Key | Borrowed book line-item ID. |
+| `card_id` | `INTEGER` | Foreign Key (`library_cards.id`) | Library card holding the loan. |
+| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Catalog book ID. |
+| `copy_id` | `INTEGER` | Foreign Key (`book_copies.id`) | Specific borrowed copy (`uq_lcb_active_copy` prevents double-lending). |
+| `book_title` | `VARCHAR(400)` | None | Book title saved at checkout time. |
+| `book_author` | `VARCHAR(300)` | None | Book author saved at checkout time. |
+| `book_isbn` | `VARCHAR(30)` | None | Book ISBN saved at checkout time. |
+| `quantity` | `INTEGER` | None | Number of volumes lent on this line (`>= 1`). |
+| `loan_status` | `VARCHAR(30)` | None | Loan state (`borrowed`, `returned`, `overdue`, `lost`, `replacement_pending`, `replaced`, `paid_equivalent`, `waived`). |
+| `added_at` | `TIMESTAMPTZ` | None | Checkout timestamp. |
 | `returned_at` | `TIMESTAMPTZ` | None | Loan closure timestamp (`011`). |
-| `fine_amount` | `NUMERIC(10, 2)` | None | Assessed fine amount (`>= 0`). |
-| `fine_paid` | `BOOLEAN` | None | Whether loan fine is settled. |
-| `fine_waived` | `BOOLEAN` | None | Whether loan fine was waived by Admin. |
+| `fine_amount` | `NUMERIC(10, 2)` | None | Fine owed in PHP (`>= 0`). |
+| `fine_paid` | `BOOLEAN` | None | Whether fine has been paid. |
+| `fine_waived` | `BOOLEAN` | None | Whether fine was forgiven by an Admin. |
 | `fine_waived_by` | `BIGINT` | Foreign Key (`users.id`) | Admin who waived the fine. |
-| `fine_waived_reason` | `TEXT` | None | Mandatory waiver justification. |
+| `fine_waived_reason` | `TEXT` | None | Written explanation for waiver. |
 | `fine_waived_at` | `TIMESTAMPTZ` | None | Waiver timestamp. |
-| `incident_reason` | `TEXT` | None | Reason noted on lost/damaged incidents. |
-| `incident_type` | `VARCHAR(20)` | None | Incident classification (`lost` or `damaged`, `017`). |
-| `affidavit_reference` | `TEXT` | None | Affidavit reference number/description for lost books (`017`). |
-| `replacement_resolution` | `VARCHAR(30)` | None | Resolution mode (`replaced`, `paid_equivalent`, `waived`, `017`). |
-| `replacement_resolved_by` | `BIGINT` | Foreign Key (`users.id`) | Admin resolving replacement (`017`). |
-| `replacement_resolved_at` | `TIMESTAMPTZ` | None | Replacement resolution timestamp (`017`). |
-| `replacement_resolution_reason` | `TEXT` | None | Audit note for replacement resolution (`017`). |
-| `replacement_copy_id` | `BIGINT` | Foreign Key (`book_copies.id`) | Newly cataloged replacement copy (`017`). |
-| `replacement_payment_id` | `BIGINT` | Foreign Key (`fine_payments.id`) | Linked payment receipt if paid equivalent (`017`). |
+| `incident_reason` | `TEXT` | None | Explanation recorded on damaged/lost incident. |
+| `incident_type` | `VARCHAR(20)` | None | Incident kind (`lost` or `damaged`, `017`). |
+| `affidavit_reference` | `TEXT` | None | Affidavit reference required for lost books (`017`). |
+| `replacement_resolution` | `VARCHAR(30)` | None | How replacement settled (`replaced`, `paid_equivalent`, `waived`, `017`). |
+| `replacement_resolved_by` | `BIGINT` | Foreign Key (`users.id`) | Admin who closed replacement hold (`017`). |
+| `replacement_resolved_at` | `TIMESTAMPTZ` | None | Replacement settlement timestamp (`017`). |
+| `replacement_resolution_reason` | `TEXT` | None | Audit note for replacement closure (`017`). |
+| `replacement_copy_id` | `BIGINT` | Foreign Key (`book_copies.id`) | Newly added replacement copy (`017`). |
+| `replacement_payment_id` | `BIGINT` | Foreign Key (`fine_payments.id`) | Linked equivalent payment receipt (`017`). |
 
 #### Table: `book_returns`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | Primary Key | Return batch ID. |
-| `card_id` | `INTEGER` | Foreign Key (`library_cards.id`) | Card returning books. |
-| `return_date` | `DATE` | None | Effective return date. |
-| `processed_by` | `INTEGER` | Foreign Key (`users.id`) | Staff user processing the return. |
+| `card_id` | `INTEGER` | Foreign Key (`library_cards.id`) | Library card returning books. |
+| `return_date` | `DATE` | None | Return date used for overdue computation. |
+| `processed_by` | `INTEGER` | Foreign Key (`users.id`) | Staff account accepting return. |
 | `created_at` | `TIMESTAMPTZ` | None | Record creation timestamp. |
-| `overdue_days` | `INTEGER` | None | Server-computed late working days (`011`). |
-| `fine_amount` | `NUMERIC(10, 2)` | None | Server-computed fine in PHP (`011`). |
-| `fine_paid` | `BOOLEAN` | None | Full settlement status (`011`). |
-| `fine_waived` | `BOOLEAN` | None | Admin waiver flag (`011`). |
-| `fine_waived_by` | `BIGINT` | Foreign Key (`users.id`) | Admin who waived the return fine (`011`). |
-| `fine_waived_reason` | `TEXT` | None | Waiver justification (`011`). |
+| `overdue_days` | `INTEGER` | None | Server-computed open working days late (`011`, `021`). |
+| `fine_amount` | `NUMERIC(10, 2)` | None | Computed overdue fine in PHP (`011`, `021`). |
+| `fine_paid` | `BOOLEAN` | None | Whether batch fine is settled (`011`). |
+| `fine_waived` | `BOOLEAN` | None | Admin waiver status (`011`). |
+| `fine_waived_by` | `BIGINT` | Foreign Key (`users.id`) | Admin who waived the fine (`011`). |
+| `fine_waived_reason` | `TEXT` | None | Waiver explanation (`011`). |
 | `fine_waived_at` | `TIMESTAMPTZ` | None | Waiver timestamp (`011`). |
 | `returned_at` | `TIMESTAMPTZ` | None | Timestamp return finalized (`011`). |
 
 #### Table: `book_return_items`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Returned volume line ID. |
-| `return_id` | `INTEGER` | Foreign Key (`book_returns.id`) | Parent return batch. |
+| `id` | `INTEGER` | Primary Key | Returned item line ID. |
+| `return_id` | `INTEGER` | Foreign Key (`book_returns.id`) | Parent return transaction. |
 | `card_book_id` | `INTEGER` | Foreign Key (`library_card_books.id`) | Original loan line item. |
-| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Canonical catalog book ID (`012`). |
-| `copy_id` | `INTEGER` | Foreign Key (`book_copies.id`) | Specific physical copy returned. |
-| `book_title` | `VARCHAR(500)` | None | Snapshot title. |
-| `book_author` | `VARCHAR(300)` | None | Snapshot author. |
-| `book_isbn` | `VARCHAR(100)` | None | Snapshot ISBN. |
-| `qty_returned` | `INTEGER` | None | Quantity returned in this batch. |
-| `return_condition` | `VARCHAR(24)` | None | Inspection grade (`Good`, `Fair`, `Damaged`, `Destroyed`, `Lost`). |
-| `condition_notes` | `TEXT` | None | Staff notes on returned copy state. |
+| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Catalog book ID (`012`). |
+| `copy_id` | `INTEGER` | Foreign Key (`book_copies.id`) | Specific physical volume returned. |
+| `book_title` | `VARCHAR(500)` | None | Book title snapshot. |
+| `book_author` | `VARCHAR(300)` | None | Book author snapshot. |
+| `book_isbn` | `VARCHAR(100)` | None | Book ISBN snapshot. |
+| `qty_returned` | `INTEGER` | None | Volumes returned in this transaction. |
+| `return_condition` | `VARCHAR(24)` | None | Condition noted (`Good`, `Fair`, `Damaged`, `Destroyed`, `Lost`). |
+| `condition_notes` | `TEXT` | None | Inspection remarks from staff. |
 
 #### Table: `fine_payments`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `BIGINT` | Primary Key | Fine payment ledger ID (`015`). |
-| `idempotency_key` | `VARCHAR(128)` | Unique | Unique client request key preventing duplicate charges. |
-| `card_id` | `BIGINT` | Foreign Key (`library_cards.id`) | Associated library card. |
-| `return_id` | `BIGINT` | Foreign Key (`book_returns.id`) | Optional target return batch. |
+| `id` | `BIGINT` | Primary Key | Payment ledger ID (`015`). |
+| `idempotency_key` | `VARCHAR(128)` | Unique | Unique request key preventing duplicate charges on retries. |
+| `card_id` | `BIGINT` | Foreign Key (`library_cards.id`) | Library card credited. |
+| `return_id` | `BIGINT` | Foreign Key (`book_returns.id`) | Optional target return record. |
 | `card_book_id` | `BIGINT` | Foreign Key (`library_card_books.id`) | Optional target loan item. |
-| `user_id` | `BIGINT` | Foreign Key (`users.id`) | Linked patron account if member. |
-| `amount_paid` | `NUMERIC(10, 2)` | None | Amount collected (`> 0`). |
-| `payment_method` | `VARCHAR(40)` | None | Payment channel (default `'cash'`). |
-| `receipt_note` | `TEXT` | None | Optional official receipt reference note. |
-| `recorded_by` | `BIGINT` | Foreign Key (`users.id`) | Staff user collecting payment. |
-| `created_at` | `TIMESTAMPTZ` | None | Timestamp payment recorded. |
+| `user_id` | `BIGINT` | Foreign Key (`users.id`) | Member account if applicable. |
+| `amount_paid` | `NUMERIC(10, 2)` | None | Amount received in PHP (`> 0`). |
+| `payment_method` | `VARCHAR(40)` | None | Collection method (default `'cash'`). |
+| `receipt_note` | `TEXT` | None | Official receipt note or number. |
+| `recorded_by` | `BIGINT` | Foreign Key (`users.id`) | Staff account recording payment. |
+| `created_at` | `TIMESTAMPTZ` | None | Payment timestamp. |
 
 #### Table: `library_holidays`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT` | Primary Key | Holiday entry ID (`016`). |
 | `holiday_date` | `DATE` | Unique | Calendar date library is closed. |
-| `name` | `VARCHAR(160)` | None | Official holiday/closure description. |
-| `created_by` | `BIGINT` | Foreign Key (`users.id`) | Admin who registered the holiday. |
-| `created_at` | `TIMESTAMPTZ` | None | Record creation timestamp. |
+| `name` | `VARCHAR(160)` | None | Holiday or closure reason. |
+| `created_by` | `BIGINT` | Foreign Key (`users.id`) | Admin adding the closed date. |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
 
 #### Table: `account_requests`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | Primary Key | Request ticket ID. |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Requesting patron ID. |
-| `username` | `VARCHAR(255)` | None | Patron username/email identifier. |
-| `request_type` | `VARCHAR(20)` | None | Type (`deactivate`, `delete`, `renew`, `register`). |
-| `reason` | `TEXT` | None | Submitted justification text. |
-| `status` | `VARCHAR(20)` | None | State (`pending`, `approved`, `rejected`). |
-| `reviewed_by` | `INTEGER` | Foreign Key (`users.id`) | Reviewing staff user. |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Requesting member account. |
+| `username` | `VARCHAR(255)` | None | Member identifier. |
+| `request_type` | `VARCHAR(20)` | None | Request category (`deactivate`, `delete`, `renew`, `register`). |
+| `reason` | `TEXT` | None | Member explanation. |
+| `status` | `VARCHAR(20)` | None | Review outcome (`pending`, `approved`, `rejected`). |
+| `reviewed_by` | `INTEGER` | Foreign Key (`users.id`) | Staff reviewer account. |
 | `reviewed_at` | `TIMESTAMPTZ` | None | Review timestamp. |
-| `admin_note` | `TEXT` | None | Staff/admin decision notes. |
-| `created_at` | `TIMESTAMPTZ` | None | Request submission timestamp. |
-| `card_id` | `INTEGER` | Foreign Key (`library_cards.id`) | Card to renew (`uq_ar_pending_renew_card` if pending renew). |
-| `renewal1_checked` | `BOOLEAN` | None | Snapshot/target flag for renewal 1. |
-| `renewal1_date` | `DATE` | None | Snapshot/target date for renewal 1. |
-| `renewal2_checked` | `BOOLEAN` | None | Snapshot/target flag for renewal 2. |
-| `renewal2_date` | `DATE` | None | Snapshot/target date for renewal 2. |
+| `admin_note` | `TEXT` | None | Staff/Admin decision note. |
+| `created_at` | `TIMESTAMPTZ` | None | Submission timestamp. |
+| `card_id` | `INTEGER` | Foreign Key (`library_cards.id`) | Card to renew (one pending renew allowed per card). |
+| `renewal1_checked` | `BOOLEAN` | None | Snapshot/target flag for 1st renewal. |
+| `renewal1_date` | `DATE` | None | Snapshot/target date for 1st renewal. |
+| `renewal2_checked` | `BOOLEAN` | None | Snapshot/target flag for 2nd renewal. |
+| `renewal2_date` | `DATE` | None | Snapshot/target date for 2nd renewal. |
 
 #### Table: `announcements`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | Primary Key | Announcement ID. |
-| `title` | `VARCHAR(120)` | None | Notice headline. |
-| `body` | `TEXT` | None | Announcement body content. |
-| `category` | `VARCHAR(20)` | None | Category (`general`, `urgent`, `event`, `reminder`). |
-| `pinned` | `BOOLEAN` | None | Pin priority flag. |
+| `title` | `VARCHAR(120)` | None | Notice title. |
+| `body` | `TEXT` | None | Notice message body. |
+| `category` | `VARCHAR(20)` | None | Label (`general`, `urgent`, `event`, `reminder`). |
+| `pinned` | `BOOLEAN` | None | Whether pinned near top of list. |
 | `author` | `VARCHAR(100)` | None | Display sender name. |
-| `target_user_id` | `INTEGER` | Foreign Key (`users.id`) | Target member (`NULL` = global public notice). |
-| `created_at` | `TIMESTAMPTZ` | None | Publication timestamp. |
-| `updated_at` | `TIMESTAMPTZ` | None | Last update timestamp. |
+| `target_user_id` | `INTEGER` | Foreign Key (`users.id`) | Target member (`NULL` = visible to all public visitors). |
+| `created_at` | `TIMESTAMPTZ` | None | Publication time. |
+| `updated_at` | `TIMESTAMPTZ` | None | Last-edited time. |
 
 #### Table: `notification_reads`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Read-state record ID. |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Member user (`UNIQUE(user_id, announcement_id)`). |
-| `announcement_id` | `INTEGER` | Foreign Key (`announcements.id`) | Announcement read/dismissed. |
-| `read_at` | `TIMESTAMPTZ` | None | Read timestamp. |
-| `dismissed` | `BOOLEAN` | None | Whether user dismissed notice from feed. |
+| `id` | `INTEGER` | Primary Key | Read-tracking record ID. |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Member (`UNIQUE(user_id, announcement_id)`). |
+| `announcement_id` | `INTEGER` | Foreign Key (`announcements.id`) | Announcement opened or dismissed. |
+| `read_at` | `TIMESTAMPTZ` | None | Time marked read. |
+| `dismissed` | `BOOLEAN` | None | Whether member hid the notice. |
 
 #### Table: `staff_appearance`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Preference row ID. |
+| `id` | `INTEGER` | Primary Key | Staff appearance preference ID. |
 | `user_id` | `INTEGER` | Foreign Key (`users.id`), Unique | Staff account ID. |
-| `theme` | `VARCHAR(20)` | None | Selected UI theme key (default `'default'`). |
-| `language` | `VARCHAR(20)` | None | UI language (`english`, `tagalog`, `hiligaynon`). |
-| `updated_at` | `TIMESTAMPTZ` | None | Last preference update timestamp. |
+| `theme` | `VARCHAR(20)` | None | Selected color theme (default `'default'`). |
+| `language` | `VARCHAR(20)` | None | Selected interface language (`english`, `tagalog`, `hiligaynon`). |
+| `updated_at` | `TIMESTAMPTZ` | None | Last saved timestamp. |
 
 #### Table: `user_appearance`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Member preference row ID. |
+| `id` | `INTEGER` | Primary Key | Member appearance preference ID. |
 | `user_id` | `INTEGER` | Foreign Key (`users.id`), Unique | Member account ID. |
-| `theme` | `VARCHAR(20)` | None | Selected UI theme key (default `'ocean'`). |
-| `language` | `VARCHAR(20)` | None | UI language (`english`, `tagalog`, `hiligaynon`). |
-| `updated_at` | `TIMESTAMPTZ` | None | Last preference update timestamp. |
+| `theme` | `VARCHAR(20)` | None | Selected color theme (default `'ocean'`). |
+| `language` | `VARCHAR(20)` | None | Selected interface language (`english`, `tagalog`, `hiligaynon`). |
+| `updated_at` | `TIMESTAMPTZ` | None | Last saved timestamp. |
 
 #### Table: `user_favorites`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Favorite bookmark ID. |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Member user (`UNIQUE(user_id, book_id)`). |
-| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Bookmarked book ID. |
-| `created_at` | `TIMESTAMPTZ` | None | Timestamp bookmarked. |
+| `id` | `INTEGER` | Primary Key | Bookmark ID. |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Member (`UNIQUE(user_id, book_id)`). |
+| `book_id` | `INTEGER` | Foreign Key (`books.id`) | Bookmarked book. |
+| `created_at` | `TIMESTAMPTZ` | None | Date bookmarked. |
 
 #### Table: `user_search_history`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Search log ID. |
-| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Member who ran the query. |
-| `query` | `VARCHAR(255)` | None | Recorded search keyword string. |
-| `searched_at` | `TIMESTAMPTZ` | None | Search execution timestamp. |
+| `id` | `INTEGER` | Primary Key | Search entry ID. |
+| `user_id` | `INTEGER` | Foreign Key (`users.id`) | Member who searched. |
+| `query` | `VARCHAR(255)` | None | Saved keyword text. |
+| `searched_at` | `TIMESTAMPTZ` | None | Timestamp searched. |
 
 #### Table: `events`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | Primary Key | Calendar event ID. |
 | `title` | `VARCHAR(255)` | None | Event title. |
-| `description` | `TEXT` | None | Event details. |
+| `description` | `TEXT` | None | Event description. |
 | `event_date` | `DATE` | None | Event start date. |
 | `end_date` | `DATE` | None | Optional multi-day end date (`005`). |
 | `start_time` | `TIME` | None | Optional start time. |
 | `end_time` | `TIME` | None | Optional end time. |
-| `all_day` | `BOOLEAN` | None | All-day event flag (`005`). |
+| `all_day` | `BOOLEAN` | None | All-day event toggle (`005`). |
 | `timezone` | `VARCHAR(64)` | None | Event timezone (default `'Asia/Manila'`, `005`). |
-| `audience` | `VARCHAR(20)` | None | Target group (`all`, `members`, `staff`, `005`). |
-| `location` | `VARCHAR(255)` | None | Venue inside or outside the library. |
-| `image` | `VARCHAR(500)` | None | Legacy image field. |
-| `cover_image` | `VARCHAR(500)` | None | Event banner asset path (`005`). |
-| `category` | `VARCHAR(32)` | None | Category slug matching `event_categories`. |
-| `recurrence_freq` | `VARCHAR(16)` | None | Frequency (`daily`, `weekly`, `monthly`, `yearly`, `006`). |
-| `recurrence_interval` | `INTEGER` | None | Repeat interval `1..12` (`006`). |
-| `recurrence_weekdays` | `SMALLINT[]` | None | Weekly days array (`006`). |
-| `recurrence_day_of_month` | `SMALLINT` | None | Monthly day `1..31` (`006`). |
-| `recurrence_until` | `DATE` | None | Optional recurrence end date (`006`). |
-| `recurrence_count` | `INTEGER` | None | Max occurrences `1..366` (`006`). |
-| `created_at` | `TIMESTAMPTZ` | None | Record creation timestamp. |
+| `audience` | `VARCHAR(20)` | None | Audience filter (`all`, `members`, `staff`, `005`). |
+| `location` | `VARCHAR(255)` | None | Event room or venue. |
+| `image` | `VARCHAR(500)` | None | Legacy banner path. |
+| `cover_image` | `VARCHAR(500)` | None | Event banner image path (`005`). |
+| `category` | `VARCHAR(32)` | None | Category matching `event_categories`. |
+| `recurrence_freq` | `VARCHAR(16)` | None | Repeat pattern (`daily`, `weekly`, `monthly`, `yearly`, `006`). |
+| `recurrence_interval` | `INTEGER` | None | Repeat spacing (`1` to `12`, `006`). |
+| `recurrence_weekdays` | `SMALLINT[]` | None | Days of week for weekly events (`006`). |
+| `recurrence_day_of_month` | `SMALLINT` | None | Day of month `1..31` for monthly events (`006`). |
+| `recurrence_until` | `DATE` | None | Optional last repeat date (`006`). |
+| `recurrence_count` | `INTEGER` | None | Max occurrences (`1..366`, `006`). |
+| `created_at` | `TIMESTAMPTZ` | None | Creation timestamp. |
 
 #### Table: `event_categories`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `INTEGER` | Primary Key | Event category ID (`005`). |
-| `slug` | `VARCHAR(32)` | Unique | Programmatic identifier (`general`, `workshop`, `holiday`, `exhibit`, `closure`). |
+| `slug` | `VARCHAR(32)` | Unique | Internal key (`general`, `workshop`, `holiday`, `exhibit`, `closure`). |
 | `name` | `VARCHAR(80)` | None | Display category title. |
-| `color` | `VARCHAR(20)` | None | Hex badge color. |
-| `is_system` | `BOOLEAN` | None | Protected default category flag. |
-| `created_at` | `TIMESTAMPTZ` | None | Creation timestamp. |
+| `color` | `VARCHAR(20)` | None | Hex color badge. |
+| `is_system` | `BOOLEAN` | None | Protects built-in categories from deletion. |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
 
 #### Table: `event_exceptions`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Recurrence exception ID (`006`). |
-| `event_id` | `INTEGER` | Foreign Key (`events.id`) | Parent recurring event (`UNIQUE(event_id, original_date)`). |
-| `original_date` | `DATE` | None | Occurrence date being overridden or skipped. |
-| `action` | `VARCHAR(16)` | None | Exception action (`skipped` or `modified`). |
-| `title` | `VARCHAR(255)` | None | Overridden occurrence title. |
-| `description` | `TEXT` | None | Overridden occurrence description. |
-| `event_date` | `DATE` | None | Rescheduled occurrence start date. |
-| `end_date` | `DATE` | None | Rescheduled occurrence end date. |
-| `start_time` | `TIME` | None | Overridden start time. |
-| `end_time` | `TIME` | None | Overridden end time. |
-| `all_day` | `BOOLEAN` | None | Overridden all-day toggle. |
-| `location` | `VARCHAR(255)` | None | Overridden location. |
-| `category` | `VARCHAR(32)` | None | Overridden category slug. |
-| `cover_image` | `VARCHAR(500)` | None | Overridden banner path. |
-| `created_at` | `TIMESTAMPTZ` | None | Exception creation timestamp. |
+| `id` | `INTEGER` | Primary Key | Single-date schedule override ID (`006`). |
+| `event_id` | `INTEGER` | Foreign Key (`events.id`) | Parent repeating event (`UNIQUE(event_id, original_date)`). |
+| `original_date` | `DATE` | None | Original date being modified or skipped. |
+| `action` | `VARCHAR(16)` | None | Change type (`skipped` or `modified`). |
+| `title` | `VARCHAR(255)` | None | Updated title for that date. |
+| `description` | `TEXT` | None | Updated description for that date. |
+| `event_date` | `DATE` | None | Moved start date. |
+| `end_date` | `DATE` | None | Moved end date. |
+| `start_time` | `TIME` | None | Updated start time. |
+| `end_time` | `TIME` | None | Updated end time. |
+| `all_day` | `BOOLEAN` | None | Updated all-day flag. |
+| `location` | `VARCHAR(255)` | None | Updated room/venue. |
+| `category` | `VARCHAR(32)` | None | Updated category. |
+| `cover_image` | `VARCHAR(500)` | None | Updated banner image. |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
 
 #### Table: `event_reminders`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Reminder rule ID (`007`). |
+| `id` | `INTEGER` | Primary Key | Reminder schedule rule ID (`007`). |
 | `event_id` | `INTEGER` | Foreign Key (`events.id`) | Target event (`UNIQUE(event_id, remind_before_minutes)`). |
-| `remind_before_minutes` | `INTEGER` | None | Lead time (`10`, `30`, `60`, `1440` minutes). |
-| `created_at` | `TIMESTAMPTZ` | None | Creation timestamp. |
+| `remind_before_minutes` | `INTEGER` | None | Minutes before event (`10`, `30`, `60`, `1440`). |
+| `created_at` | `TIMESTAMPTZ` | None | Creation time. |
 
 #### Table: `event_reminder_log`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Delivery deduplication ID (`007`). |
-| `event_id` | `INTEGER` | Foreign Key (`events.id`) | Target event (`UNIQUE(event_id, occurrence_date, remind_before_minutes)`). |
-| `occurrence_date` | `DATE` | None | Occurrence date notified. |
-| `remind_before_minutes` | `INTEGER` | None | Lead-time offset triggered. |
-| `sent_at` | `TIMESTAMPTZ` | None | Dispatch timestamp. |
-| `recipient_count` | `INTEGER` | None | Number of emailed recipients. |
+| `id` | `INTEGER` | Primary Key | Sent-reminder log ID (`007`). |
+| `event_id` | `INTEGER` | Foreign Key (`events.id`) | Event notified (`UNIQUE(event_id, occurrence_date, remind_before_minutes)`). |
+| `occurrence_date` | `DATE` | None | Date of occurrence notified. |
+| `remind_before_minutes` | `INTEGER` | None | Lead-time bucket sent. |
+| `sent_at` | `TIMESTAMPTZ` | None | Email dispatch timestamp. |
+| `recipient_count` | `INTEGER` | None | Count of recipients emailed. |
 
 #### Table: `backup_logs`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Backup execution log ID. |
-| `backup_type` | `VARCHAR(20)` | None | Execution trigger (`auto` or `manual`). |
-| `scope` | `VARCHAR(100)` | None | Snapshot scope (`Database + Files`). |
-| `file_name` | `VARCHAR(255)` | None | Generated archive file name. |
+| `id` | `INTEGER` | Primary Key | Backup run record ID. |
+| `backup_type` | `VARCHAR(20)` | None | Trigger mode (`auto` or `manual`). |
+| `scope` | `VARCHAR(100)` | None | Backup contents (`Database + Files`). |
+| `file_name` | `VARCHAR(255)` | None | Saved archive filename. |
 | `file_size_bytes` | `BIGINT` | None | Archive size in bytes. |
-| `dropbox_path` | `VARCHAR(500)` | None | Destination path inside Dropbox. |
-| `status` | `VARCHAR(20)` | None | Result (`success` or `failed`). |
-| `error_message` | `TEXT` | None | Diagnostic message if failed. |
-| `created_at` | `TIMESTAMPTZ` | None | Backup timestamp. |
+| `dropbox_path` | `VARCHAR(500)` | None | Dropbox destination folder path. |
+| `status` | `VARCHAR(20)` | None | Outcome (`success` or `failed`). |
+| `error_message` | `TEXT` | None | Failure reason if unsuccessful. |
+| `created_at` | `TIMESTAMPTZ` | None | Backup execution time. |
 
 #### Table: `system_settings`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Singleton configuration row (`DEFAULT 1`). |
-| `maintenance_enabled` | `BOOLEAN` | None | Global maintenance mode toggle. |
-| `maintenance_message` | `TEXT` | None | Custom maintenance banner message. |
+| `id` | `INTEGER` | Primary Key | Single configuration row (`DEFAULT 1`). |
+| `maintenance_enabled` | `BOOLEAN` | None | Maintenance mode on/off toggle. |
+| `maintenance_message` | `TEXT` | None | Custom notice shown during maintenance. |
 | `bypass_role` | `VARCHAR(30)` | None | Role allowed access during maintenance (`admin`). |
-| `lockdown_enabled` | `BOOLEAN` | None | Emergency read/access lockdown toggle. |
-| `backup_frequency` | `VARCHAR(20)` | None | Schedule (`hourly`, `daily`, `weekly`, `monthly`, `off`). |
-| `updated_at` | `TIMESTAMPTZ` | None | Last setting change timestamp. |
+| `lockdown_enabled` | `BOOLEAN` | None | Emergency lockdown on/off toggle. |
+| `backup_frequency` | `VARCHAR(20)` | None | Scheduled backup interval (`hourly`, `daily`, `weekly`, `monthly`, `off`). |
+| `updated_at` | `TIMESTAMPTZ` | None | Last change timestamp. |
 
 #### Table: `error_logs`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | Primary Key | Error/audit entry ID (`003`). |
-| `level` | `VARCHAR(20)` | None | Severity (`error`, `security`, `warning`, `info`). |
-| `source` | `VARCHAR(40)` | None | Origin component (`API`, `Client`, `404`, `Auth`, `Admin`). |
-| `route` | `VARCHAR(255)` | None | Request path or endpoint. |
-| `method` | `VARCHAR(12)` | None | HTTP method (`GET`, `POST`, etc.). |
-| `status_code` | `INTEGER` | None | Returned HTTP status code. |
-| `message` | `TEXT` | None | Sanitized summary message. |
-| `details` | `TEXT` | None | Scrubbed structured/audit details. |
-| `user_email` | `VARCHAR(255)` | None | Actor identifier (if known). |
-| `resolved` | `BOOLEAN` | None | Admin resolution flag. |
-| `created_at` | `TIMESTAMPTZ` | None | Server-generated UTC timestamp. |
+| `id` | `INTEGER` | Primary Key | System error or audit entry ID (`003`). |
+| `level` | `VARCHAR(20)` | None | Category (`error`, `security`, `warning`, `info`). |
+| `source` | `VARCHAR(40)` | None | Origin area (`API`, `Client`, `404`, `Auth`, `Admin`). |
+| `route` | `VARCHAR(255)` | None | Screen or API path involved. |
+| `method` | `VARCHAR(12)` | None | Action method (`GET`, `POST`, `PUT`, `DELETE`). |
+| `status_code` | `INTEGER` | None | Response code (`401`, `403`, `409`, `500`, etc.). |
+| `message` | `TEXT` | None | Plain scrubbed summary of what happened. |
+| `details` | `TEXT` | None | Additional scrubbed technical context. |
+| `user_email` | `VARCHAR(255)` | None | Masked/safe identifier of actor if signed in. |
+| `resolved` | `BOOLEAN` | None | Whether Administrator marked issue resolved. |
+| `created_at` | `TIMESTAMPTZ` | None | Sequential server UTC timestamp. |
 
 ---
 
-## 8. Technical Documentation
+## 8. Technical Documentation (For IT Staff)
+
+> **Note for Non-Technical Readers:** Section 8 is the hands-on setup and maintenance guide for the IT team installing, updating, and testing the software.
 
 ### 8.1 Technology Stack
 
-| Layer | Technology / Package | Version | Purpose |
+| Layer | Technology / Package | Version | What It Does |
 | :--- | :--- | :--- | :--- |
-| **Framework & Runtime** | Next.js (`next`) / React (`react`, `react-dom`) | `^16.4.6` / `^19.3.1` | Full-stack App Router SSR/API platform. |
-| **Language** | TypeScript (`typescript`) | `^7.0.2` | Strict static typing across client and server. |
-| **Styling & UI Primitives** | Tailwind CSS (`tailwindcss`) & Radix UI (`@radix-ui/react-*`) | `^4.3.5` / `^1.3–^2.2` | Multi-theme design system and accessible dialogs/menus. |
-| **Motion & Visualization** | `framer-motion`, `three`, `@react-three/fiber`, `chart.js`, `react-chartjs-2`, `lucide-react` | `^14.14.0` / `^0.187.0` / `^4.6.1` | Hero 3D scenes, dashboard charts, and icons. |
-| **Database Client** | `@supabase/supabase-js`, `@supabase/ssr`, `@supabase/server` | `^2.119.2` / `^0.12.7` | PostgreSQL querying and transactional RPC invocation. |
-| **Validation & Security** | `zod`, `bcryptjs`, Node `crypto` | `^4.6.7` / `^3.0.3` | Schema validation, password/PIN hashing, HMAC/Fernet/timing-safe checks. |
-| **Data Fetching** | `swr` | `^2.5.1` | Stale-while-revalidate client caching for portal views. |
-| **Testing & Quality** | `vitest`, `@playwright/test`, `@axe-core/playwright`, `eslint`, k6 | `^5.1.2` / `^1.65.1` / `^4.14.1` | Regression tests (130 tests), E2E browser/a11y specs, linting, and load tests. |
+| **Web Platform** | Next.js (`next`) & React (`react`, `react-dom`) | `^16.4.6` / `^19.3.1` | Powers all web pages and server API endpoints in one unified app. |
+| **Programming Language** | TypeScript (`typescript`) | `^7.0.2` | Checks data shapes before deployment to catch bugs early. |
+| **Styling & Dialogs** | Tailwind CSS (`tailwindcss`) & Radix UI (`@radix-ui/react-*`) | `^4.3.5` / `^1.3–^2.2` | Provides accessible buttons, focus-trapped modals, and 6 light/dark themes. |
+| **Visuals & Charts** | `framer-motion`, `three`, `@react-three/fiber`, `chart.js`, `react-chartjs-2`, `lucide-react` | `^14.14.0` / `^0.187.0` / `^4.6.1` | Renders homepage visuals, Admin dashboard charts, and icons. |
+| **Database Connector** | `@supabase/supabase-js`, `@supabase/ssr`, `@supabase/server` | `^2.119.2` / `^0.12.7` | Runs server-side SQL queries and all-or-nothing database procedures. |
+| **Security & Validation** | `zod`, `bcryptjs`, Node `crypto` | `^4.6.7` / `^3.0.3` | Checks form inputs, scrambles passwords/PINs, and runs encryption checks. |
+| **Screen Data Refresh** | `swr` | `^2.5.1` | Keeps staff and member tables fresh without full page reloads. |
+| **Quality & Safety Testing** | `vitest`, `@playwright/test`, `@axe-core/playwright`, `eslint`, k6 | `^5.1.2` / `^1.65.1` / `^4.14.1` | Runs automated regression (`130` tests), browser E2E, contrast/ARIA, lint, and load checks. |
 
 ### 8.2 Project Structure and Modules
 
-| Directory / File | Responsibility |
+| Folder / File | What Lives Here |
 | :--- | :--- |
-| `src/app/(public)/` | Public landing, `/browse` catalog, About Us, `/login`, `/signup`, `/scan-qr`, `/maintenance`. |
-| `src/app/user/` | Member Portal pages (`home`, `browse`, `borrowed`, `borrow-history`, `settings`). |
-| `src/app/(staff)/` | Protected Librarian (`/librarian/*`) and Administrator (`/admin/*`, `/dashboard`, `/system-settings`, `/admin-settings`) views. |
-| `src/app/api/` | 31 REST Route Handlers (`admin/*`, `auth/*`, `user/*`, `backup`, `cron/event-reminders`, `dashboard/stats`, `error-logs`, `health/supabase`, `public/books`, `staff/appearance`, `storage/upload`, `check_email`). |
-| `src/middleware.ts` | Edge security gate: CSRF Origin/Referer verification, maintenance/lockdown fail-closed check (`503`), and role routing. |
-| `src/services/` | Domain business orchestration (`auth.service.ts`, `dashboard.service.ts`, event reminders). |
-| `src/repositories/` | Data access modules (`books.ts`, `inventory.ts`, `library-cards.ts`, `returns.ts`, `users.ts`, `member.ts`, `holidays.ts`, `events.ts`, `announcements.ts`, `account-requests.ts`, `auth.repository.ts`). |
-| `src/validators/` | Strict Zod validation schemas (`admin.ts`, `auth.ts`, `events.ts`, `user.ts`) synchronized with `policy.ts`. |
-| `src/lib/` | Cross-cutting utilities: `auth/` (`rbac.ts`, `session.ts`, `rate-limit.ts`, `cron.ts`, `qr.ts`), `circulation/` (`policy.ts`, `rules.ts`), `audit/`, `crypto/`, `email/`, `storage/`, `supabase/`, `errors.ts`, `staff-i18n.ts`. |
-| `src/components/` | UI components for circulation, catalog, login/signup, shells/navigation, charts, and landing pages. |
-| `supabase/migrations/` | Ordered SQL migrations `001_initial_schema.sql` through `020_add_consent_timestamp.sql`. |
-| `tests/` & `test/k6/` | Vitest regression suites (`tests/regression/wave*-*.test.ts`), unit checks, Playwright E2E suite (`tests/e2e/`), and k6 load test (`test/k6/load.js`). |
-| `.github/workflows/` | Automated CI security pipeline (`security.yml`). |
-| `AGENT_CONSTRAINTS.md` | Governance lock documenting protected baseline rules for future contributors. |
+| `src/app/(public)/` | Public website pages: homepage, `/browse`, About Us, `/login`, `/signup`, `/scan-qr`, `/maintenance`. |
+| `src/app/user/` | Registered Member pages (`home`, `browse`, `borrowed`, `borrow-history`, `settings`). |
+| `src/app/(staff)/` | Protected Librarian (`/librarian/*`) and Administrator (`/admin/*`, `/dashboard`, `/system-settings`, `/admin-settings`) desks. |
+| `src/app/api/` | All server API endpoints (`admin/*`, `auth/*`, `user/*`, `backup`, `cron/event-reminders`, `dashboard/stats`, `error-logs`, `health/supabase`, `public/books`, `staff/appearance`, `storage/upload`, `check_email`). |
+| `src/middleware.ts` | First-line security gate: stops forged cross-site requests, checks maintenance/lockdown mode (failing closed with `503` if DB is unreachable), and routes user roles safely. |
+| `src/services/` | Core workflows (`auth.service.ts`, `dashboard.service.ts`, event reminder services). |
+| `src/repositories/` | Database read/write helpers (`books.ts`, `inventory.ts`, `library-cards.ts`, `returns.ts`, `users.ts`, `member.ts`, `holidays.ts`, `events.ts`, `announcements.ts`, `account-requests.ts`, `auth.repository.ts`). |
+| `src/validators/` | Strict form and payload rules (`admin.ts`, `auth.ts`, `events.ts`, `user.ts`) matched with `policy.ts`. |
+| `src/lib/` | Shared building blocks: `auth/` (`rbac.ts`, `session.ts`, `rate-limit.ts`, `cron.ts`, `qr.ts`), `circulation/` (`policy.ts`, `rules.ts`), `audit/`, `crypto/`, `email/`, `storage/`, `supabase/`, `errors.ts`, `staff-i18n.ts`. |
+| `src/components/` | Reusable screen widgets for borrowing, cataloging, sign-in/sign-up, navigation bars, charts, and landing views. |
+| `supabase/migrations/` | Ordered database setup and upgrade scripts (`001_initial_schema.sql` through `021_fix_return_and_book_rpcs.sql`, where `021` refines atomic return and book creation procedures). |
+| `tests/` & `test/k6/` | Vitest regression tests (`tests/regression/wave*-*.test.ts`), unit tests (`tests/unit/`), Playwright browser E2E scripts (`tests/e2e/`), and k6 load tests (`test/k6/load.js`). |
+| `.github/workflows/` | Automated GitHub security & test checks (`security.yml`). |
+| `AGENT_CONSTRAINTS.md` | Baseline safety rules preventing future updates from weakening security or portability. |
 
 ### 8.3 Installation and Configuration
 
-#### Prerequisites
-- **Node.js:** v20.x LTS or newer (`npm` included)
-- **Database:** Supabase PostgreSQL project (with SQL Editor or Supabase CLI access)
-- **Optional Tooling:** Playwright Chromium (`npx playwright install chromium`), `k6` CLI for load benchmarks
+#### What You Need First
+- **Node.js:** Version 20 LTS or newer (includes `npm` package manager).
+- **Database:** A Supabase PostgreSQL project with access to its SQL Editor or CLI.
+- **Optional Testing Tools:** Playwright Chromium (`npx playwright install chromium`) and `k6` if running browser E2E or load tests.
 
-#### Step 1 — Install Dependencies
+#### Step 1 — Install Software Dependencies
+Installs all required packages listed in `package.json`:
 ```powershell
 npm ci --legacy-peer-deps
 ```
 
-#### Step 2 — Configure Environment Variables
-Copy `.env.example` to `.env.local` and supply environment-appropriate keys (sample placeholder values shown below — never commit real secrets):
+#### Step 2 — Configure Secret Keys & Environment Variables
+Copy `.env.example` into a private `.env.local` file and replace the sample placeholders below with official library credentials (never upload real secrets to Git):
 
 ```env
-# Supabase Configuration
+# Supabase Database Connection
 SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_example_placeholder
 SUPABASE_SECRET_KEY=sb_secret_example_placeholder
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_example_placeholder
 
-# Application Signing & Legacy Encryption Keys
+# Application Signing & Personal Data Encryption Keys
 SECRET_KEY=replace-with-long-random-hex-secret
 ENCRYPTION_KEY=replace-with-fernet-base64-key
 PII_ENCRYPTION_KEY=replace-with-fernet-base64-key
 EMAIL_ENCRYPTION_KEY=replace-with-fernet-base64-key
 
-# Dropbox Storage (Book Covers, Valid IDs & Backups)
+# Dropbox Cloud Storage (Book Covers, Valid IDs & Backups)
 DROPBOX_APP_KEY=sample_dropbox_app_key
 DROPBOX_APP_SECRET=sample_dropbox_app_secret
 DROPBOX_REFRESH_TOKEN=sample_dropbox_refresh_token
@@ -1044,32 +1071,36 @@ DROPBOX_COVERS_FOLDER=/Iloilo_Public_Library_Covers
 DROPBOX_EVENTS_FOLDER=/Iloilo_Public_Library_Events
 DROPBOX_FOLDER=/Iloilo_Public_Library_Backups
 
-# Resend Email API
+# Resend Email Service (OTP, Resets & Event Reminders)
 RESEND_API_KEY=re_sample_api_key
 RESEND_FROM=onboarding@resend.dev
 EVENT_REMINDER_EMAILS_ENABLED=false
 
-# Scheduled Cron & Fine Policy Configuration
+# Scheduled Task Secret & Maximum Overdue Fine Limit
 CRON_SECRET=replace-with-strong-cron-secret
 MAXIMUM_OVERDUE_FINE_CAP_PHP=500
 ```
 
-#### Step 3 — Initialize & Migrate Database
-Apply all SQL migration scripts in numerical order (`001_initial_schema.sql` through `020_add_consent_timestamp.sql`) using the Supabase Dashboard SQL Editor or `supabase db push`. Migrations `010`–`020` include idempotent `IF NOT EXISTS` and `CREATE OR REPLACE` guards.
+#### Step 3 — Initialize & Update the Database
+Run every SQL script in `supabase/migrations/` in numerical order from `001_initial_schema.sql` through `021_fix_return_and_book_rpcs.sql` using the Supabase Dashboard SQL Editor or `supabase db push`. Scripts `010` through `021` use safe idempotent guards so re-running them will not break existing tables.
 
-#### Step 4 — Run, Build & Verify
+#### Step 4 — Start, Build & Run Safety Checks
+Run these commands in the terminal from the project folder (all verification commands must finish cleanly with exit code `0`):
+
 ```powershell
-# Start local development server on http://localhost:3000
+# Start local portal preview at http://localhost:3000
 npm run dev
 
-# Build for production
+# Build production website bundle
 npm run build
 
-# Mandatory Quality & Security Verification Gates (All must exit 0)
+# Run mandatory type, code-quality, and automated safety checks
 npx tsc --noEmit
 npm run lint
 npm test
+
+# Optional: run browser end-to-end smoke check (requires running server or Playwright webServer)
 npx playwright test tests/e2e/smoke.spec.ts
 ```
 
-*Governance Note:* All future modifications must adhere to [AGENT_CONSTRAINTS.md](file:///c:/Users/neil/publiclibrary/AGENT_CONSTRAINTS.md) to preserve OWASP Top 10 protections, RA 10173 compliance, centavo currency precision, and DASMO MySQL portability readiness.
+*Governance Reminder:* All future updates must respect [AGENT_CONSTRAINTS.md](file:///c:/Users/neil/publiclibrary/AGENT_CONSTRAINTS.md) so OWASP Top 10 protections, RA 10173 privacy safeguards, centavo currency accuracy, and DASMO MySQL readiness stay intact.

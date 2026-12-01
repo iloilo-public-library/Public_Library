@@ -118,7 +118,7 @@ describe("Wave 3 UI/UX — Test 66: Focus Traps, Escape Close, ARIA & Keyboard N
     expect(src).toContain('e.key === "ArrowRight"');
     expect(src).toContain('e.key === "ArrowLeft"');
     expect(src).toContain('aria-label={`View details for ${c.fullname}`}');
-    expect(src).toContain('aria-label={`Print card for ${c.fullname}`}');
+    expect(src).toContain('aria-label={`Print library card for ${c.fullname}`}');
   });
 
   it("BorrowingFormView implements modal focus trap, Escape close, tablist keyboard nav, and combobox ARIA", () => {

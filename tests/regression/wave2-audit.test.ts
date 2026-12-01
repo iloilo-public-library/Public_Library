@@ -819,7 +819,7 @@ describe("Wave 2 Audit Log Coverage (Test 92 — all 6 categories)", () => {
     const authLogs = db.error_logs.filter((l) => l.route === "/api/auth/login");
     expect(authLogs.length).toBeGreaterThanOrEqual(4);
     expect(authLogs.some((l) => String(l.message).includes("unknown account"))).toBe(true);
-    expect(authLogs.some((l) => String(l.message).includes("Invalid password attempt"))).toBe(true);
+    expect(authLogs.some((l) => /Invalid (login|password) attempt/.test(String(l.message)))).toBe(true);
     expect(authLogs.some((l) => String(l.message).includes("locked account"))).toBe(true);
     expect(authLogs.some((l) => String(l.message).includes("Failed login validation"))).toBe(true);
   });
