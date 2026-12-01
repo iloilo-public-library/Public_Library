@@ -6,6 +6,7 @@ import { safeDecryptData } from "@/lib/crypto/fernet";
 import { isbnMatches, normalizeIsbn } from "@/lib/books/isbn";
 import { isReferenceSectionBook } from "@/lib/circulation/rules";
 import { mapDatabaseError } from "@/lib/errors";
+import { deleteBookCoverByRef } from "@/lib/storage";
 import { AdminMutationError } from "@/repositories/shared";
 import {
   buildGeneratedCopies,
@@ -283,7 +284,7 @@ export async function mutateBooks(
 
     const { data: existing } = await supabase
       .from("books")
-      .select("id")
+      .select("id, thumbnail_url")
       .eq("id", id)
       .maybeSingle();
     if (!existing) {
@@ -316,10 +317,14 @@ export async function mutateBooks(
       );
     }
 
+    const oldCover = typeof existing.thumbnail_url === "string" ? existing.thumbnail_url : null;
     await supabase.from("book_copies").delete().eq("book_id", id);
     await supabase.from("book_inventory").delete().eq("book_id", id);
     const { error } = await supabase.from("books").delete().eq("id", id);
     if (error) throw mapDatabaseError(error, "Failed to delete book.");
+    if (oldCover) {
+      await deleteBookCoverByRef(oldCover);
+    }
     return { ok: true, deletedId: id, audit_details: `action=delete_book book_id=${id}` };
   }
 
@@ -390,7 +395,9 @@ export async function mutateBooks(
     subtitle: String(data.subtitle ?? "").trim() || null,
     description: String(data.description ?? "").trim() || null,
     language: String(data.language ?? "en").trim().slice(0, 5) || "en",
-    thumbnail_url: String(data.thumbnail_url ?? "").trim() || null,
+    ...(data.thumbnail_url !== undefined
+      ? { thumbnail_url: String(data.thumbnail_url ?? "").trim() || null }
+      : {}),
     api_source: String(data.api_source ?? "Manual").trim() || "Manual",
     source_of_fund: String(data.source_of_fund ?? "").trim() || null,
     copy_right: String(data.copy_right ?? "").trim() || null,
@@ -502,12 +509,19 @@ export async function mutateBooks(
     if (!id) throw new AdminMutationError("Book ID is required.", 400);
     const { data: existingBook } = await supabase
       .from("books")
-      .select("id")
+      .select("id, thumbnail_url")
       .eq("id", id)
       .maybeSingle();
     if (!existingBook) {
       throw new AdminMutationError("Book not found.", 404);
     }
+
+    const oldCover =
+      typeof existingBook.thumbnail_url === "string" ? existingBook.thumbnail_url : null;
+    const nextCover =
+      data.thumbnail_url !== undefined
+        ? String(data.thumbnail_url ?? "").trim() || null
+        : undefined;
 
     const { error } = await supabase.from("books").update(bookData).eq("id", id);
     if (error) {
@@ -515,6 +529,10 @@ export async function mutateBooks(
         throw mapBookConflictError(error);
       }
       throw mapDatabaseError(error, "Failed to update book.");
+    }
+
+    if (nextCover !== undefined && oldCover && oldCover !== nextCover) {
+      await deleteBookCoverByRef(oldCover);
     }
 
     let syncedCopies = false;

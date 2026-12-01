@@ -30,6 +30,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AddBookModal } from "@/components/admin/AddBookModal";
+import { BookCoverField } from "@/components/admin/BookCoverField";
 import type { AddBookWithCopiesInput, CopyCondition } from "@/types/inventory";
 import { apiMutate } from "@/lib/api";
 
@@ -485,6 +486,7 @@ export function AdminActionModals({
 }: AdminActionModalsProps) {
   const [saving, setSaving] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [editableCopies, setEditableCopies] = useState<Array<Record<string, unknown>>>([]);
@@ -509,6 +511,7 @@ export function AdminActionModals({
 
     setErrMsg(null);
     setSaving(false);
+    setCoverUploading(false);
     setShowPassword(false);
     setConfirmPassword("");
 
@@ -651,7 +654,8 @@ export function AdminActionModals({
         setErrMsg("No matching title found on Google Books or Open Library.");
         return;
       }
-      setForm((prev) => ({ ...prev, ...data.book }));
+      const { thumbnail_url: _ignoredExternalCover, ...safeBookFields } = data.book;
+      setForm((prev) => ({ ...prev, ...safeBookFields }));
     } catch {
       setErrMsg("ISBN lookup failed. You can enter book details manually.");
     } finally {
@@ -683,6 +687,7 @@ export function AdminActionModals({
 
   const handleFormSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (coverUploading) return;
 
     if (modal.type === "reset_password") {
       const pw = s(form.new_password);
@@ -1341,63 +1346,91 @@ export function AdminActionModals({
                         </Button>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className={FIELD_LABEL}>
-                            <span>Book Title *</span>
-                          </label>
-                          <input
-                            required
-                            value={s(form.title)}
-                            onChange={(e) => setField("title", e.target.value)}
-                            className={INPUT_CLS}
-                          />
-                        </div>
-                        <div>
-                          <label className={FIELD_LABEL}>
-                            <span>Author(s) *</span>
-                          </label>
-                          <input
-                            required
-                            value={s(form.author)}
-                            onChange={(e) => setField("author", e.target.value)}
-                            className={INPUT_CLS}
-                          />
-                        </div>
-                        <div>
-                          <label className={FIELD_LABEL}>
-                            <span>Call / Catalog Code</span>
-                          </label>
-                          <div className="relative">
-                            <Hash className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_176px] md:items-start">
+                        <div className="space-y-3">
+                          <div>
+                            <label className={FIELD_LABEL}>
+                              <span>Book Title *</span>
+                            </label>
                             <input
-                              value={s(form.call_number)}
-                              onChange={(e) => setField("call_number", e.target.value)}
-                              placeholder="QA76.73"
-                              className={`${INPUT_CLS} pl-7 font-mono`}
+                              required
+                              value={s(form.title)}
+                              onChange={(e) => setField("title", e.target.value)}
+                              className={INPUT_CLS}
                             />
                           </div>
+                          <div>
+                            <label className={FIELD_LABEL}>
+                              <span>Author(s) *</span>
+                            </label>
+                            <input
+                              required
+                              value={s(form.author)}
+                              onChange={(e) => setField("author", e.target.value)}
+                              className={INPUT_CLS}
+                            />
+                          </div>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className={FIELD_LABEL}>
+                                <span>Call / Catalog Code</span>
+                              </label>
+                              <div className="relative">
+                                <Hash className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
+                                <input
+                                  value={s(form.call_number)}
+                                  onChange={(e) => setField("call_number", e.target.value)}
+                                  placeholder="QA76.73"
+                                  className={`${INPUT_CLS} pl-7 font-mono`}
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <label className={FIELD_LABEL}>
+                                <span>Collection Category</span>
+                              </label>
+                              <input
+                                value={s(form.category)}
+                                onChange={(e) => setField("category", e.target.value)}
+                                className={INPUT_CLS}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className={FIELD_LABEL}>
+                                <span>Class / Genre</span>
+                              </label>
+                              <input
+                                value={s(form.class)}
+                                onChange={(e) => setField("class", e.target.value)}
+                                className={INPUT_CLS}
+                              />
+                            </div>
+                            <div>
+                              <label className={FIELD_LABEL}>
+                                <span>Published Date</span>
+                              </label>
+                              <input
+                                value={s(form.published_date)}
+                                onChange={(e) => setField("published_date", e.target.value)}
+                                className={`${INPUT_CLS} font-mono`}
+                              />
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <label className={FIELD_LABEL}>
-                            <span>Collection Category</span>
-                          </label>
-                          <input
-                            value={s(form.category)}
-                            onChange={(e) => setField("category", e.target.value)}
-                            className={INPUT_CLS}
-                          />
-                        </div>
-                        <div>
-                          <label className={FIELD_LABEL}>
-                            <span>Class / Genre</span>
-                          </label>
-                          <input
-                            value={s(form.class)}
-                            onChange={(e) => setField("class", e.target.value)}
-                            className={INPUT_CLS}
-                          />
-                        </div>
+
+                        <BookCoverField
+                          value={typeof form.thumbnail_url === "string" && form.thumbnail_url.trim() ? form.thumbnail_url.trim() : null}
+                          onChange={(nextRef) => setField("thumbnail_url", nextRef)}
+                          onUploadingChange={setCoverUploading}
+                          bookTitle={s(form.title)}
+                          disabled={saving}
+                          idPrefix="edit-book"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <label className={FIELD_LABEL}>
                             <span>Publisher</span>
@@ -1406,16 +1439,6 @@ export function AdminActionModals({
                             value={s(form.publisher)}
                             onChange={(e) => setField("publisher", e.target.value)}
                             className={INPUT_CLS}
-                          />
-                        </div>
-                        <div>
-                          <label className={FIELD_LABEL}>
-                            <span>Published Date</span>
-                          </label>
-                          <input
-                            value={s(form.published_date)}
-                            onChange={(e) => setField("published_date", e.target.value)}
-                            className={`${INPUT_CLS} font-mono`}
                           />
                         </div>
                         <div>
@@ -2257,13 +2280,17 @@ export function AdminActionModals({
                   <Button type="button" variant="ghost" size="sm" onClick={onClose}>
                     Cancel
                   </Button>
-                  <Button type="submit" variant="accent" size="sm" disabled={saving}>
+                  <Button type="submit" variant="accent" size="sm" disabled={saving || coverUploading}>
                     {saving ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Check className="h-3.5 w-3.5" />
                     )}
-                    {modal.type === "create" ? "Save Record" : "Save Changes"}
+                    {coverUploading
+                      ? "Uploading cover..."
+                      : modal.type === "create"
+                        ? "Save Record"
+                        : "Save Changes"}
                   </Button>
                 </div>
               </form>

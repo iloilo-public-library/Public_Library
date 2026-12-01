@@ -64,5 +64,6 @@ export interface AddBookWithCopiesInput {
   copies_to_add: number;
   shelf_location?: string | null;
   source_of_fund?: string | null;
+  thumbnail_url?: string | null;
   is_borrowable?: boolean;
 }

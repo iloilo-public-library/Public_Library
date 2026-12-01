@@ -16,10 +16,10 @@ import {
   Megaphone,
   Menu,
   Pin,
-  User,
   X,
   Zap,
 } from "lucide-react";
+import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 import { LibraryTooltip } from "@/components/ui/tooltip";
 import { apiMutate, swrPrivateConfig } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -136,6 +136,10 @@ export function MemberShell({
     notifications?: ShellNotification[];
     unreadCount?: number;
   }>("/api/user/notifications", swrPrivateConfig);
+
+  const { data: settingsData } = useSWR<{
+    profile?: { firstname?: string; lastname?: string; fullname?: string };
+  }>("/api/user/settings", swrPrivateConfig);
 
   const notifications = notifData?.notifications ?? [];
   const unreadCount = notifData?.unreadCount ?? 0;
@@ -273,14 +277,16 @@ export function MemberShell({
             <Link
               href="/user/settings"
               aria-label="Account & Settings"
-              className={cn(
-                "flex h-11 w-11 items-center justify-center rounded-full border-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                isSettingsActive
-                  ? "border-accent bg-accent text-on-accent"
-                  : "border-accent/35 bg-accent/15 text-accent hover:border-accent"
-              )}
+              className="flex h-11 w-11 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <User className="h-4 w-4" aria-hidden="true" />
+              <InitialsAvatar
+                firstname={settingsData?.profile?.firstname}
+                lastname={settingsData?.profile?.lastname}
+                fullname={settingsData?.profile?.fullname}
+                size="sm"
+                decorative
+                className={isSettingsActive ? "ring-2 ring-accent ring-offset-2 ring-offset-surface-deep" : undefined}
+              />
             </Link>
           </LibraryTooltip>
           <LibraryTooltip label="Log Out">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ALL_ASSISTANT_OPTION_KEYS } from "@/lib/assistant/content";
 import { passwordSchema, positiveIntSchema } from "@/validators/common";
 
 export const updateUserProfileSchema = z
@@ -121,3 +122,35 @@ export const userRenewCardSchema = z
   .strict();
 
 export const userValidIdQuerySchema = z.object({}).strict();
+
+export const assistantRequestSchema = z
+  .object({
+    option: z.enum(ALL_ASSISTANT_OPTION_KEYS).optional(),
+    message: z
+      .string()
+      .trim()
+      .max(300, "Message must be 300 characters or fewer.")
+      .optional(),
+    escalate: z.boolean().optional(),
+    category: z.enum(["support", "other"]).optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.escalate) {
+      if (!data.message || data.message.length < 5) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["message"],
+          message: "Please describe your concern (at least 5 characters).",
+        });
+      }
+      return;
+    }
+    if (!data.option && (!data.message || data.message.length === 0)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["message"],
+        message: "Choose an option or enter a question.",
+      });
+    }
+  });

@@ -11,6 +11,7 @@ import {
   USER_ROLES,
 } from "@/lib/circulation/policy";
 import { isIsoDate } from "@/lib/circulation/rules";
+import { isValidBookCoverRef } from "@/lib/storage";
 import { nullableIdSchema } from "@/validators/common";
 
 export {
@@ -303,6 +304,18 @@ const optionalValidatedIsbnSchema = z
     return check.ok ? check.normalized : null;
   });
 
+const optionalBookCoverRefSchema = z
+  .string()
+  .trim()
+  .max(255)
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" ? null : v))
+  .refine(
+    (v) => v === null || v === undefined || isValidBookCoverRef(v),
+    "Invalid book cover reference. Upload via /api/storage/upload (folder: book-covers)."
+  );
+
 export const bookMutationPayloadSchema = z
   .object({
     title: z.string().trim().min(1, "Title and Author are required.").max(1000),
@@ -320,7 +333,7 @@ export const bookMutationPayloadSchema = z
     subtitle: nullableOptStr.optional(),
     description: nullableOptStr.optional(),
     language: nullableOptStr.optional(),
-    thumbnail_url: nullableOptStr.optional(),
+    thumbnail_url: optionalBookCoverRefSchema,
     api_source: nullableOptStr.optional(),
     source_of_fund: nullableOptStr.optional(),
     copy_right: nullableOptStr.optional(),

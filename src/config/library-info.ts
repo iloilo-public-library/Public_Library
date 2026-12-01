@@ -1,0 +1,22 @@
+export const LIBRARY_INFO = {
+  name: "Iloilo City Public Library",
+  shortLocation: "Dr. Graciano Lopez Jaena Learning Resource Center, Fajardo St., Jaro, Iloilo City",
+  address: "Graciano Lopez Jaena Shrine, Fajardo St., Jaro, Iloilo City, Philippines 5000",
+  mainHours: "Monday – Saturday, 8:00 AM – 8:00 PM (No Noon Break)",
+  branchHours: "Monday – Friday, 8:00 AM – 5:00 PM",
+  closedSchedule: "Closed on Sundays and official national/local holidays",
+  phone: "(033) 335-4078",
+  email: "iloilocitypubliclibrary@gmail.com",
+  branches: [
+    "Justice Ramon Avanceña District Library, Arevalo",
+    "Sta. Filomena Reading Center, Arevalo",
+    "Nabitasan Reading Center, La Paz",
+    "Quintin Salas Reading Center, Jaro",
+    "PHHC Blk. 17 Reading Center, Mandurriao",
+    "PHHC Blk. 22 Reading Center, Mandurriao",
+    "South Fundidor Reading Center, Molo",
+    "Rizal Pala-Pala II Reading Center, City Proper",
+    "Plaza Libertad Outdoor Community Library",
+    "Molo Plaza Outdoor Community Library",
+  ],
+} as const;

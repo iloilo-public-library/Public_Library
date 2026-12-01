@@ -10,13 +10,18 @@ import {
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const MAX_EVENT_COVER_BYTES = 2 * 1024 * 1024;
 export const MAX_EVENT_COVER_WIDTH = 1600;
+export const MAX_BOOK_COVER_BYTES = 2 * 1024 * 1024;
+export const MAX_BOOK_COVER_WIDTH = 1600;
 
 export const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 export const EVENT_COVER_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+export const BOOK_COVER_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 export const VALID_ID_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf"]);
 
 export const SAFE_FILENAME_RE = /^[a-f0-9]{32}(\.(png|jpg|jpeg|webp|gif|pdf))?$/;
 export const COVER_NAME_RE = /^[a-f0-9]{32}(\.(png|jpg|jpeg|webp|gif))?$/;
+export const BOOK_COVER_NAME_RE = /^[a-f0-9]{32}\.(png|jpg|jpeg|webp)$/;
+export const BOOK_COVER_REF_RE = /^\/cover\/([a-f0-9]{32}\.(png|jpg|jpeg|webp))$/;
 export const EVENT_COVER_NAME_RE = /^[a-f0-9]{32}\.(png|jpg|jpeg|webp)$/;
 export const EVENT_COVER_REF_RE = /^\/cover\/events\/([a-f0-9]{32}\.(png|jpg|jpeg|webp))$/;
 
@@ -346,6 +351,46 @@ export function readImageDimensions(
   return null;
 }
 
+async function deleteCoverByRef(
+  folder: "book-covers" | "event-banners",
+  ref: string | null | undefined,
+  re: RegExp,
+  label: string
+): Promise<boolean> {
+  if (!ref) return false;
+  const match = re.exec(ref.trim());
+  const filename = match ? match[1] : null;
+  if (!filename || !isDropboxConfigured()) return false;
+  const baseDir = DROPBOX_FOLDERS[folder]().replace(/\/+$/, "");
+  try {
+    const ok = await deleteFromDropbox(`${baseDir}/${filename}`);
+    if (!ok) {
+      logger.warn(`Old ${label} cleanup returned false`, { filename });
+    }
+    return ok;
+  } catch (err) {
+    logger.warn(`Old ${label} cleanup failed`, {
+      filename,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
+}
+
+export function isValidBookCoverRef(ref: string): boolean {
+  return BOOK_COVER_REF_RE.test(ref.trim());
+}
+
+export function extractBookCoverFilename(ref: string | null | undefined): string | null {
+  if (!ref) return null;
+  const m = BOOK_COVER_REF_RE.exec(ref.trim());
+  return m ? m[1] : null;
+}
+
+export async function deleteBookCoverByRef(ref: string | null | undefined): Promise<boolean> {
+  return deleteCoverByRef("book-covers", ref, BOOK_COVER_REF_RE, "book cover");
+}
+
 export function isValidEventCoverRef(ref: string): boolean {
   return EVENT_COVER_REF_RE.test(ref.trim());
 }
@@ -357,22 +402,7 @@ export function extractEventCoverFilename(ref: string | null | undefined): strin
 }
 
 export async function deleteEventCoverByRef(ref: string | null | undefined): Promise<boolean> {
-  const filename = extractEventCoverFilename(ref);
-  if (!filename || !isDropboxConfigured()) return false;
-  const baseDir = DROPBOX_FOLDERS["event-banners"]().replace(/\/+$/, "");
-  try {
-    const ok = await deleteFromDropbox(`${baseDir}/${filename}`);
-    if (!ok) {
-      logger.warn("Old event cover cleanup returned false", { filename });
-    }
-    return ok;
-  } catch (err) {
-    logger.warn("Old event cover cleanup failed", {
-      filename,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return false;
-  }
+  return deleteCoverByRef("event-banners", ref, EVENT_COVER_REF_RE, "event cover");
 }
 
 export async function uploadFileToDropboxFolder(
@@ -381,19 +411,23 @@ export async function uploadFileToDropboxFolder(
 ): Promise<{ name: string; dropboxPath: string; url: string }> {
   if (!file || !file.name) throw new Error("No file provided.");
   const ext = getExtension(file.name);
+  const isStrictCover = folder === "event-banners" || folder === "book-covers";
+  const coverLabel = folder === "book-covers" ? "Book cover" : "Event cover";
   const allowed =
     folder === "valid-ids"
       ? VALID_ID_EXTENSIONS
-      : folder === "event-banners"
-        ? EVENT_COVER_EXTENSIONS
-        : IMAGE_EXTENSIONS;
+      : folder === "book-covers"
+        ? BOOK_COVER_EXTENSIONS
+        : folder === "event-banners"
+          ? EVENT_COVER_EXTENSIONS
+          : IMAGE_EXTENSIONS;
 
   if (!allowed.has(ext)) {
     throw new Error(
       folder === "valid-ids"
         ? "Unsupported file type. Use PNG, JPG, JPEG, WEBP, GIF, or PDF."
-        : folder === "event-banners"
-          ? "Unsupported event cover type. Use JPEG, PNG, or WebP."
+        : isStrictCover
+          ? `Unsupported ${coverLabel.toLowerCase()} type. Use JPEG, PNG, or WebP.`
           : "Unsupported image type. Use PNG, JPG, JPEG, WEBP, or GIF."
     );
   }
@@ -402,28 +436,39 @@ export async function uploadFileToDropboxFolder(
   let bytes: Uint8Array = new Uint8Array(arrayBuf);
   if (bytes.byteLength === 0) throw new Error("Uploaded file is empty.");
 
-  const maxBytes = folder === "event-banners" ? MAX_EVENT_COVER_BYTES : MAX_UPLOAD_BYTES;
+  const maxBytes =
+    folder === "book-covers"
+      ? MAX_BOOK_COVER_BYTES
+      : folder === "event-banners"
+        ? MAX_EVENT_COVER_BYTES
+        : MAX_UPLOAD_BYTES;
   if (bytes.byteLength > maxBytes) {
     throw new Error(
-      folder === "event-banners"
-        ? "Event cover image must be 2 MB or smaller."
+      isStrictCover
+        ? `${coverLabel} image must be 2 MB or smaller.`
         : "File size must be under 5 MB."
     );
   }
 
   let finalExt = ext;
-  if (folder === "event-banners") {
+  if (isStrictCover) {
+    const maxWidth =
+      folder === "book-covers" ? MAX_BOOK_COVER_WIDTH : MAX_EVENT_COVER_WIDTH;
     const sig = detectImageSignature(bytes);
     if (!sig || sig === "gif") {
-      throw new Error("Invalid image file signature. Only real JPEG, PNG, or WebP files are allowed.");
+      throw new Error(
+        "Invalid image file signature. Only real JPEG, PNG, or WebP files are allowed."
+      );
     }
     const dims = readImageDimensions(bytes, sig);
     if (!dims || dims.width <= 0 || dims.height <= 0) {
-      throw new Error("Unable to read image dimensions. Upload a valid JPEG, PNG, or WebP image.");
-    }
-    if (dims.width > MAX_EVENT_COVER_WIDTH) {
       throw new Error(
-        `Event cover image width (${dims.width}px) exceeds the maximum allowed ${MAX_EVENT_COVER_WIDTH}px.`
+        "Unable to read image dimensions. Upload a valid JPEG, PNG, or WebP image."
+      );
+    }
+    if (dims.width > maxWidth) {
+      throw new Error(
+        `${coverLabel} image width (${dims.width}px) exceeds the maximum allowed ${maxWidth}px.`
       );
     }
     bytes = stripImageMetadata(bytes, sig);

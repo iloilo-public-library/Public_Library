@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BookCoverField } from "@/components/admin/BookCoverField";
 import type { AddBookWithCopiesInput } from "@/types/inventory";
 
 interface AddBookModalProps {
@@ -53,6 +54,8 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
   const [copiesToAdd, setCopiesToAdd] = useState(1);
   const [shelfLocation, setShelfLocation] = useState("");
   const [sourceOfFund, setSourceOfFund] = useState("");
+  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
+  const [coverUploading, setCoverUploading] = useState(false);
   const [isBorrowable, setIsBorrowable] = useState(true);
 
   const [saving, setSaving] = useState(false);
@@ -127,6 +130,7 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (coverUploading) return;
     setSaving(true);
     setLookupNotice(null);
     try {
@@ -144,6 +148,7 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
         copies_to_add: Math.max(1, Math.min(500, copiesToAdd || 1)),
         shelf_location: shelfLocation.trim() || null,
         source_of_fund: sourceOfFund.trim() || null,
+        thumbnail_url: thumbnailUrl,
         is_borrowable: isBorrowable,
       });
     } catch (err) {
@@ -232,104 +237,114 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
           </div>
         </div>
 
-        {/* Title & Author */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className={FIELD_LABEL}>
-              <span>Book Title *</span>
-            </label>
-            <input
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Fundamentals of Information Systems"
-              className={FIELD_INPUT}
-            />
+        {/* Title, Author, Category/Publisher + Cover image (3:4 preview on right, stacked below on narrow screens) */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_176px] md:items-start">
+          <div className="space-y-3">
+            <div>
+              <label className={FIELD_LABEL}>
+                <span>Book Title *</span>
+              </label>
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Fundamentals of Information Systems"
+                className={FIELD_INPUT}
+              />
+            </div>
+
+            <div>
+              <label className={FIELD_LABEL}>
+                <span>Primary Author(s) *</span>
+              </label>
+              <input
+                required
+                value={author}
+                onChange={(e) => setAuthor(e.target.value)}
+                placeholder="e.g. David Kim & Michael G. Solomon"
+                className={FIELD_INPUT}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={FIELD_LABEL}>
+                  <span>Collection Category</span>
+                </label>
+                <input
+                  list="icpl-category-presets"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder="Select or type category"
+                  className={FIELD_INPUT}
+                />
+                <datalist id="icpl-category-presets">
+                  {CATEGORY_PRESETS.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label className={FIELD_LABEL}>
+                  <span>Class / Genre</span>
+                </label>
+                <input
+                  value={bookClass}
+                  onChange={(e) => setBookClass(e.target.value)}
+                  placeholder="e.g. Textbook"
+                  className={FIELD_INPUT}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={FIELD_LABEL}>
+                  <span>Publisher</span>
+                </label>
+                <input
+                  value={publisher}
+                  onChange={(e) => setPublisher(e.target.value)}
+                  placeholder="e.g. Penguin Classics / UP Press"
+                  className={FIELD_INPUT}
+                />
+              </div>
+
+              <div>
+                <label className={FIELD_LABEL}>
+                  <span>Published</span>
+                </label>
+                <input
+                  value={publishedDate}
+                  onChange={(e) => setPublishedDate(e.target.value)}
+                  placeholder="e.g. 2024"
+                  className={`${FIELD_INPUT} font-mono`}
+                />
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label className={FIELD_LABEL}>
-              <span>Primary Author(s) *</span>
-            </label>
-            <input
-              required
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              placeholder="e.g. David Kim & Michael G. Solomon"
-              className={FIELD_INPUT}
-            />
-          </div>
+          <BookCoverField
+            value={thumbnailUrl}
+            onChange={setThumbnailUrl}
+            onUploadingChange={setCoverUploading}
+            bookTitle={title}
+            disabled={saving}
+            idPrefix="add-book"
+          />
         </div>
 
-        {/* Category, Class, Publisher, Published Year */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <div className="sm:col-span-2">
-            <label className={FIELD_LABEL}>
-              <span>Collection Category</span>
-            </label>
-            <input
-              list="icpl-category-presets"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              placeholder="Select or type category"
-              className={FIELD_INPUT}
-            />
-            <datalist id="icpl-category-presets">
-              {CATEGORY_PRESETS.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </div>
-
-          <div>
-            <label className={FIELD_LABEL}>
-              <span>Class / Genre</span>
-            </label>
-            <input
-              value={bookClass}
-              onChange={(e) => setBookClass(e.target.value)}
-              placeholder="e.g. Textbook"
-              className={FIELD_INPUT}
-            />
-          </div>
-
-          <div>
-            <label className={FIELD_LABEL}>
-              <span>Published</span>
-            </label>
-            <input
-              value={publishedDate}
-              onChange={(e) => setPublishedDate(e.target.value)}
-              placeholder="e.g. 2024"
-              className={`${FIELD_INPUT} font-mono`}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className={FIELD_LABEL}>
-              <span>Publisher</span>
-            </label>
-            <input
-              value={publisher}
-              onChange={(e) => setPublisher(e.target.value)}
-              placeholder="e.g. Penguin Classics / UP Press"
-              className={FIELD_INPUT}
-            />
-          </div>
-
-          <div>
-            <label className={FIELD_LABEL}>
-              <span>Source of Fund</span>
-            </label>
-            <input
-              value={sourceOfFund}
-              onChange={(e) => setSourceOfFund(e.target.value)}
-              placeholder="e.g. City Government Fund / Donation"
-              className={FIELD_INPUT}
-            />
-          </div>
+        <div>
+          <label className={FIELD_LABEL}>
+            <span>Source of Fund</span>
+          </label>
+          <input
+            value={sourceOfFund}
+            onChange={(e) => setSourceOfFund(e.target.value)}
+            placeholder="e.g. City Government Fund / Donation"
+            className={FIELD_INPUT}
+          />
         </div>
       </div>
 
@@ -487,7 +502,7 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="accent" size="sm" disabled={saving}>
+          <Button type="submit" variant="accent" size="sm" disabled={saving || coverUploading}>
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
@@ -495,7 +510,9 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
             )}
             {saving
               ? "Cataloging..."
-              : `Catalog & Save ${copiesToAdd} ${copiesToAdd === 1 ? "Copy" : "Copies"}`}
+              : coverUploading
+                ? "Uploading cover..."
+                : `Catalog & Save ${copiesToAdd} ${copiesToAdd === 1 ? "Copy" : "Copies"}`}
           </Button>
         </div>
       </div>

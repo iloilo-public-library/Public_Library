@@ -46,6 +46,38 @@ export interface ColumnDef {
   mono?: boolean;
 }
 
+function BookTableTitleCell({
+  title,
+  thumbnailUrl,
+}: {
+  title: string;
+  thumbnailUrl: string | null;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const trimmed = thumbnailUrl?.trim() || "";
+  const showImage = Boolean(trimmed) && failedSrc !== trimmed;
+  const truncatedTitle = title.length > 52 ? `${title.slice(0, 52)}…` : title;
+
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/12 bg-bg1/70">
+        {showImage ? (
+          <img
+            src={trimmed}
+            alt={`Cover of ${title}`}
+            loading="lazy"
+            onError={() => setFailedSrc(trimmed)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <BookOpen className="h-3.5 w-3.5 text-tl/45" aria-hidden="true" />
+        )}
+      </div>
+      <span className="truncate font-medium">{truncatedTitle}</span>
+    </div>
+  );
+}
+
 interface AdminResourceViewProps {
   title: string;
   accentWord: string;
@@ -508,7 +540,11 @@ export function AdminResourceView({
     }
   };
 
-  const formatCell = (colKey: string, value: unknown) => {
+  const formatCell = (colKey: string, value: unknown, row?: Record<string, unknown>) => {
+    if (resource === "books" && colKey === "title") {
+      const thumb = typeof row?.thumbnail_url === "string" ? row.thumbnail_url : null;
+      return <BookTableTitleCell title={String(value || "Untitled")} thumbnailUrl={thumb} />;
+    }
     if (value === null || value === undefined || value === "") return "—";
     if (typeof value === "boolean") {
       return (
@@ -1294,7 +1330,7 @@ export function AdminResourceView({
                             key={col.key}
                             className={col.mono ? "font-mono text-[0.78rem]" : ""}
                           >
-                            {formatCell(col.key, row[col.key])}
+                            {formatCell(col.key, row[col.key], row)}
                           </td>
                         ))}
 

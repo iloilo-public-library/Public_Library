@@ -48,6 +48,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/ui/motion";
+import { LIBRARY_INFO } from "@/config/library-info";
 import { CIRCULATION_POLICY } from "@/components/circulation/types";
 
 const QUALITY_POLICY_ITEMS = [
@@ -212,18 +213,7 @@ const GENERAL_GUIDELINES = [
   },
 ];
 
-const DISTRICT_BRANCHES = [
-  "Justice Ramon Avanceña District Library, Arevalo",
-  "Sta. Filomena Reading Center, Arevalo",
-  "Nabitasan Reading Center, La Paz",
-  "Quintin Salas Reading Center, Jaro",
-  "PHHC Blk. 17 Reading Center, Mandurriao",
-  "PHHC Blk. 22 Reading Center, Mandurriao",
-  "South Fundidor Reading Center, Molo",
-  "Rizal Pala-Pala II Reading Center, City Proper",
-  "Plaza Libertad Outdoor Community Library",
-  "Molo Plaza Outdoor Community Library",
-];
+const DISTRICT_BRANCHES = LIBRARY_INFO.branches;
 
 const DEV_TEAM = [
   { initials: "AO", num: "Member 01", name: "Anthony S. Ojera", tone: "border-accent/25 bg-accent/15 text-accent" },

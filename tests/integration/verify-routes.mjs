@@ -1613,6 +1613,33 @@ const API_CHECKS = [
     body: { action: "set_pin", password: "Pass@123", pin: "123456", confirm: "123456", extra: 1 },
     expect: 400,
   },
+  {
+    method: "POST",
+    path: "/api/user/assistant",
+    body: { option: "hours" },
+    expect: 401,
+  },
+  {
+    method: "POST",
+    path: "/api/user/assistant",
+    cookie: librarianCookie,
+    body: { option: "hours" },
+    expect: 403,
+  },
+  {
+    method: "POST",
+    path: "/api/user/assistant",
+    cookie: adminCookie,
+    body: { option: "hours" },
+    expect: 403,
+  },
+  {
+    method: "POST",
+    path: "/api/user/assistant",
+    cookie: userCookie,
+    body: { option: "hours", unknownField: true },
+    expect: 400,
+  },
 
   { method: "GET", path: "/api/user/valid-id", expect: 401 },
   { method: "GET", path: "/api/user/valid-id", cookie: librarianCookie, expect: 403 },

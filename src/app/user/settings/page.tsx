@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Globe,
+  Headset,
   Heart,
   History,
   KeyRound,
@@ -22,6 +23,8 @@ import {
   User,
 } from "lucide-react";
 import { MemberShell } from "@/components/layout/MemberShell";
+import { CustomerServicePanel } from "@/components/user/CustomerServicePanel";
+import { InitialsAvatar } from "@/components/shared/InitialsAvatar";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { apiMutate, swrPrivateConfig } from "@/lib/api";
@@ -69,7 +72,7 @@ interface UserSettingsResponse {
   }[];
 }
 
-type SettingsSection = "overview" | "personal" | "security" | "preferences";
+type SettingsSection = "overview" | "personal" | "security" | "preferences" | "support";
 
 interface MemberPreferences {
   language: "en" | "tl" | "hil";
@@ -248,9 +251,6 @@ export default function UserSettingsPage() {
   const p = data?.profile;
   const sessions = Array.isArray(data?.loginActivity) ? data.loginActivity : [];
   const latestReq = data?.latestAccountRequest;
-  const initials =
-    ((firstname || p?.firstname || "M").charAt(0) + (lastname || p?.lastname || "").charAt(0))
-      .toUpperCase() || "M";
 
   return (
     <MemberShell>
@@ -290,9 +290,13 @@ export default function UserSettingsPage() {
         <aside className="w-full rounded-[22px] border border-white/10 bg-white/[0.035] p-4 backdrop-blur-md lg:sticky lg:top-[88px] lg:w-[270px] lg:shrink-0">
           {/* Member Mini-Header */}
           <div className="mb-4 flex items-center gap-3 border-b border-white/8 pb-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-gold/12 font-serif text-sm font-bold text-gold">
-              {initials}
-            </div>
+            <InitialsAvatar
+              firstname={firstname || p?.firstname}
+              lastname={lastname || p?.lastname}
+              fullname={p?.fullname}
+              size="md"
+              decorative
+            />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold text-white">
                 {isLoading ? "Loading..." : p?.fullname || `${firstname} ${lastname}`.trim() || "Member"}
@@ -312,7 +316,7 @@ export default function UserSettingsPage() {
                   key={key}
                   type="button"
                   onClick={() => setActiveSection(key)}
-                  className={`flex flex-1 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition lg:flex-none lg:w-full ${
+                  className={`flex min-h-[44px] flex-1 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:flex-none lg:w-full ${
                     active
                       ? "border-accent/35 bg-accent/15 text-accent"
                       : "border-transparent text-tl/75 hover:border-white/10 hover:bg-white/[0.04] hover:text-white"
@@ -326,6 +330,36 @@ export default function UserSettingsPage() {
                 </button>
               );
             })}
+
+            <div className="mt-2 w-full border-t border-white/8 pt-2">
+              <div className="mb-1.5 px-3 font-mono text-[0.62rem] font-bold uppercase tracking-[0.12em] text-tl/50">
+                More
+              </div>
+              <div className="flex flex-wrap gap-1.5 lg:flex-col">
+                <button
+                  type="button"
+                  onClick={() => setActiveSection("support")}
+                  className={`flex min-h-[44px] flex-1 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:flex-none lg:w-full ${
+                    activeSection === "support"
+                      ? "border-accent2/40 bg-accent2/15 text-accent2"
+                      : "border-transparent text-tl/80 hover:border-white/10 hover:bg-white/[0.04] hover:text-white"
+                  }`}
+                >
+                  <Headset className="h-4 w-4 shrink-0 text-accent2" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold leading-tight">Customer Service</span>
+                      <span className="rounded-md border border-accent2/35 bg-accent2/15 px-1.5 py-0.5 font-mono text-[0.6rem] font-bold uppercase text-accent2">
+                        AI
+                      </span>
+                    </div>
+                    <div className="hidden text-[0.68rem] text-tl/55 lg:block">
+                      Chat with LIRA Assistant
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
           </nav>
         </aside>
 
@@ -688,8 +722,11 @@ export default function UserSettingsPage() {
                 </div>
               </form>
 
-              {/* Privacy & Account Controls */}
-              <div className="space-y-4 rounded-[22px] border border-white/10 bg-white/[0.035] p-6 backdrop-blur-md">
+              {/* Privacy & Account Controls (Danger Zone) */}
+              <div
+                id="danger-zone"
+                className="space-y-4 rounded-[22px] border border-white/10 bg-white/[0.035] p-6 backdrop-blur-md"
+              >
                 <div className="flex items-center gap-2.5 border-b border-white/8 pb-3">
                   <ShieldAlert className="h-5 w-5 text-warn" />
                   <h2 className="font-serif text-base font-bold text-white">
@@ -962,6 +999,9 @@ export default function UserSettingsPage() {
               </div>
             </form>
           )}
+
+          {/* 5. CUSTOMER SERVICE (LIRA ASSISTANT) */}
+          {activeSection === "support" && <CustomerServicePanel />}
         </div>
       </div>
     </MemberShell>
