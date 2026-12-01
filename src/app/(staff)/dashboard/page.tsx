@@ -39,6 +39,7 @@ type KpiTone = "accent" | "success" | "warn" | "danger";
 
 interface KpiCardProps {
   label: string;
+  sub: string;
   value: number | null | undefined;
   icon: typeof BookOpen;
   tone: KpiTone;
@@ -80,6 +81,7 @@ const DASHBOARD_THEME_VARS = {
 
 function KpiCard({
   label,
+  sub,
   value,
   icon: Icon,
   tone,
@@ -109,6 +111,7 @@ function KpiCard({
           {animated !== null ? animated.toLocaleString() : "—"}
         </div>
       )}
+      <div className="dash-kpi-card__sub">{sub}</div>
     </div>
   );
 }
@@ -356,11 +359,16 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* 7 STAT CARDS — Unified 12px Civic KPI Strip */}
+        {/* 7 STAT CARDS — Gapless 1px-Hairline Segmented Bento Strip */}
         <section aria-label="Library key metrics">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+          <div className="adm-section-head">
+            <h2 className="adm-section-heading">Key Metrics</h2>
+            <span className="adm-section-meta">7 live indicators</span>
+          </div>
+          <div className="dash-kpi-grid">
             <KpiCard
               label="Total Books"
+              sub="Cataloged titles"
               value={stats ? stats.total_books : null}
               icon={BookOpen}
               tone="accent"
@@ -369,6 +377,7 @@ export default function AdminDashboardPage() {
             />
             <KpiCard
               label="Total Users"
+              sub="All roles"
               value={totalAllUsers}
               icon={Users}
               tone="accent"
@@ -377,6 +386,7 @@ export default function AdminDashboardPage() {
             />
             <KpiCard
               label="Active Now"
+              sub="Online sessions"
               value={stats ? stats.status?.active ?? stats.online_users : null}
               icon={Circle}
               tone="success"
@@ -385,6 +395,7 @@ export default function AdminDashboardPage() {
             />
             <KpiCard
               label="Admins"
+              sub="System stewards"
               value={stats ? stats.roles?.admin ?? stats.total_admins : null}
               icon={Shield}
               tone="accent"
@@ -393,6 +404,7 @@ export default function AdminDashboardPage() {
             />
             <KpiCard
               label="Librarians"
+              sub="Desk staff"
               value={stats ? stats.roles?.librarian ?? stats.total_librarians : null}
               icon={UserCog}
               tone="warn"
@@ -401,6 +413,7 @@ export default function AdminDashboardPage() {
             />
             <KpiCard
               label="Locked"
+              sub="Security hold"
               value={stats ? stats.locked_users : null}
               icon={Lock}
               tone={lockedCount > 0 ? "danger" : "warn"}
@@ -409,6 +422,7 @@ export default function AdminDashboardPage() {
             />
             <KpiCard
               label="Available"
+              sub="Ready copies"
               value={!invLoading || stats ? invTotals.available : null}
               icon={CheckCircle2}
               tone="success"
@@ -420,9 +434,12 @@ export default function AdminDashboardPage() {
 
         {/* USER ANALYTICS */}
         <section aria-label="User analytics">
-          <div className="dash-section-label">
-            <BarChart3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>User Analytics</span>
+          <div className="adm-section-head">
+            <h2 className="adm-section-heading">
+              <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              User Analytics
+            </h2>
+            <span className="adm-section-meta">Roles · Presence · Daily intake</span>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -449,9 +466,14 @@ export default function AdminDashboardPage() {
 
         {/* INVENTORY OVERVIEW */}
         <section aria-label="Inventory overview">
-          <div className="dash-section-label">
-            <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Inventory Overview</span>
+          <div className="adm-section-head">
+            <h2 className="adm-section-heading">
+              <Archive className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Inventory Overview
+            </h2>
+            <span className="adm-section-meta">
+              {invTotals.total.toLocaleString()} total copies
+            </span>
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

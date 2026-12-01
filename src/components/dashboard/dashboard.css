@@ -53,38 +53,56 @@
   background: var(--dash-border);
 }
 
-/* ── KPI Bento Strip ──────────────────────────────────────────────────────── */
+/* ── KPI Bento Strip (Gapless 1px-Hairline Segmented) ─────────────────────── */
+
+.admin-dashboard-page .dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
+  background: var(--dash-card-bg);
+  border: 1px solid var(--dash-border);
+  border-radius: var(--adm-radius, 12px);
+  overflow: hidden;
+}
 
 .admin-dashboard-page .dash-kpi-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  background: var(--dash-card-bg);
-  border: 1px solid var(--dash-border);
-  border-radius: var(--adm-radius, 12px);
-  transition:
-    background-color var(--adm-transition, 160ms ease),
-    border-color var(--adm-transition, 160ms ease);
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: -1px -1px 0 0 var(--dash-border);
+  transition: background-color var(--adm-transition, 160ms ease);
 }
 
 .admin-dashboard-page .dash-kpi-card:hover {
   background: var(--dash-card-hover);
-  border-color: var(--dash-border-strong);
+}
+
+.admin-dashboard-page .dash-kpi-card--danger {
+  background: var(--adm-danger-tint);
+}
+
+.admin-dashboard-page .dash-kpi-card--danger .dash-kpi-card__value {
+  color: var(--adm-danger);
 }
 
 .admin-dashboard-page .dash-kpi-card__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .admin-dashboard-page .dash-kpi-card__label {
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dash-text-muted);
   white-space: nowrap;
@@ -96,46 +114,77 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
-  border-radius: var(--adm-radius-sm, 8px);
-  border: 1px solid var(--dash-border);
+  border-radius: 6px;
   background: var(--dash-inner-bg);
   color: var(--dash-text-secondary);
 }
 
 .admin-dashboard-page .dash-kpi-card--accent .dash-kpi-card__icon {
   background: var(--adm-accent-tint);
-  border-color: transparent;
   color: var(--adm-accent);
 }
 
 .admin-dashboard-page .dash-kpi-card--success .dash-kpi-card__icon {
   background: var(--adm-success-tint);
-  border-color: transparent;
   color: var(--adm-success);
 }
 
 .admin-dashboard-page .dash-kpi-card--warn .dash-kpi-card__icon {
   background: var(--adm-warn-tint);
-  border-color: transparent;
   color: var(--adm-warn);
 }
 
 .admin-dashboard-page .dash-kpi-card--danger .dash-kpi-card__icon {
-  background: var(--adm-danger-tint);
-  border-color: transparent;
+  background: rgba(var(--danger-rgb), 0.16);
   color: var(--adm-danger);
 }
 
 .admin-dashboard-page .dash-kpi-card__value {
-  font-size: 1.625rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   line-height: 1.1;
   color: var(--dash-text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.admin-dashboard-page .dash-kpi-card__sub {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--dash-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1279px) {
+  .admin-dashboard-page .dash-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .admin-dashboard-page .dash-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-dashboard-page .dash-kpi-card {
+    padding: 14px 16px;
+  }
+
+  .admin-dashboard-page .dash-kpi-card__value {
+    font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 399px) {
+  .admin-dashboard-page .dash-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ── Bento Chart & Panel Cards ────────────────────────────────────────────── */

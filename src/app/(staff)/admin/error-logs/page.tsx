@@ -4,8 +4,6 @@ import { useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import {
-  AlertCircle,
-  AlertTriangle,
   Bug,
   CheckCircle2,
   Download,
@@ -227,44 +225,54 @@ export default function AdminErrorLogsPage() {
         )}
 
         {/* KPI Strip */}
-        <section className="adm-kpi-strip" aria-label="Error log summary">
-          <div className="adm-kpi-card adm-kpi-card--accent">
-            <div className="adm-kpi-card__icon">
-              <AlertCircle className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="adm-kpi-card__body">
-              <div className="adm-kpi-card__label">Total Events</div>
-              <div className="adm-kpi-card__value">{counts.total}</div>
-            </div>
+        <section aria-label="Error log summary">
+          <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+            <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+              Diagnostics Overview
+            </h2>
+            <span className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]">
+              {counts.total} recorded {counts.total === 1 ? "event" : "events"}
+            </span>
           </div>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-[rgba(var(--fg-rgb),0.16)] bg-[rgba(var(--fg-rgb),0.14)] lg:grid-cols-4">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Total Events
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {counts.total}
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">All captured logs</span>
+            </div>
 
-          <div className="adm-kpi-card adm-kpi-card--danger">
-            <div className="adm-kpi-card__icon">
-              <Bug className="h-5 w-5" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Runtime &amp; API Errors
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {counts.errors}
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">Server exceptions</span>
             </div>
-            <div className="adm-kpi-card__body">
-              <div className="adm-kpi-card__label">Runtime &amp; API Errors</div>
-              <div className="adm-kpi-card__value">{counts.errors}</div>
-            </div>
-          </div>
 
-          <div className="adm-kpi-card adm-kpi-card--warn">
-            <div className="adm-kpi-card__icon">
-              <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Security Alerts
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {counts.security}
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">Auth &amp; access events</span>
             </div>
-            <div className="adm-kpi-card__body">
-              <div className="adm-kpi-card__label">Security Alerts</div>
-              <div className="adm-kpi-card__value">{counts.security}</div>
-            </div>
-          </div>
 
-          <div className="adm-kpi-card adm-kpi-card--warn">
-            <div className="adm-kpi-card__icon">
-              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="adm-kpi-card__body">
-              <div className="adm-kpi-card__label">Warnings &amp; 404s</div>
-              <div className="adm-kpi-card__value">{counts.warnings}</div>
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Warnings &amp; 404s
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {counts.warnings}
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">Non-fatal notices</span>
             </div>
           </div>
         </section>

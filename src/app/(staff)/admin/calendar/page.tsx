@@ -4,17 +4,12 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "r
 import useSWR from "swr";
 import {
   AlertCircle,
-  BarChart3,
-  CalendarCheck2,
-  CalendarDays,
   CalendarX,
   CheckCircle2,
   ChevronRight,
   Clock,
-  History,
   MapPin,
   RotateCcw,
-  Star,
   Tags,
 } from "lucide-react";
 import { StaffShell } from "@/components/layout/StaffShell";
@@ -348,35 +343,35 @@ export default function AdminCalendarPage() {
             </p>
           </div>
 
-          <div className="cal-stat-chips" aria-label="Calendar quick counts">
-            <div className="cal-stat-chip">
-              <div className="cal-stat-icon sci-green">
-                <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="cal-stat-lbl">This Month</div>
-                <div className="cal-stat-val tabular-nums">{allLoading ? "—" : stats.thisMonth}</div>
-              </div>
+          <div
+            className="grid grid-cols-3 gap-px overflow-hidden rounded-[12px] border border-[rgba(var(--fg-rgb),0.16)] bg-[rgba(var(--fg-rgb),0.14)]"
+            aria-label="Calendar quick counts"
+          >
+            <div className="flex min-w-0 flex-col gap-1 bg-[var(--surface-deep)] px-4 py-3">
+              <span className="text-[0.68rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                This Month
+              </span>
+              <span className="font-mono text-[1.45rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {allLoading ? "—" : stats.thisMonth}
+              </span>
             </div>
 
-            <div className="cal-stat-chip">
-              <div className="cal-stat-icon sci-blue">
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="cal-stat-lbl">This Week</div>
-                <div className="cal-stat-val tabular-nums">{allLoading ? "—" : stats.thisWeek}</div>
-              </div>
+            <div className="flex min-w-0 flex-col gap-1 bg-[var(--surface-deep)] px-4 py-3">
+              <span className="text-[0.68rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                This Week
+              </span>
+              <span className="font-mono text-[1.45rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {allLoading ? "—" : stats.thisWeek}
+              </span>
             </div>
 
-            <div className="cal-stat-chip">
-              <div className="cal-stat-icon sci-yellow">
-                <Star className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <div className="cal-stat-lbl">Upcoming</div>
-                <div className="cal-stat-val tabular-nums">{allLoading ? "—" : stats.upcoming}</div>
-              </div>
+            <div className="flex min-w-0 flex-col gap-1 bg-[var(--surface-deep)] px-4 py-3">
+              <span className="text-[0.68rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Upcoming
+              </span>
+              <span className="font-mono text-[1.45rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {allLoading ? "—" : stats.upcoming}
+              </span>
             </div>
           </div>
         </header>
@@ -464,52 +459,66 @@ export default function AdminCalendarPage() {
         </div>
 
         {/* Events Summary Panel */}
-        <section className="cal-summary !rounded-[12px]" aria-label="Events summary">
-          <div className="cal-summary-head">
-            <div className="cal-summary-icon">
-              <BarChart3 className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--fg)" }}>
-                Events Summary
-              </div>
-              <div style={{ fontSize: "0.76rem", color: "var(--tl)", marginTop: 1 }}>
-                Overview of all scheduled library events
-              </div>
-            </div>
+        <section className="cal-summary !rounded-[12px] p-5 sm:p-6" aria-label="Events summary">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+            <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+              Events Summary
+            </h2>
+            <span className="font-mono text-[0.74rem] text-[var(--tl)]">
+              Overview of all scheduled library events
+            </span>
           </div>
 
-          <div className="cal-summary-body">
-            <div className="cal-sum-stats">
-              <div className="cal-sum-stat !rounded-[12px]">
-                <div className="cal-sum-num tabular-nums" style={{ color: "var(--cal-accent)" }}>
+          <div>
+            <div className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-[rgba(var(--fg-rgb),0.16)] bg-[rgba(var(--fg-rgb),0.14)] sm:grid-cols-4">
+              <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--surface-deep)] px-[22px] py-[18px]">
+                <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                  Total
+                </span>
+                <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                   {allLoading ? "—" : stats.total}
-                </div>
-                <div className="cal-sum-lbl">Total</div>
+                </span>
+                <span className="text-[0.76rem] text-[var(--tl)]">All scheduled events</span>
               </div>
-              <div className="cal-sum-stat !rounded-[12px]">
-                <div className="cal-sum-num tabular-nums" style={{ color: "var(--cal-accent2)" }}>
+
+              <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--surface-deep)] px-[22px] py-[18px]">
+                <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                  This Month
+                </span>
+                <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                   {allLoading ? "—" : stats.thisMonth}
-                </div>
-                <div className="cal-sum-lbl">This Month</div>
+                </span>
+                <span className="text-[0.76rem] text-[var(--tl)]">Current month</span>
               </div>
-              <div className="cal-sum-stat !rounded-[12px]">
-                <div className="cal-sum-num tabular-nums" style={{ color: "var(--cal-accent3)" }}>
+
+              <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--surface-deep)] px-[22px] py-[18px]">
+                <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                  This Week
+                </span>
+                <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                   {allLoading ? "—" : stats.thisWeek}
-                </div>
-                <div className="cal-sum-lbl">This Week</div>
+                </span>
+                <span className="text-[0.76rem] text-[var(--tl)]">Active 7-day window</span>
               </div>
-              <div className="cal-sum-stat !rounded-[12px]">
-                <div className="cal-sum-num tabular-nums" style={{ color: "var(--fg)" }}>
+
+              <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--surface-deep)] px-[22px] py-[18px]">
+                <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                  Upcoming
+                </span>
+                <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                   {allLoading ? "—" : stats.upcoming}
-                </div>
-                <div className="cal-sum-lbl">Upcoming</div>
+                </span>
+                <span className="text-[0.76rem] text-[var(--tl)]">Future schedule</span>
               </div>
             </div>
 
-            <div className="cal-upcoming-head">
-              <History className="h-3.5 w-3.5" aria-hidden="true" />
-              Next Upcoming Events
+            <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+              <h3 className="m-0 font-serif text-[1rem] font-bold text-[var(--fg)]">
+                Next Upcoming Events
+              </h3>
+              <span className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]">
+                {stats.nextUpcoming.length} scheduled
+              </span>
             </div>
 
             {stats.nextUpcoming.length === 0 ? (

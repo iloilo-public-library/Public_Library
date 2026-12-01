@@ -1837,12 +1837,17 @@ export function PrintLibraryCardModal({
               </span>
             </div>
             <span style={{ fontSize: "0.74rem", color: "var(--circ-muted)" }}>
-              ICPL Form 2 – 11/04 · Issued {formatLegacyCardDate(card.date_issued) || "—"}
+              ICPL Form 2 – 11/04 · 4″ × 6″ (101.6 × 152.4 mm) · Issued {formatLegacyCardDate(card.date_issued) || "—"}
             </span>
           </div>
 
           {/* Official Legacy Physical Library Borrower's Card (ICPL Form 2 - 11/04) */}
-          <div className="print-library-card">
+          <div className="print-card-sheet">
+            <span className="print-crop-mark tl" aria-hidden="true" />
+            <span className="print-crop-mark tr" aria-hidden="true" />
+            <span className="print-crop-mark bl" aria-hidden="true" />
+            <span className="print-crop-mark br" aria-hidden="true" />
+            <div className="print-library-card">
             <div className="icpl-card-hdr">
               <div className="icpl-card-seal">
                 {!sealError ? (
@@ -1992,6 +1997,7 @@ export function PrintLibraryCardModal({
             </table>
 
             <div className="icpl-card-footer">ICPL Form 2 – 11/04</div>
+            </div>
           </div>
         </div>
 

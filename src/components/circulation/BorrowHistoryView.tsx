@@ -787,91 +787,79 @@ export function BorrowHistoryView({
           </div>
         </header>
 
-        {/* 4 Stat Cards */}
+        {/* 4 Segmented Bento KPI Cells */}
         <section className="circ-stats-grid" aria-label="Circulation summary statistics">
           <button
             type="button"
-            className="circ-stat-card"
+            className={`circ-stat-card${activeTab === "all" && typeFilter === "" ? " active" : ""}`}
             onClick={() => {
               setActiveTab("all");
               setTypeFilter("");
               setPage(1);
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <CreditCard className="h-5 w-5" style={{ color: "var(--circ-tl)" }} aria-hidden="true" />
-              <span className="circ-badge" style={{ background: "rgba(218, 232, 245, 0.12)" }}>All</span>
-            </div>
-            <div className="circ-stat-num">{totalStat ? stats.total : "—"}</div>
-            <div style={{ fontSize: "0.78rem", color: "var(--circ-muted)" }}>Total Library Cards</div>
-            <div className="circ-stat-bar">
-              <div style={{ height: "100%", width: "100%", background: "var(--circ-tl)" }} />
-            </div>
+            <span className="circ-stat-label">
+              <span>Total Library Cards</span>
+              <CreditCard className="h-4 w-4 shrink-0" style={{ color: "var(--circ-tl)" }} aria-hidden="true" />
+            </span>
+            <span className="circ-stat-num">{totalStat ? stats.total : "—"}</span>
+            <span className="circ-stat-sub">All circulation records</span>
           </button>
 
           <button
             type="button"
-            className="circ-stat-card"
+            className={`circ-stat-card${activeTab === "all" && typeFilter === "member" ? " active" : ""}`}
             onClick={() => {
               setActiveTab("all");
               setTypeFilter("member");
               setPage(1);
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <UserCheck className="h-5 w-5" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
-              <span className="circ-badge" style={{ background: "rgba(159, 193, 225, 0.14)", color: "var(--circ-accent)" }}>Members</span>
-            </div>
-            <div className="circ-stat-num" style={{ color: "var(--circ-accent)" }}>
+            <span className="circ-stat-label">
+              <span>Registered Members</span>
+              <UserCheck className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
+            </span>
+            <span className="circ-stat-num" style={{ color: "var(--circ-accent)" }}>
               {memberStat ? stats.members : "—"}
-            </div>
-            <div style={{ fontSize: "0.78rem", color: "var(--circ-muted)" }}>Registered Members</div>
-            <div className="circ-stat-bar">
-              <div style={{ height: "100%", width: `${stats.memberPct}%`, background: "var(--circ-accent)" }} />
-            </div>
+            </span>
+            <span className="circ-stat-sub">{stats.memberPct}% of total cards</span>
           </button>
 
           <button
             type="button"
-            className="circ-stat-card"
+            className={`circ-stat-card${activeTab === "all" && typeFilter === "borrower" ? " active" : ""}`}
             onClick={() => {
               setActiveTab("all");
               setTypeFilter("borrower");
               setPage(1);
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <UserPlus className="h-5 w-5" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
-              <span className="circ-badge" style={{ background: "rgba(72, 199, 142, 0.14)", color: "var(--circ-accent2)" }}>Borrowers</span>
-            </div>
-            <div className="circ-stat-num" style={{ color: "var(--circ-accent2)" }}>
+            <span className="circ-stat-label">
+              <span>Walk-In Borrowers</span>
+              <UserPlus className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
+            </span>
+            <span className="circ-stat-num" style={{ color: "var(--circ-accent2)" }}>
               {borrowerStat ? stats.borrowers : "—"}
-            </div>
-            <div style={{ fontSize: "0.78rem", color: "var(--circ-muted)" }}>Walk-In Borrowers</div>
-            <div className="circ-stat-bar">
-              <div style={{ height: "100%", width: `${stats.borrowerPct}%`, background: "var(--circ-accent2)" }} />
-            </div>
+            </span>
+            <span className="circ-stat-sub">{stats.borrowerPct}% of total cards</span>
           </button>
 
           <button
             type="button"
-            className="circ-stat-card"
+            className={`circ-stat-card${activeTab === "returns" ? " active" : ""}`}
             onClick={() => {
               setActiveTab("returns");
               setPage(1);
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <ArrowDownLeft className="h-5 w-5" style={{ color: "var(--circ-warn)" }} aria-hidden="true" />
-              <span className="circ-badge" style={{ background: "rgba(255, 152, 0, 0.14)", color: "var(--circ-warn)" }}>Returns</span>
-            </div>
-            <div className="circ-stat-num" style={{ color: "var(--circ-warn)" }}>
+            <span className="circ-stat-label">
+              <span>Returned Items</span>
+              <ArrowDownLeft className="h-4 w-4 shrink-0" style={{ color: "var(--circ-warn)" }} aria-hidden="true" />
+            </span>
+            <span className="circ-stat-num" style={{ color: "var(--circ-warn)" }}>
               {returnStat ? stats.returned : "—"}
-            </div>
-            <div style={{ fontSize: "0.78rem", color: "var(--circ-muted)" }}>Returned Items</div>
-            <div className="circ-stat-bar">
-              <div style={{ height: "100%", width: `${stats.returnPct}%`, background: "var(--circ-warn)" }} />
-            </div>
+            </span>
+            <span className="circ-stat-sub">{stats.returnPct}% return ratio</span>
           </button>
         </section>
 

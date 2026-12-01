@@ -686,7 +686,15 @@ export function AdminResourceView({
 
         {/* KPI Summary Strip */}
         <section aria-label={`${title} ${accentWord} summary`}>
-          <div className="adm-kpi-strip !mb-0">
+          <div className="adm-section-head">
+            <h2 className="adm-section-heading">Summary</h2>
+            <span className="adm-section-meta">
+              {rows.length.toLocaleString()} total records
+            </span>
+          </div>
+          <div
+            className={`adm-kpi-strip adm-kpi-strip--cols-${kpiItems.length} !mb-0`}
+          >
             {kpiItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -694,14 +702,16 @@ export function AdminResourceView({
                   key={item.label}
                   className={`adm-kpi-card adm-kpi-card--${item.tone}`}
                 >
-                  <div className="adm-kpi-card__icon">
-                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <div className="adm-kpi-card__top">
+                    <span className="adm-kpi-card__label">{item.label}</span>
+                    <span className="adm-kpi-card__icon">
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                   </div>
                   <div className="adm-kpi-card__body">
-                    <div className="adm-kpi-card__label">{item.label}</div>
                     {isLoading ? (
                       <div
-                        className="mt-1.5 h-5 w-12 animate-pulse rounded"
+                        className="mt-1 h-7 w-14 animate-pulse rounded"
                         style={{ backgroundColor: "var(--adm-surface-subtle)" }}
                       />
                     ) : (

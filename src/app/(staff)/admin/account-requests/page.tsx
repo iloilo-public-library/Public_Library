@@ -5,7 +5,6 @@ import useSWR from "swr";
 import {
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Inbox,
   RefreshCw,
   Search,
@@ -255,7 +254,6 @@ export default function AdminAccountRequestsPage() {
   };
 
   const currentSectionMeta = SECTION_META[activeSection];
-  const SectionIcon = currentSectionMeta.icon;
 
   const themeVars = {
     "--req-accent": "var(--accent)",
@@ -309,65 +307,75 @@ export default function AdminAccountRequestsPage() {
           </div>
         </header>
 
-        {/* 6 Stat Cards */}
-        <section className="stats-row" aria-label="Account request statistics">
-          <div className="stat-card sc-pending !rounded-[12px]">
-            <div className="stat-icon">
-              <Clock className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="stat-num tabular-nums">{stats.pending}</div>
-              <div className="stat-lbl">Pending</div>
-            </div>
+        {/* 6-Cell Segmented Bento KPI Strip */}
+        <section className="mb-5" aria-label="Account request statistics">
+          <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+            <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+              Queue Summary
+            </h2>
+            <span className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]">
+              {stats.pending} pending review
+            </span>
           </div>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-[rgba(var(--fg-rgb),0.16)] bg-[rgba(var(--fg-rgb),0.14)] sm:grid-cols-3 lg:grid-cols-6">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[18px] py-4">
+              <span className="text-[0.72rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Pending
+              </span>
+              <span className="font-mono text-[1.75rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {stats.pending}
+              </span>
+              <span className="text-[0.74rem] text-[var(--tl)]">Awaiting action</span>
+            </div>
 
-          <div className="stat-card sc-approved !rounded-[12px]">
-            <div className="stat-icon">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[18px] py-4">
+              <span className="text-[0.72rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Approved
+              </span>
+              <span className="font-mono text-[1.75rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {stats.approved}
+              </span>
+              <span className="text-[0.74rem] text-[var(--tl)]">Completed</span>
             </div>
-            <div>
-              <div className="stat-num tabular-nums">{stats.approved}</div>
-              <div className="stat-lbl">Approved</div>
-            </div>
-          </div>
 
-          <div className="stat-card sc-rejected !rounded-[12px]">
-            <div className="stat-icon">
-              <XCircle className="h-4 w-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[18px] py-4">
+              <span className="text-[0.72rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Rejected
+              </span>
+              <span className="font-mono text-[1.75rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {stats.rejected}
+              </span>
+              <span className="text-[0.74rem] text-[var(--tl)]">Declined</span>
             </div>
-            <div>
-              <div className="stat-num tabular-nums">{stats.rejected}</div>
-              <div className="stat-lbl">Rejected</div>
-            </div>
-          </div>
 
-          <div className="stat-card sc-reg !rounded-[12px]">
-            <div className="stat-icon">
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[18px] py-4">
+              <span className="text-[0.72rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Signups
+              </span>
+              <span className="font-mono text-[1.75rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {stats.signups}
+              </span>
+              <span className="text-[0.74rem] text-[var(--tl)]">New accounts</span>
             </div>
-            <div>
-              <div className="stat-num tabular-nums">{stats.signups}</div>
-              <div className="stat-lbl">Signups</div>
-            </div>
-          </div>
 
-          <div className="stat-card sc-renew !rounded-[12px]">
-            <div className="stat-icon">
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[18px] py-4">
+              <span className="text-[0.72rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Renewals
+              </span>
+              <span className="font-mono text-[1.75rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {stats.renewals}
+              </span>
+              <span className="text-[0.74rem] text-[var(--tl)]">Card extensions</span>
             </div>
-            <div>
-              <div className="stat-num tabular-nums">{stats.renewals}</div>
-              <div className="stat-lbl">Renewals</div>
-            </div>
-          </div>
 
-          <div className="stat-card sc-total !rounded-[12px]">
-            <div className="stat-icon">
-              <Inbox className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="stat-num tabular-nums">{stats.total}</div>
-              <div className="stat-lbl">Total</div>
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[18px] py-4">
+              <span className="text-[0.72rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Total
+              </span>
+              <span className="font-mono text-[1.75rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
+                {stats.total}
+              </span>
+              <span className="text-[0.74rem] text-[var(--tl)]">All requests</span>
             </div>
           </div>
         </section>
@@ -410,12 +418,11 @@ export default function AdminAccountRequestsPage() {
         </nav>
 
         {/* Section Title Bar */}
-        <div className="section-title-bar">
-          <div className="section-title-left" style={{ color: "var(--fg)" }}>
-            <SectionIcon className="h-4 w-4" style={{ color: currentSectionMeta.color }} aria-hidden="true" />
-            <span>{currentSectionMeta.title}</span>
-          </div>
-          <div className="section-count-note tabular-nums" aria-live="polite">
+        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+          <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+            {currentSectionMeta.title}
+          </h2>
+          <div className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]" aria-live="polite">
             Showing {visibleRows.length} of {sectionRows.length} request
             {sectionRows.length === 1 ? "" : "s"}
           </div>

@@ -4,12 +4,9 @@ import { useCallback, useMemo, useRef, useState, type CSSProperties, type FormEv
 import useSWR from "swr";
 import {
   AlertCircle,
-  CalendarCheck,
   CheckCircle2,
-  LayoutGrid,
   Loader2,
   Megaphone,
-  Pin,
   Plus,
   RefreshCw,
   Search,
@@ -352,62 +349,48 @@ export default function AdminAnnouncementsPage() {
           </div>
         </header>
 
-        {/* Stats Row */}
-        <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <div className="flex items-center gap-3.5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-[18px] py-4">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
-              style={{
-                backgroundColor: "rgba(var(--accent-rgb), 0.16)",
-                color: "var(--accent)",
-              }}
-            >
-              <Megaphone className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="mb-0.5 text-[0.74rem] font-medium text-[var(--tl)]">Total</div>
-              <div className="text-[1.4rem] font-bold leading-none tabular-nums text-[var(--fg)]">
+        {/* Stats Strip */}
+        <section aria-label="Announcement statistics" className="mb-5">
+          <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+            <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+              Board Overview
+            </h2>
+            <span className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]">
+              {totalCount} {totalCount === 1 ? "notice" : "notices"}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[12px] border border-[rgba(var(--fg-rgb),0.16)] bg-[rgba(var(--fg-rgb),0.14)] sm:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Total
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                 {totalCount}
-              </div>
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">Published announcements</span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3.5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-[18px] py-4">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
-              style={{
-                backgroundColor: "rgba(var(--warn-rgb), 0.16)",
-                color: "var(--warn)",
-              }}
-            >
-              <Pin className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="mb-0.5 text-[0.74rem] font-medium text-[var(--tl)]">Pinned</div>
-              <div className="text-[1.4rem] font-bold leading-none tabular-nums text-[var(--fg)]">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Pinned
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                 {pinnedCount}
-              </div>
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">Highlighted at top</span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3.5 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] px-[18px] py-4">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
-              style={{
-                backgroundColor: "rgba(var(--accent2-rgb), 0.16)",
-                color: "var(--accent2)",
-              }}
-            >
-              <CalendarCheck className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="mb-0.5 text-[0.74rem] font-medium text-[var(--tl)]">Today</div>
-              <div className="text-[1.4rem] font-bold leading-none tabular-nums text-[var(--fg)]">
+            <div className="flex min-w-0 flex-col gap-1.5 bg-[var(--card)] px-[22px] py-[18px]">
+              <span className="text-[0.74rem] font-bold uppercase tracking-[0.04em] text-[var(--tl)]">
+                Today
+              </span>
+              <span className="font-mono text-[1.9rem] font-medium leading-[1.1] tabular-nums text-[var(--fg)]">
                 {todayCount}
-              </div>
+              </span>
+              <span className="text-[0.76rem] text-[var(--tl)]">Posted today</span>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Clean Civic Search & Category Filter Toolbar */}
         <div className="mb-6 rounded-[12px] border border-[rgba(var(--fg-rgb),0.14)] bg-[var(--card)] p-3">
@@ -516,13 +499,13 @@ export default function AdminAnnouncementsPage() {
           <>
             {pinnedList.length > 0 && (
               <section aria-label="Pinned announcements" className="mb-6">
-                <div className="ann-section-label">
-                  <Pin
-                    className="h-3.5 w-3.5 shrink-0"
-                    style={{ color: "var(--warn)" }}
-                    aria-hidden="true"
-                  />
-                  <span>Pinned</span>
+                <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+                  <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+                    Pinned
+                  </h2>
+                  <span className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]">
+                    {pinnedList.length} pinned
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {pinnedList.map((ann, idx) => (
@@ -541,9 +524,13 @@ export default function AdminAnnouncementsPage() {
             )}
 
             <section aria-label="All announcements">
-              <div className="ann-section-label">
-                <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>All Announcements</span>
+              <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-[rgba(var(--fg-rgb),0.14)] pb-2.5">
+                <h2 className="m-0 font-serif text-[1.08rem] font-bold text-[var(--fg)]">
+                  All Announcements
+                </h2>
+                <span className="font-mono text-[0.74rem] tabular-nums text-[var(--tl)]">
+                  {unpinnedList.length} {unpinnedList.length === 1 ? "notice" : "notices"}
+                </span>
               </div>
 
               {unpinnedList.length > 0 && (

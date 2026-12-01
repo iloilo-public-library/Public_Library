@@ -536,26 +536,34 @@ export function AccountManagementView({
 
         {/* KPI Strip */}
         <section aria-label={`${config.topbarTitle} summary`}>
+          <div className="adm-section-head">
+            <h2 className="adm-section-heading">Account Summary</h2>
+            <span className="adm-section-meta">
+              {stats.total.toLocaleString()} {config.pluralLabel}
+            </span>
+          </div>
           <div
-            className={`grid grid-cols-2 gap-3 ${
+            className={`adm-kpi-strip ${
               config.showDeactivatedStat
-                ? "sm:grid-cols-3 lg:grid-cols-5"
-                : "sm:grid-cols-4"
-            }`}
+                ? "adm-kpi-strip--cols-5"
+                : "adm-kpi-strip--cols-4"
+            } !mb-0`}
           >
             {kpiCards.map(({ label, val, icon: Icon, tone, hint }) => (
               <div
                 key={label}
                 className={`adm-kpi-card adm-kpi-card--${tone}`}
               >
-                <div className="adm-kpi-card__icon">
-                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                <div className="adm-kpi-card__top">
+                  <span className="adm-kpi-card__label">{label}</span>
+                  <span className="adm-kpi-card__icon">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
                 </div>
                 <div className="adm-kpi-card__body">
-                  <div className="adm-kpi-card__label">{label}</div>
                   {isLoading ? (
                     <div
-                      className="mt-1.5 h-5 w-10 animate-pulse rounded"
+                      className="mt-1 h-7 w-12 animate-pulse rounded"
                       style={{ backgroundColor: "var(--adm-surface-subtle)" }}
                     />
                   ) : (
