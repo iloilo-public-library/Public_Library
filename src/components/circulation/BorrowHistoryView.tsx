@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import useSWR from "swr";
 import {
   AlertCircle,
@@ -8,6 +9,7 @@ import {
   ArrowDownLeft,
   Banknote,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -80,6 +82,210 @@ interface PaginatedReturnsResponse {
 }
 
 type CardFilterValue = "" | "member" | "borrower" | "active" | "overdue" | "returned" | "lost";
+
+interface RecordActionsMenuProps {
+  c: LibraryCardRow;
+  canReturn: boolean;
+  canRenew: boolean;
+  effectiveCanMarkLost: boolean;
+  effectiveCanWaiveFine: boolean;
+  canDelete: boolean;
+  isClosed: boolean;
+  hasActiveBooks: boolean;
+  renewalsUsed: number;
+  fineVal: number;
+  setViewCard: (card: LibraryCardRow) => void;
+  setReturnCard: (card: LibraryCardRow) => void;
+  setRenewCard: (card: LibraryCardRow) => void;
+  setEditCard: (card: LibraryCardRow) => void;
+  setIncidentCard: (card: LibraryCardRow) => void;
+  setPaymentCard: (card: LibraryCardRow) => void;
+  setWaiveCard: (card: LibraryCardRow) => void;
+  setPrintCard: (card: LibraryCardRow) => void;
+  setDeleteCard: (card: LibraryCardRow) => void;
+}
+
+const MENU_ITEM_CLASS =
+  "flex w-full cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.82rem] font-medium text-[var(--fg)] outline-none transition-colors data-[highlighted]:bg-[rgba(var(--accent-rgb),0.14)] data-[highlighted]:text-[var(--accent)]";
+
+function RecordActionsMenu({
+  c,
+  canReturn,
+  canRenew,
+  effectiveCanMarkLost,
+  effectiveCanWaiveFine,
+  canDelete,
+  isClosed,
+  hasActiveBooks,
+  renewalsUsed,
+  fineVal,
+  setViewCard,
+  setReturnCard,
+  setRenewCard,
+  setEditCard,
+  setIncidentCard,
+  setPaymentCard,
+  setWaiveCard,
+  setPrintCard,
+  setDeleteCard,
+}: RecordActionsMenuProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const openingModalRef = useRef(false);
+
+  const runModalAction = (openModal: () => void) => {
+    openingModalRef.current = true;
+    triggerRef.current?.focus();
+    openModal();
+  };
+
+  const showPayFine = fineVal > 0 && !c.fine_waived;
+  const showWaiveFine = effectiveCanWaiveFine && fineVal > 0 && !c.fine_waived;
+  const showIncident = effectiveCanMarkLost && !isClosed && hasActiveBooks;
+  const hasSecondaryGroup = showPayFine || showWaiveFine || showIncident;
+
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={`Actions for ${c.fullname}`}
+          className="group inline-flex h-9 min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[rgba(var(--fg-rgb),0.16)] bg-[var(--card)] px-3 text-xs font-semibold text-[var(--fg)] transition-all hover:border-[rgba(var(--accent-rgb),0.45)] hover:bg-[rgba(var(--accent-rgb),0.12)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] data-[state=open]:border-[rgba(var(--accent-rgb),0.55)] data-[state=open]:bg-[rgba(var(--accent-rgb),0.16)] data-[state=open]:text-[var(--accent)]"
+        >
+          <span>Actions</span>
+          <ChevronDown
+            className="h-3.5 w-3.5 opacity-75 transition-transform duration-150 group-data-[state=open]:rotate-180"
+            aria-hidden="true"
+          />
+        </button>
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          onCloseAutoFocus={(e) => {
+            if (openingModalRef.current) {
+              e.preventDefault();
+              openingModalRef.current = false;
+            }
+          }}
+          className="z-[1500] min-w-[228px] rounded-xl border border-[rgba(var(--fg-rgb),0.16)] bg-[var(--modal-bg)] p-1.5 text-[var(--fg)] shadow-[0_18px_48px_rgba(0,0,0,0.34)] ring-1 ring-[rgba(var(--fg-rgb),0.05)] backdrop-blur-xl focus:outline-none"
+        >
+          <DropdownMenu.Label className="max-w-[220px] truncate px-2.5 py-1.5 text-[0.68rem] font-bold uppercase tracking-wider text-[var(--tl)] opacity-80">
+            Card #{c.id} · {c.fullname}
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="my-1 h-px bg-[rgba(var(--fg-rgb),0.1)]" />
+
+          <DropdownMenu.Item
+            className={MENU_ITEM_CLASS}
+            aria-label={`View details for ${c.fullname}`}
+            onSelect={() => runModalAction(() => setViewCard(c))}
+          >
+            <Eye className="h-4 w-4 shrink-0 text-[var(--accent2)]" aria-hidden="true" />
+            <span>View Details</span>
+          </DropdownMenu.Item>
+
+          {canReturn && !isClosed && hasActiveBooks && (
+            <DropdownMenu.Item
+              className={MENU_ITEM_CLASS}
+              aria-label={`Process return for ${c.fullname}`}
+              onSelect={() => runModalAction(() => setReturnCard(c))}
+            >
+              <ArrowDownLeft className="h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" />
+              <span>Return Book</span>
+            </DropdownMenu.Item>
+          )}
+
+          {canRenew && !isClosed && hasActiveBooks && renewalsUsed < 2 && (
+            <DropdownMenu.Item
+              className={MENU_ITEM_CLASS}
+              aria-label={`Renew loan for ${c.fullname}`}
+              onSelect={() => runModalAction(() => setRenewCard(c))}
+            >
+              <RotateCw className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              <span>Renew Loan</span>
+            </DropdownMenu.Item>
+          )}
+
+          {canRenew && !isClosed && (
+            <DropdownMenu.Item
+              className={MENU_ITEM_CLASS}
+              aria-label={`Edit card for ${c.fullname}`}
+              onSelect={() => runModalAction(() => setEditCard(c))}
+            >
+              <Pencil className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              <span>Edit Card</span>
+            </DropdownMenu.Item>
+          )}
+
+          <DropdownMenu.Item
+            className={MENU_ITEM_CLASS}
+            aria-label={`Print library card for ${c.fullname}`}
+            onSelect={() => runModalAction(() => setPrintCard(c))}
+          >
+            <Printer className="h-4 w-4 shrink-0 text-[var(--tl)]" aria-hidden="true" />
+            <span>Print Library Card</span>
+          </DropdownMenu.Item>
+
+          {hasSecondaryGroup && (
+            <>
+              <DropdownMenu.Separator className="my-1 h-px bg-[rgba(var(--fg-rgb),0.1)]" />
+
+              {showPayFine && (
+                <DropdownMenu.Item
+                  className={MENU_ITEM_CLASS}
+                  aria-label={`Record fine payment for ${c.fullname}`}
+                  onSelect={() => runModalAction(() => setPaymentCard(c))}
+                >
+                  <Banknote className="h-4 w-4 shrink-0 text-[var(--accent2)]" aria-hidden="true" />
+                  <span>Record Fine Payment</span>
+                </DropdownMenu.Item>
+              )}
+
+              {showWaiveFine && (
+                <DropdownMenu.Item
+                  className={MENU_ITEM_CLASS}
+                  aria-label={`Waive fine for ${c.fullname}`}
+                  onSelect={() => runModalAction(() => setWaiveCard(c))}
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent2)]" aria-hidden="true" />
+                  <span>Waive Fine (Admin)</span>
+                </DropdownMenu.Item>
+              )}
+
+              {showIncident && (
+                <DropdownMenu.Item
+                  className={MENU_ITEM_CLASS}
+                  aria-label={`Report damaged or lost book for ${c.fullname}`}
+                  onSelect={() => runModalAction(() => setIncidentCard(c))}
+                >
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" />
+                  <span>Report Damaged / Lost</span>
+                </DropdownMenu.Item>
+              )}
+            </>
+          )}
+
+          {canDelete && (
+            <>
+              <DropdownMenu.Separator className="my-1 h-px bg-[rgba(var(--fg-rgb),0.14)]" />
+              <DropdownMenu.Item
+                className="flex w-full cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[0.82rem] font-semibold text-[var(--danger)] outline-none transition-colors data-[highlighted]:bg-[rgba(var(--danger-rgb),0.14)] data-[highlighted]:text-[var(--danger)]"
+                aria-label={`Delete record for ${c.fullname}`}
+                onSelect={() => runModalAction(() => setDeleteCard(c))}
+              >
+                <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Delete Record</span>
+              </DropdownMenu.Item>
+            </>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 export function BorrowHistoryView({
   role = "admin",
@@ -986,103 +1192,27 @@ export function BorrowHistoryView({
                             {c.registered_by_name || "—"}
                           </td>
                           <td>
-                            <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-                              <button
-                                type="button"
-                                className="circ-icon-btn view"
-                                onClick={() => setViewCard(c)}
-                                aria-label={`View details for ${c.fullname}`}
-                                title="View Details"
-                              >
-                                <Eye className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                              {canReturn && !isClosed && hasActiveBooks && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn ret"
-                                  onClick={() => setReturnCard(c)}
-                                  aria-label={`Process return for ${c.fullname}`}
-                                  title="Return Book"
-                                >
-                                  <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                              {canRenew && !isClosed && hasActiveBooks && renewalsUsed < 2 && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn view"
-                                  onClick={() => setRenewCard(c)}
-                                  aria-label={`Renew loan for ${c.fullname}`}
-                                  title="Renew Loan"
-                                >
-                                  <RotateCw className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                              {canRenew && !isClosed && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn edit"
-                                  onClick={() => setEditCard(c)}
-                                  aria-label={`Edit card for ${c.fullname}`}
-                                  title="Edit Card"
-                                >
-                                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                              {effectiveCanMarkLost && !isClosed && hasActiveBooks && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn del"
-                                  onClick={() => setIncidentCard(c)}
-                                  aria-label={`Report damaged or lost book for ${c.fullname}`}
-                                  title="Report Damaged / Lost"
-                                >
-                                  <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                              {fineVal > 0 && !c.fine_waived && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn ret"
-                                  onClick={() => setPaymentCard(c)}
-                                  aria-label={`Record fine payment for ${c.fullname}`}
-                                  title="Record Fine Payment"
-                                >
-                                  <Banknote className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                              {effectiveCanWaiveFine && fineVal > 0 && !c.fine_waived && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn view"
-                                  onClick={() => setWaiveCard(c)}
-                                  aria-label={`Waive fine for ${c.fullname}`}
-                                  title="Waive Fine (Admin)"
-                                >
-                                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="circ-icon-btn print"
-                                onClick={() => setPrintCard(c)}
-                                aria-label={`Print library card for ${c.fullname}`}
-                                title="Print Library Card"
-                              >
-                                <Printer className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                              {canDelete && (
-                                <button
-                                  type="button"
-                                  className="circ-icon-btn del"
-                                  onClick={() => setDeleteCard(c)}
-                                  aria-label={`Delete record for ${c.fullname}`}
-                                  title="Delete"
-                                >
-                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                </button>
-                              )}
-                            </div>
+                            <RecordActionsMenu
+                              c={c}
+                              canReturn={canReturn}
+                              canRenew={canRenew}
+                              effectiveCanMarkLost={effectiveCanMarkLost}
+                              effectiveCanWaiveFine={effectiveCanWaiveFine}
+                              canDelete={canDelete}
+                              isClosed={isClosed}
+                              hasActiveBooks={hasActiveBooks}
+                              renewalsUsed={renewalsUsed}
+                              fineVal={fineVal}
+                              setViewCard={setViewCard}
+                              setReturnCard={setReturnCard}
+                              setRenewCard={setRenewCard}
+                              setEditCard={setEditCard}
+                              setIncidentCard={setIncidentCard}
+                              setPaymentCard={setPaymentCard}
+                              setWaiveCard={setWaiveCard}
+                              setPrintCard={setPrintCard}
+                              setDeleteCard={setDeleteCard}
+                            />
                           </td>
                         </tr>
                       );
@@ -1131,48 +1261,38 @@ export function BorrowHistoryView({
                         {books.slice(0, 2).map((b) => b.book_title).join(", ")}
                         {books.length > 2 ? ` (+${books.length - 2} more)` : ""}
                       </div>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                        <button type="button" className="circ-btn" aria-label={`View details for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setViewCard(c)}>
+                      <div className="mt-1 flex items-center justify-between gap-2 border-t border-[rgba(var(--fg-rgb),0.1)] pt-2.5">
+                        <button
+                          type="button"
+                          className="circ-btn"
+                          aria-label={`View details for ${c.fullname}`}
+                          style={{ minHeight: 36, fontSize: "0.75rem", padding: "0 12px" }}
+                          onClick={() => setViewCard(c)}
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                           View
                         </button>
-                        {canReturn && !isClosed && hasActiveBooks && (
-                          <button type="button" className="circ-btn" aria-label={`Process return for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-warn)" }} onClick={() => setReturnCard(c)}>
-                            Return
-                          </button>
-                        )}
-                        {canRenew && !isClosed && hasActiveBooks && renewalsUsed < 2 && (
-                          <button type="button" className="circ-btn" aria-label={`Renew loan for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setRenewCard(c)}>
-                            Renew
-                          </button>
-                        )}
-                        {canRenew && !isClosed && (
-                          <button type="button" className="circ-btn" aria-label={`Edit card for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setEditCard(c)}>
-                            Edit
-                          </button>
-                        )}
-                        {effectiveCanMarkLost && !isClosed && hasActiveBooks && (
-                          <button type="button" className="circ-btn" aria-label={`Report damaged or lost book for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setIncidentCard(c)}>
-                            Incident
-                          </button>
-                        )}
-                        {fineVal > 0 && !c.fine_waived && (
-                          <button type="button" className="circ-btn" aria-label={`Record fine payment for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-accent2)" }} onClick={() => setPaymentCard(c)}>
-                            Pay Fine
-                          </button>
-                        )}
-                        {effectiveCanWaiveFine && fineVal > 0 && !c.fine_waived && (
-                          <button type="button" className="circ-btn" aria-label={`Waive fine for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setWaiveCard(c)}>
-                            Waive
-                          </button>
-                        )}
-                        <button type="button" className="circ-btn" aria-label={`Print library card for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem" }} onClick={() => setPrintCard(c)}>
-                          Print Card
-                        </button>
-                        {canDelete && (
-                          <button type="button" className="circ-btn" aria-label={`Delete record for ${c.fullname}`} style={{ minHeight: 36, fontSize: "0.75rem", color: "var(--circ-danger)" }} onClick={() => setDeleteCard(c)}>
-                            Delete
-                          </button>
-                        )}
+                        <RecordActionsMenu
+                          c={c}
+                          canReturn={canReturn}
+                          canRenew={canRenew}
+                          effectiveCanMarkLost={effectiveCanMarkLost}
+                          effectiveCanWaiveFine={effectiveCanWaiveFine}
+                          canDelete={canDelete}
+                          isClosed={isClosed}
+                          hasActiveBooks={hasActiveBooks}
+                          renewalsUsed={renewalsUsed}
+                          fineVal={fineVal}
+                          setViewCard={setViewCard}
+                          setReturnCard={setReturnCard}
+                          setRenewCard={setRenewCard}
+                          setEditCard={setEditCard}
+                          setIncidentCard={setIncidentCard}
+                          setPaymentCard={setPaymentCard}
+                          setWaiveCard={setWaiveCard}
+                          setPrintCard={setPrintCard}
+                          setDeleteCard={setDeleteCard}
+                        />
                       </div>
                     </div>
                   );

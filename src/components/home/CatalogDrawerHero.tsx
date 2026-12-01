@@ -12,9 +12,9 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Gauge,
   HardDrive,
   Landmark,
+  LayoutDashboard,
   RefreshCw,
   RotateCcw,
   Settings,
@@ -92,7 +92,7 @@ function resolveDisplayName(
     .trim();
   if (combined) return combined;
 
-  return role === "admin" ? "Admin" : "Librarian";
+  return role === "admin" ? "Administrator" : "Librarian";
 }
 
 type StampTone = "danger" | "warn" | "ok" | "info" | "neutral";
@@ -162,148 +162,240 @@ export function CatalogDrawerHero({ role }: CatalogDrawerHeroProps) {
     typeof stats?.pending_requests === "number" ? stats.pending_requests : null;
   const availableBooks =
     typeof stats?.available_books === "number" ? stats.available_books : null;
+  const borrowedBooks =
+    typeof stats?.borrowed_books === "number" ? stats.borrowed_books : null;
   const totalUsers = typeof stats?.total_users === "number" ? stats.total_users : null;
 
   const isAdmin = role === "admin";
 
-  const subtitle = isAdmin
-    ? "System oversight, staff operations, and public catalog stewardship for Iloilo City."
-    : "Circulation desk, member assistance, and catalog care for Iloilo City readers.";
+  if (isAdmin) {
+    const queueIssueCount =
+      (pendingRequests !== null && pendingRequests > 0 ? 1 : 0) +
+      (overdueBooks !== null && overdueBooks > 0 ? 1 : 0);
 
-  const tiles: StatTileConfig[] = isAdmin
-    ? [
-        {
-          id: "pending-requests",
-          callNo: "REQ · 01",
-          label: "Pending requests",
-          href: "/admin/account-requests",
-          numericValue: pendingRequests,
-          stampText: pendingRequests !== null && pendingRequests > 0 ? "Pending" : "Clear",
-          stampTone: pendingRequests !== null && pendingRequests > 0 ? "warn" : "ok",
-          stampIcon: pendingRequests !== null && pendingRequests > 0 ? "clock" : "check",
-        },
-        {
-          id: "overdue-books",
-          callNo: "CIRC · 02",
-          label: "Overdue books",
-          href: "/admin/records-returns",
-          numericValue: overdueBooks,
-          stampText: overdueBooks !== null && overdueBooks > 0 ? "Overdue" : "Clear",
-          stampTone: overdueBooks !== null && overdueBooks > 0 ? "danger" : "ok",
-          stampIcon: overdueBooks !== null && overdueBooks > 0 ? "alert" : "check",
-        },
-        {
-          id: "total-members",
-          callNo: "MEM · 03",
-          label: "Total members",
-          href: "/admin/users",
-          numericValue: totalUsers,
-          stampText: "Registered",
-          stampTone: "info",
-          stampIcon: "users",
-        },
-        {
-          id: "last-backup",
-          callNo: "SYS · 04",
-          label: "Last backup",
-          href: "/system-settings",
-          numericValue: null,
-          staticValue: "Not available yet",
-          stampText: "Not available yet",
-          stampTone: "neutral",
-          stampIcon: "backup",
-        },
-      ]
-    : [
-        {
-          id: "overdue-books",
-          callNo: "CIRC · 01",
-          label: "Overdue books",
-          href: "/librarian/records-returns",
-          numericValue: overdueBooks,
-          stampText: overdueBooks !== null && overdueBooks > 0 ? "Overdue" : "Clear",
-          stampTone: overdueBooks !== null && overdueBooks > 0 ? "danger" : "ok",
-          stampIcon: overdueBooks !== null && overdueBooks > 0 ? "alert" : "check",
-        },
-        {
-          id: "renewal-requests",
-          callNo: "REQ · 02",
-          label: "Renewal requests",
-          href: "/librarian/account-requests",
-          numericValue: pendingRequests,
-          stampText: pendingRequests !== null && pendingRequests > 0 ? "Pending" : "Clear",
-          stampTone: pendingRequests !== null && pendingRequests > 0 ? "warn" : "ok",
-          stampIcon: pendingRequests !== null && pendingRequests > 0 ? "clock" : "check",
-        },
-        {
-          id: "available-books",
-          callNo: "CAT · 03",
-          label: "Available books",
-          href: "/librarian/books",
-          numericValue: availableBooks,
-          stampText: "On shelf",
-          stampTone: "info",
-          stampIcon: "book",
-        },
-        {
-          id: "registered-members",
-          callNo: "MEM · 04",
-          label: "Registered members",
-          href: "/librarian/users",
-          numericValue: totalUsers,
-          stampText: "Active",
-          stampTone: "info",
-          stampIcon: "users",
-        },
-      ];
+    const queueStatusSummary = statsLoading
+      ? "Checking queues…"
+      : statsError
+        ? "Counts unavailable"
+        : queueIssueCount > 0
+          ? `${queueIssueCount} ${queueIssueCount === 1 ? "queue" : "queues"} needing review`
+          : "All queues clear";
+
+    const queueRows = [
+      {
+        id: "pending-requests",
+        label: "Pending Account Requests",
+        detail:
+          pendingRequests !== null && pendingRequests > 0
+            ? "Awaiting administrative approval"
+            : "No pending requests",
+        href: "/admin/account-requests",
+        value: pendingRequests,
+        tone:
+          pendingRequests !== null && pendingRequests > 0 ? "warn" : "ok",
+      },
+      {
+        id: "overdue-books",
+        label: "Overdue Circulation Loans",
+        detail:
+          overdueBooks !== null && overdueBooks > 0
+            ? "Past due date — follow-up needed"
+            : "No overdue items",
+        href: "/admin/records-returns",
+        value: overdueBooks,
+        tone:
+          overdueBooks !== null && overdueBooks > 0 ? "danger" : "ok",
+      },
+      {
+        id: "borrowed-books",
+        label: "Books Currently Borrowed",
+        detail: "Active patron circulation",
+        href: "/admin/library-cards",
+        value: borrowedBooks,
+        tone: "info",
+      },
+    ] as const;
+
+    return (
+      <section
+        className="ah-console"
+        aria-label="Iloilo City Public Library administrative console"
+      >
+        <header className="ah-masthead">
+          <div className="ah-masthead-brand">
+            <img
+              src="/images/logo.png"
+              alt="Iloilo City Public Library seal"
+              className="ah-seal"
+              width={40}
+              height={40}
+            />
+            <div className="ah-masthead-titles">
+              <span className="ah-masthead-eyebrow">Iloilo City Public Library</span>
+              <span className="ah-masthead-institution">
+                Dr. Graciano Lopez Jaena Learning Resource Center &amp; Museum
+              </span>
+            </div>
+          </div>
+
+          <div className="ah-masthead-meta">
+            <time
+              className="ah-masthead-date"
+              dateTime={clock.isoDate}
+              suppressHydrationWarning
+            >
+              {clock.dateLabel}
+            </time>
+            <span className="ah-masthead-role">Administrative Console</span>
+          </div>
+        </header>
+
+        <div className="ah-console-grid">
+          <div className="ah-console-intro">
+            <h1 className="ah-greeting" suppressHydrationWarning>
+              {clock.greeting}, {displayName}
+            </h1>
+
+            <p className="ah-subtitle">
+              System administration, catalog stewardship, and municipal circulation oversight.
+            </p>
+
+            <div className="ah-actions" aria-label="Primary administrative actions">
+              <Link href="/dashboard" className="ah-btn-primary">
+                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                <span>Open Dashboard</span>
+              </Link>
+              <Link href="/admin/account-requests" className="ah-btn-secondary">
+                <UserCheck className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Account Requests
+                  {!statsLoading && pendingRequests !== null && pendingRequests > 0
+                    ? ` (${pendingRequests.toLocaleString()})`
+                    : ""}
+                </span>
+              </Link>
+              <Link href="/system-settings" className="ah-btn-secondary">
+                <Settings className="h-4 w-4" aria-hidden="true" />
+                <span>System Settings</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="ah-queues" aria-label="Operational queues">
+            <div className="ah-queues-header">
+              <h2 className="ah-queues-title">Operational Queues</h2>
+              <span
+                className="ah-queues-status"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                {queueStatusSummary}
+              </span>
+            </div>
+
+            <ul className="ah-queue-list">
+              {queueRows.map((row) => (
+                <li key={row.id}>
+                  <Link
+                    href={row.href}
+                    className={`ah-queue-row ah-queue-row-${row.tone}`}
+                  >
+                    <div className="ah-queue-text">
+                      <span className="ah-queue-label">{row.label}</span>
+                      <span className="ah-queue-detail">{row.detail}</span>
+                    </div>
+                    <div className="ah-queue-metric">
+                      {statsLoading ? (
+                        <span
+                          className="ah-skel-inline"
+                          aria-label={`Loading ${row.label}`}
+                        />
+                      ) : (
+                        <span className="ah-queue-val">
+                          {row.value !== null ? row.value.toLocaleString() : "—"}
+                        </span>
+                      )}
+                      <ArrowRight className="ah-queue-arrow h-4 w-4" aria-hidden="true" />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  /* Librarian Home: preserve Catalog Drawer Hero layout & catalog-drawer-hero.css styling */
+  const subtitle =
+    "Circulation desk, member assistance, and catalog care for Iloilo City readers.";
+
+  const tiles: StatTileConfig[] = [
+    {
+      id: "overdue-books",
+      callNo: "CIRC · 01",
+      label: "Overdue books",
+      href: "/librarian/records-returns",
+      numericValue: overdueBooks,
+      stampText: overdueBooks !== null && overdueBooks > 0 ? "Overdue" : "Clear",
+      stampTone: overdueBooks !== null && overdueBooks > 0 ? "danger" : "ok",
+      stampIcon: overdueBooks !== null && overdueBooks > 0 ? "alert" : "check",
+    },
+    {
+      id: "renewal-requests",
+      callNo: "REQ · 02",
+      label: "Renewal requests",
+      href: "/librarian/account-requests",
+      numericValue: pendingRequests,
+      stampText: pendingRequests !== null && pendingRequests > 0 ? "Pending" : "Clear",
+      stampTone: pendingRequests !== null && pendingRequests > 0 ? "warn" : "ok",
+      stampIcon: pendingRequests !== null && pendingRequests > 0 ? "clock" : "check",
+    },
+    {
+      id: "available-books",
+      callNo: "CAT · 03",
+      label: "Available books",
+      href: "/librarian/books",
+      numericValue: availableBooks,
+      stampText: "On shelf",
+      stampTone: "info",
+      stampIcon: "book",
+    },
+    {
+      id: "registered-members",
+      callNo: "MEM · 04",
+      label: "Registered members",
+      href: "/librarian/users",
+      numericValue: totalUsers,
+      stampText: "Active",
+      stampTone: "info",
+      stampIcon: "users",
+    },
+  ];
 
   const attentionItems: AttentionItemConfig[] = [];
-  if (isAdmin) {
-    if (pendingRequests !== null && pendingRequests > 0) {
-      attentionItems.push({
-        id: "admin-pending",
-        title: "Pending account requests",
-        count: pendingRequests,
-        unit: pendingRequests === 1 ? "request awaiting review" : "requests awaiting review",
-        href: "/admin/account-requests",
-        ctaLabel: "Review",
-        tone: "warn",
-      });
-    }
-    if (overdueBooks !== null && overdueBooks > 0) {
-      attentionItems.push({
-        id: "admin-overdue",
-        title: "Overdue books",
-        count: overdueBooks,
-        unit: overdueBooks === 1 ? "book past due" : "books past due",
-        href: "/admin/records-returns",
-        ctaLabel: "Inspect",
-        tone: "danger",
-      });
-    }
-  } else {
-    if (overdueBooks !== null && overdueBooks > 0) {
-      attentionItems.push({
-        id: "librarian-overdue",
-        title: "Overdue books",
-        count: overdueBooks,
-        unit: overdueBooks === 1 ? "book past due" : "books past due",
-        href: "/librarian/records-returns",
-        ctaLabel: "Process return",
-        tone: "danger",
-      });
-    }
-    if (pendingRequests !== null && pendingRequests > 0) {
-      attentionItems.push({
-        id: "librarian-renewals",
-        title: "Pending renewal requests",
-        count: pendingRequests,
-        unit: pendingRequests === 1 ? "renewal awaiting review" : "renewals awaiting review",
-        href: "/librarian/account-requests",
-        ctaLabel: "Review",
-        tone: "warn",
-      });
-    }
+  if (overdueBooks !== null && overdueBooks > 0) {
+    attentionItems.push({
+      id: "librarian-overdue",
+      title: "Overdue books",
+      count: overdueBooks,
+      unit: overdueBooks === 1 ? "book past due" : "books past due",
+      href: "/librarian/records-returns",
+      ctaLabel: "Process return",
+      tone: "danger",
+    });
+  }
+  if (pendingRequests !== null && pendingRequests > 0) {
+    attentionItems.push({
+      id: "librarian-renewals",
+      title: "Pending renewal requests",
+      count: pendingRequests,
+      unit: pendingRequests === 1 ? "renewal awaiting review" : "renewals awaiting review",
+      href: "/librarian/account-requests",
+      ctaLabel: "Review",
+      tone: "warn",
+    });
   }
 
   const liveSummaryText = statsLoading
@@ -317,7 +409,7 @@ export function CatalogDrawerHero({ role }: CatalogDrawerHeroProps) {
   return (
     <section
       className="cdh-hero"
-      aria-label={isAdmin ? "Admin catalog drawer overview" : "Librarian catalog drawer overview"}
+      aria-label="Librarian catalog drawer overview"
     >
       <div className="cdh-hero-pattern" aria-hidden="true" />
 
@@ -347,37 +439,18 @@ export function CatalogDrawerHero({ role }: CatalogDrawerHeroProps) {
             <p className="cdh-subtitle">{subtitle}</p>
 
             <div className="cdh-actions" aria-label="Primary role actions">
-              {isAdmin ? (
-                <>
-                  <Link href="/dashboard" className="cdh-btn-primary">
-                    <Gauge className="h-4 w-4" aria-hidden="true" />
-                    <span>Open dashboard</span>
-                  </Link>
-                  <Link href="/admin/account-requests" className="cdh-btn-secondary">
-                    <UserCheck className="h-4 w-4" aria-hidden="true" />
-                    <span>Account requests</span>
-                  </Link>
-                  <Link href="/system-settings" className="cdh-btn-secondary">
-                    <Settings className="h-4 w-4" aria-hidden="true" />
-                    <span>System settings</span>
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link href="/librarian/library-cards" className="cdh-btn-primary">
-                    <BookPlus className="h-4 w-4" aria-hidden="true" />
-                    <span>Borrow a book</span>
-                  </Link>
-                  <Link href="/librarian/records-returns" className="cdh-btn-secondary">
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    <span>Process return</span>
-                  </Link>
-                  <Link href="/librarian/users" className="cdh-btn-secondary">
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    <span>Register member</span>
-                  </Link>
-                </>
-              )}
+              <Link href="/librarian/library-cards" className="cdh-btn-primary">
+                <BookPlus className="h-4 w-4" aria-hidden="true" />
+                <span>Borrow a book</span>
+              </Link>
+              <Link href="/librarian/records-returns" className="cdh-btn-secondary">
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>Process return</span>
+              </Link>
+              <Link href="/librarian/users" className="cdh-btn-secondary">
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                <span>Register member</span>
+              </Link>
             </div>
           </div>
 
@@ -516,8 +589,7 @@ export function CatalogDrawerHero({ role }: CatalogDrawerHeroProps) {
             <div className="cdh-all-clear">
               <CheckCircle2 className="cdh-all-clear-icon h-4 w-4" aria-hidden="true" />
               <span>
-                All clear — no overdue books or pending{" "}
-                {isAdmin ? "account" : "renewal"} requests right now.
+                All clear — no overdue books or pending renewal requests right now.
               </span>
             </div>
           )}

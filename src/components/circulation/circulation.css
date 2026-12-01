@@ -851,8 +851,292 @@
   gap: 10px;
 }
 
-/* Printable Receipt & Library Card */
+/* Printable Receipt & Legacy Physical Library Card (ICPL Form 2 - 11/04) */
+.print-card-modal {
+  max-width: 600px;
+}
+
+.print-library-card {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 20px 24px 16px;
+  background: #ebeefa;
+  border: 1.5px solid #4a5aaa;
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  font-family: "Times New Roman", Times, Georgia, serif;
+  color: #111111;
+  color-scheme: light;
+}
+
+.print-library-card .icpl-card-hdr {
+  display: grid;
+  grid-template-columns: 56px 1fr 62px;
+  align-items: start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.print-library-card .icpl-card-seal {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid #2a3080;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.print-library-card .icpl-card-seal-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.print-library-card .icpl-card-seal-fallback {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #2a3080;
+  letter-spacing: 0.04em;
+}
+
+.print-library-card .icpl-card-center {
+  text-align: center;
+  min-width: 0;
+}
+
+.print-library-card .icpl-card-org {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.18;
+  color: #2a3080;
+  letter-spacing: 0.02em;
+}
+
+.print-library-card .icpl-card-office {
+  font-size: 0.64rem;
+  line-height: 1.25;
+  color: #333333;
+  margin-top: 2px;
+}
+
+.print-library-card .icpl-card-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #111111;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 7px;
+}
+
+.print-library-card .icpl-card-sub {
+  font-size: 0.64rem;
+  font-style: italic;
+  color: #333333;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.print-library-card .icpl-card-photo {
+  width: 62px;
+  height: 62px;
+  border: 1.5px solid #2a3080;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  justify-self: end;
+}
+
+.print-library-card .icpl-card-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.print-library-card .icpl-card-photo-ph {
+  font-size: 0.62rem;
+  color: #4a5aaa;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.print-library-card .icpl-card-fields {
+  margin-top: 8px;
+  font-size: 0.74rem;
+  color: #111111;
+}
+
+.print-library-card .icpl-field-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  border-bottom: 1px solid #7a84cc;
+  margin-bottom: 5px;
+  padding-bottom: 1px;
+  min-height: 19px;
+}
+
+.print-library-card .icpl-field-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.print-library-card .icpl-field-lbl {
+  white-space: nowrap;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+
+.print-library-card .icpl-field-val {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  color: #111111;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-library-card .icpl-valid-line .icpl-field-suffix {
+  white-space: nowrap;
+  font-weight: 400;
+  flex-shrink: 0;
+  padding-left: 4px;
+}
+
+.print-library-card .icpl-renew-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.71rem;
+  margin: 4px 0;
+}
+
+.print-library-card .icpl-renew-lead {
+  width: 48px;
+  flex-shrink: 0;
+}
+
+.print-library-card .icpl-check-box {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #4a5aaa;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #2a3080;
+  flex-shrink: 0;
+}
+
+.print-library-card .icpl-renew-val {
+  flex: 1;
+  max-width: 170px;
+  min-height: 15px;
+  border-bottom: 1px solid #7a84cc;
+  font-weight: 700;
+  padding: 0 3px;
+}
+
+.print-library-card .icpl-card-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 9px;
+  table-layout: fixed;
+  font-size: 0.66rem;
+  color: #111111;
+}
+
+.print-library-card .icpl-card-table thead th {
+  background: #d5d9f0;
+  border: 1px solid #7a84cc;
+  padding: 4px 4px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.63rem;
+  line-height: 1.2;
+}
+
+.print-library-card .icpl-card-table tbody td {
+  border: 1px solid #b0b8d8;
+  padding: 2px 4px;
+  height: 19px;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-library-card .icpl-col-due {
+  width: 17%;
+  text-align: center;
+}
+
+.print-library-card .icpl-col-book {
+  width: 53%;
+  text-align: left;
+}
+
+.print-library-card .icpl-col-qty {
+  width: 11%;
+  text-align: center;
+}
+
+.print-library-card .icpl-col-ret {
+  width: 19%;
+  text-align: center;
+}
+
+.print-library-card .icpl-card-footer {
+  text-align: center;
+  font-size: 0.63rem;
+  font-style: italic;
+  color: #555b7a;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .print-library-card {
+    padding: 14px 12px 12px;
+  }
+  .print-library-card .icpl-card-hdr {
+    grid-template-columns: 44px 1fr 52px;
+    gap: 6px;
+  }
+  .print-library-card .icpl-card-seal {
+    width: 42px;
+    height: 42px;
+  }
+  .print-library-card .icpl-card-photo {
+    width: 50px;
+    height: 50px;
+  }
+  .print-library-card .icpl-field-two-col {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
 @media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
   body * {
     visibility: hidden;
   }
@@ -872,13 +1156,40 @@
     border: none !important;
     padding: 24px !important;
   }
+  .print-card-backdrop {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    display: block !important;
+  }
+  .print-card-modal {
+    position: static !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .print-card-modal .circ-modal-body {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
   .print-library-card {
     position: fixed;
     left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    top: 8mm;
+    transform: translateX(-50%);
+    width: 148mm !important;
+    max-width: calc(100vw - 16mm) !important;
     margin: 0 !important;
     box-shadow: none !important;
+    border-radius: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .no-print {
     display: none !important;

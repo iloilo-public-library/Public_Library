@@ -1745,6 +1745,24 @@ export function DeleteReturnModal({
   );
 }
 
+function formatLegacyCardDate(value: string | null | undefined): string {
+  if (!value || value === "None") return "";
+  const iso = value.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d, 12));
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleDateString("en-US", {
+        timeZone: "Asia/Manila",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    }
+  }
+  return value;
+}
+
 export function PrintLibraryCardModal({
   card,
   onClose,
@@ -1753,10 +1771,25 @@ export function PrintLibraryCardModal({
   onClose: () => void;
 }) {
   const ref = useDialogTrap(Boolean(card), onClose, false);
+  const [photoError, setPhotoError] = useState(false);
+  const [sealError, setSealError] = useState(false);
+  const rawPhoto = card ? card.photo_url || card.photo_path || "" : "";
+
+  useEffect(() => {
+    setPhotoError(false);
+  }, [card?.id, rawPhoto]);
+
   if (!card) return null;
 
   const isMember = card.card_type_category === "member";
   const cardTypeLabel = formatCardTypeLabel(card.card_type);
+  const photoSrc = rawPhoto
+    ? rawPhoto.startsWith("/") || rawPhoto.startsWith("http") || rawPhoto.startsWith("data:")
+      ? rawPhoto
+      : `/${rawPhoto.replace(/\\/g, "/")}`
+    : "";
+  const books = card.books ?? [];
+  const totalRows = Math.max(books.length + 3, 12);
 
   const handlePrint = () => {
     window.print();
@@ -1764,7 +1797,7 @@ export function PrintLibraryCardModal({
 
   return (
     <div
-      className="circ-modal-backdrop"
+      className="circ-modal-backdrop print-card-backdrop"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -1780,143 +1813,194 @@ export function PrintLibraryCardModal({
       >
         <div className="circ-modal-hdr no-print">
           <h2 id="pc-title" style={{ margin: 0, fontSize: "1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-            <CreditCard className="h-4 w-4" style={{ color: "#9fc1e1" }} aria-hidden="true" />
-            Print Official Library Card
+            <CreditCard className="h-4 w-4" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
+            Print Library Borrower&apos;s Card
           </h2>
-          <button type="button" className="circ-icon-btn" onClick={onClose} aria-label="Close print preview">
+          <button type="button" className="circ-icon-btn close" onClick={onClose} aria-label="Close print preview">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="circ-modal-body no-print" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 8px 8px" }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <span className="circ-badge" style={{ background: "rgba(159, 193, 225, 0.14)", color: "#9fc1e1" }}>
-              {isMember ? "Registered Member" : "Walk-In Borrower"}
-            </span>
-            <span style={{ fontSize: "0.78rem", fontFamily: "var(--font-mono), monospace", opacity: 0.7 }}>
-              Card #{card.id}
-            </span>
-            <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
-              Permanent Physical Copy
+        <div className="circ-modal-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <span className="circ-badge" style={{ background: "rgba(159, 193, 225, 0.14)", color: "var(--circ-accent)" }}>
+                {isMember ? "Registered Member" : "Walk-In Borrower"}
+              </span>
+              {cardTypeLabel !== "—" && (
+                <span className="circ-badge" style={{ background: "rgba(72, 199, 142, 0.14)", color: "var(--circ-accent2)" }}>
+                  {cardTypeLabel}
+                </span>
+              )}
+              <span style={{ fontSize: "0.78rem", fontFamily: "var(--font-mono), monospace", color: "var(--circ-muted)" }}>
+                Card #{card.id}
+              </span>
+            </div>
+            <span style={{ fontSize: "0.74rem", color: "var(--circ-muted)" }}>
+              ICPL Form 2 – 11/04 · Issued {formatLegacyCardDate(card.date_issued) || "—"}
             </span>
           </div>
-          <div style={{ display: "flex", gap: 10, fontSize: "0.8rem", opacity: 0.8 }}>
-            <button type="button" className="circ-btn" onClick={handlePrint}>
-              <Printer className="h-4 w-4" aria-hidden="true" /> Print Card
-            </button>
-            <button type="button" className="circ-btn" onClick={onClose}>
-              Close
-            </button>
+
+          {/* Official Legacy Physical Library Borrower's Card (ICPL Form 2 - 11/04) */}
+          <div className="print-library-card">
+            <div className="icpl-card-hdr">
+              <div className="icpl-card-seal">
+                {!sealError ? (
+                  <img
+                    src="/images/logo.png"
+                    alt="Iloilo City Public Library Official Seal"
+                    className="icpl-card-seal-img"
+                    onError={() => setSealError(true)}
+                  />
+                ) : (
+                  <span className="icpl-card-seal-fallback" aria-hidden="true">ICPL</span>
+                )}
+              </div>
+
+              <div className="icpl-card-center">
+                <div className="icpl-card-org">
+                  ILOILO CITY
+                  <br />
+                  PUBLIC
+                  <br />
+                  LIBRARY
+                </div>
+                <div className="icpl-card-office">
+                  Office of City Mayor
+                  <br />
+                  Tel. (033) 337-6567
+                </div>
+                <div className="icpl-card-title">LIBRARY BORROWER&apos;S CARD</div>
+                <div className="icpl-card-sub">
+                  This entitles herein named person to borrow
+                  <br />
+                  materials at The Library subject to the policies.
+                </div>
+              </div>
+
+              <div className="icpl-card-photo">
+                {photoSrc && !photoError ? (
+                  <img
+                    src={photoSrc}
+                    alt={`${card.fullname} 1x1 photo`}
+                    className="icpl-card-photo-img"
+                    onError={() => setPhotoError(true)}
+                  />
+                ) : (
+                  <span className="icpl-card-photo-ph">
+                    1x1
+                    <br />
+                    photo
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="icpl-card-fields">
+              <div className="icpl-field-line">
+                <span className="icpl-field-lbl">Name:</span>
+                <span className="icpl-field-val">{card.fullname || "—"}</span>
+              </div>
+
+              <div className="icpl-field-two-col">
+                <div className="icpl-field-line">
+                  <span className="icpl-field-lbl">Borrower&apos;s No.:</span>
+                  <span className="icpl-field-val">#{card.id}</span>
+                </div>
+                <div className="icpl-field-line">
+                  <span className="icpl-field-lbl">Tel. No.:</span>
+                  <span className="icpl-field-val">{card.phone_number || "—"}</span>
+                </div>
+              </div>
+
+              <div className="icpl-field-line">
+                <span className="icpl-field-lbl">Address:</span>
+                <span className="icpl-field-val">{card.address || "—"}</span>
+              </div>
+
+              <div className="icpl-field-line icpl-valid-line">
+                <span className="icpl-field-lbl">Valid Until:</span>
+                <span className="icpl-field-val">{card.valid_until || "—"}</span>
+                <span className="icpl-field-suffix">unless officially</span>
+              </div>
+
+              <div className="icpl-renew-row">
+                <span className="icpl-renew-lead">renewed:</span>
+                <span className={`icpl-check-box${card.renewal1_checked ? " checked" : ""}`} aria-hidden="true">
+                  {card.renewal1_checked ? "✓" : ""}
+                </span>
+                <span className="icpl-field-lbl">1st renewal on:</span>
+                <span className="icpl-renew-val">
+                  {card.renewal1_checked ? formatLegacyCardDate(card.renewal1_date) : ""}
+                </span>
+              </div>
+
+              <div className="icpl-renew-row icpl-renew-row-2">
+                <span className="icpl-renew-lead" aria-hidden="true" />
+                <span className={`icpl-check-box${card.renewal2_checked ? " checked" : ""}`} aria-hidden="true">
+                  {card.renewal2_checked ? "✓" : ""}
+                </span>
+                <span className="icpl-field-lbl">2nd renewal on:</span>
+                <span className="icpl-renew-val">
+                  {card.renewal2_checked ? formatLegacyCardDate(card.renewal2_date) : ""}
+                </span>
+              </div>
+            </div>
+
+            <table className="icpl-card-table">
+              <thead>
+                <tr>
+                  <th className="icpl-col-due">
+                    Date Due
+                    <br />
+                    &amp; Intl.
+                  </th>
+                  <th className="icpl-col-book">
+                    Book Author/Title/Ed.
+                    <br />
+                    Borrowed
+                  </th>
+                  <th className="icpl-col-qty">Qty</th>
+                  <th className="icpl-col-ret">
+                    Date Rtrd.
+                    <br />
+                    &amp; Intl.
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: totalRows }, (_, i) => {
+                  const b = books[i];
+                  const dueText = b ? formatLegacyCardDate(card.date_return) : "";
+                  const bookText = b
+                    ? b.book_author
+                      ? `${b.book_title} / ${b.book_author}`
+                      : b.book_title
+                    : "";
+                  const qtyText = b ? String(b.quantity ?? 1) : "";
+                  const retText = b && b.loan_status === "returned" ? "Returned" : "";
+                  return (
+                    <tr key={b ? (b.id ?? `book-${i}`) : `blank-${i}`}>
+                      <td className="icpl-col-due">{dueText}</td>
+                      <td className="icpl-col-book" title={bookText || undefined}>{bookText}</td>
+                      <td className="icpl-col-qty">{qtyText}</td>
+                      <td className="icpl-col-ret">{retText}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            <div className="icpl-card-footer">ICPL Form 2 – 11/04</div>
           </div>
         </div>
 
-        {/* Printable Library Card — Standard Wallet / ID Spec */}
-        <div className="print-library-card" style={{ width: "360px", margin: "0 auto" }}>
-          <div
-            style={{
-              border: "2px solid #1a3a5c",
-              borderRadius: 14,
-              padding: "20px 18px",
-              background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
-              fontFamily: "'Inter', system-ui, sans-serif",
-              color: "#1a3a5c",
-              boxShadow: "0 4px 20px rgba(26, 58, 92, 0.12)",
-              position: "relative",
-            }}
-          >
-            {/* Header with Library Seal */}
-            <div style={{ textAlign: "center", marginBottom: "16px", paddingBottom: "12px", borderBottom: "2px solid #e2e8f0" }}>
-              <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "56px", height: "56px", borderRadius: "50%", background: "linear-gradient(135deg, #1a3a5c 0%, #2d5a8a 100%)", marginBottom: "8px", boxShadow: "0 3px 10px rgba(26, 58, 92, 0.25)" }}>
-                <CreditCard style={{ width: "28px", height: "28px", color: "#fff" }} aria-hidden="true" />
-              </div>
-              <h1 style={{ margin: "0 0 2px", fontSize: "1.3rem", fontWeight: 800, color: "#1a3a5c", letterSpacing: "-0.02em" }}>
-                Iloilo City Public Library
-              </h1>
-              <p style={{ margin: 0, fontSize: "0.78rem", color: "#64748b", fontWeight: 500 }}>
-                Dr. Graciano Lopez Jaena Learning Resource Center
-              </p>
-            </div>
-
-            {/* Cardholder Identity Details */}
-            <div style={{ marginBottom: "16px", padding: "14px", background: "#f1f5f9", borderRadius: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                {/* Photo Placeholder / User Avatar */}
-                <div
-                  style={{
-                    width: "58px",
-                    height: "58px",
-                    borderRadius: "10px",
-                    background: card.photo_path
-                      ? `url(${card.photo_path}) center/cover`
-                      : "linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%)",
-                    flexShrink: 0,
-                    border: "2px solid #e2e8f0",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#94a3b8",
-                  }}
-                >
-                  {card.photo_path ? null : <User className="h-7 w-7" aria-hidden="true" />}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#1a3a5c", marginBottom: "2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {card.fullname}
-                  </div>
-                  <div style={{ fontSize: "0.72rem", color: "#64748b", marginBottom: "4px" }}>
-                    Card #{card.id} · {isMember ? "Registered Member" : "Walk-In Borrower"}
-                  </div>
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "3px 8px", borderRadius: "16px", background: isMember ? "#dbeafe" : "#ffedd5", color: isMember ? "#1e40af" : "#c2410c", fontSize: "0.62rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    {cardTypeLabel}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Permanent Validity & Metadata Grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "16px", fontSize: "0.75rem" }}>
-              <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#94a3b8", fontWeight: 700, marginBottom: "2px" }}>
-                  Date Issued
-                </div>
-                <div style={{ fontWeight: 700, color: "#1a3a5c" }}>{card.date_issued || "—"}</div>
-              </div>
-              <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#94a3b8", fontWeight: 700, marginBottom: "2px" }}>
-                  Valid Until
-                </div>
-                <div style={{ fontWeight: 700, color: "#1a3a5c" }}>{card.valid_until || "—"}</div>
-              </div>
-            </div>
-
-            {/* Permanent Barcode & Signature Line */}
-            <div style={{ textAlign: "center", paddingTop: "14px", borderTop: "1px dashed #cbd5e1" }}>
-              <div style={{ fontFamily: "monospace", fontSize: "1.1rem", fontWeight: 700, letterSpacing: "0.18em", color: "#1a3a5c", marginBottom: "6px" }}>
-                *ICPL-{String(card.id).padStart(6, "0")}*
-              </div>
-              <div style={{ fontSize: "0.62rem", color: "#94a3b8", marginBottom: "12px" }}>
-                Official Property of Iloilo City Public Library · Non-Transferable
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "0 8px", fontSize: "0.65rem", color: "#64748b" }}>
-                <div>
-                  <div style={{ width: "110px", borderBottom: "1px solid #cbd5e1", marginBottom: "4px" }} />
-                  <div>Cardholder Signature</div>
-                </div>
-                <div>
-                  <div style={{ width: "110px", borderBottom: "1px solid #cbd5e1", marginBottom: "4px" }} />
-                  <div>Authorized Librarian</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="circ-modal-foot no-print" style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: "16px" }}>
-          <button type="button" className="circ-btn" onClick={handlePrint}>
-            <Printer className="h-4 w-4" aria-hidden="true" /> Print Card
-          </button>
+        <div className="circ-modal-foot no-print">
           <button type="button" className="circ-btn" onClick={onClose}>
             Close
+          </button>
+          <button type="button" className="circ-btn primary" onClick={handlePrint}>
+            <Printer className="h-4 w-4" aria-hidden="true" /> Print Card
           </button>
         </div>
       </div>
