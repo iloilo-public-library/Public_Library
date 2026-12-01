@@ -56,6 +56,12 @@
 #### November 29, 2026
 - Merged the `Neil` branch (printable library card, atomic return RPC, and regression test suite) into `tony@dev`, resolving conflicts in `next.config.ts`, the circulation modals/view, and `library-cards.ts` by keeping both features and failing closed on the atomic borrow/return RPCs. (`5a38f6e`)
 
+#### December 1, 2026
+- Added a shared `InitialsAvatar` component and Unicode-safe `getInitials` helper (with unit tests) and wired it into `MemberShell` and `/user/settings` so member avatars display uppercase first-and-last-name initials instead of static icons. (`9453450`)
+- Added accessible per-card Renew and Details modals to the member Borrowed Books page (`/user/borrowed`) matching legacy behavior with API-driven eligibility states and Asia/Manila dates. (`9453450`)
+- Added strict book cover upload rules (`book-covers` 2 MB / 1600px / EXIF stripping / cleanup on replace and delete) and wired a shared `BookCoverField` and table cover thumbnails into Add Book, Edit Book, and staff book management pages. (`9453450`)
+- Restored the scripted LIRA Customer Service assistant (`POST /api/user/assistant` and `CustomerServicePanel`) in `/user/settings` with policy-synced replies, member-scoped lookups, and rate-limited staff email escalation. (`9453450`)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -79,6 +85,7 @@
 | 2026-11-26 | 09:34 | `29d557f` | `feat(backend): batch 2 account management and account requests` |
 | 2026-11-26 | 21:48 | `f4ec56a` | `feat: complete batch 3-4 backend, member login fix, and book id identity` |
 | 2026-11-29 | 22:37 | `5a38f6e` | `Merge branch 'Neil' into tony@dev` |
+| 2026-12-01 | 20:59 | `9453450` | `feat(library): add member initials avatar, borrowed renewals/details, book covers, and LIRA assistant` |
 
 
 
