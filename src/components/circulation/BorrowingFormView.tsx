@@ -18,6 +18,22 @@ import {
   UserCheck,
   UserPlus,
   X,
+  ChevronDown,
+  ChevronRight,
+  Settings,
+  HelpCircle,
+  Info,
+  AlertCircle,
+  Clock,
+  User,
+  Users,
+  BookMarked,
+  Tag,
+  ArrowRight,
+  ArrowLeft,
+  MoreHorizontal,
+  Minimize2,
+  Maximize2,
 } from "lucide-react";
 import { StaffShell } from "@/components/layout/StaffShell";
 import { apiMutate, swrPrivateConfig } from "@/lib/api";
@@ -109,45 +125,41 @@ export function BorrowingFormView({
 
   const [tab, setTab] = useState<"member" | "borrower">("member");
 
-  // Member search combobox
   const [memberQuery, setMemberQuery] = useState("");
   const [debouncedMemberQ, setDebouncedMemberQ] = useState("");
   const [memberDropOpen, setMemberDropOpen] = useState(false);
   const [memberHighlight, setMemberHighlight] = useState(0);
   const [selectedMember, setSelectedMember] = useState<PickerMember | null>(null);
 
-  // Personal fields
   const [firstname, setFirstname] = useState("");
   const [lastname, setLastname] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
 
-  // Multi-book picker (supports Book ID, title, author, ISBN, and accession scan)
   const [bookQuery, setBookQuery] = useState("");
   const [debouncedBookQ, setDebouncedBookQ] = useState("");
   const [bookDropOpen, setBookDropOpen] = useState(false);
   const [bookHighlight, setBookHighlight] = useState(0);
   const [selectedBooks, setSelectedBooks] = useState<SelectedBookEntry[]>([]);
 
-  // Card & dates (server-owned unless admin backdating)
   const [cardType, setCardType] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [adminBackdate, setAdminBackdate] = useState(false);
   const [backdateIssued, setBackdateIssued] = useState(todayISO);
   const [backdateReason, setBackdateReason] = useState("");
 
-  // 1x1 card photo upload
   const [photoPath, setPhotoPath] = useState("");
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
-  // Confirm modal, submission, receipt, toast
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [toast, setToast] = useState<CirculationToast | null>(null);
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const memberComboRef = useRef<HTMLDivElement>(null);
   const bookComboRef = useRef<HTMLDivElement>(null);
@@ -161,7 +173,6 @@ export function BorrowingFormView({
     [effectiveIssueISO]
   );
 
-  // Cmd/Ctrl+K shortcut focuses book search
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -174,7 +185,6 @@ export function BorrowingFormView({
     return () => window.removeEventListener("keydown", onGlobalKey);
   }, [bookQuery]);
 
-  // Focus trap and Esc close for confirmation modal
   useEffect(() => {
     if (!confirmOpen) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -218,7 +228,6 @@ export function BorrowingFormView({
     };
   }, [confirmOpen, submitting]);
 
-  // Debounce member & book searches (280ms)
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedMemberQ(memberQuery.trim()), 280);
     return () => window.clearTimeout(t);
@@ -235,7 +244,6 @@ export function BorrowingFormView({
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Close dropdowns on outside click
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (memberComboRef.current && !memberComboRef.current.contains(e.target as Node)) {
@@ -253,7 +261,6 @@ export function BorrowingFormView({
     setToast({ id: Date.now(), message, tone });
   }, []);
 
-  // Live member picker (minimal fields only)
   const { data: memberData, isLoading: memberLoading } = useSWR<{ users?: PickerMember[] }>(
     tab === "member" && debouncedMemberQ.length > 0
       ? `/api/admin/users?role=member&mode=picker&limit=20&q=${encodeURIComponent(debouncedMemberQ)}`
@@ -261,7 +268,6 @@ export function BorrowingFormView({
     swrPrivateConfig
   );
 
-  // Catalog books (cached base + live server search)
   const {
     data: booksData,
     isLoading: baseBooksLoading,
@@ -689,71 +695,231 @@ export function BorrowingFormView({
 
   return (
     <StaffShell title="Borrowing Form" role={role}>
-      <div className="admin-circulation-page">
-        {/* Header */}
-        <header className="circ-phdr no-print">
-          <div className="circ-phdr-left">
-            <div className="circ-phdr-icon">
+      <div className="admin-circulation-page bf-modern">
+        {/* Modern Header */}
+        <header className="bf-header no-print">
+          <div className="bf-header-left">
+            <div className="bf-header-icon">
               <CreditCard className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
-              <h1>Library Card Registration</h1>
-              <p>Dr. Graciano Lopez Jaena Learning Resource Center · Admin &amp; Librarian access</p>
+              <h1>Borrowing Registration</h1>
+              <p className="bf-subtitle">Dr. Graciano Lopez Jaena Learning Resource Center</p>
+            </div>
+          </div>
+          <div className="bf-header-right">
+            <div className="bf-date-display" style={{ fontFamily: "var(--font-mono), monospace", fontSize: "0.85rem", color: "var(--circ-tl)" }}>
+              {todayLong}
+            </div>
+            <div className="bf-mode-selector" role="tablist" aria-label="Registration type">
+              <button
+                id="bf-tab-member"
+                type="button"
+                role="tab"
+                aria-selected={tab === "member"}
+                aria-controls="bf-form-panel"
+                tabIndex={tab === "member" ? 0 : -1}
+                className={`bf-tab ${tab === "member" ? "active" : ""}`}
+                onClick={() => handleSwitchTab("member")}
+              >
+                <UserCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Member</span>
+              </button>
+              <button
+                id="bf-tab-borrower"
+                type="button"
+                role="tab"
+                aria-selected={tab === "borrower"}
+                aria-controls="bf-form-panel"
+                tabIndex={tab === "borrower" ? 0 : -1}
+                className={`bf-tab ${tab === "borrower" ? "active" : ""}`}
+                onClick={() => handleSwitchTab("borrower")}
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                <span>Borrower</span>
+              </button>
             </div>
           </div>
         </header>
 
+        {/* Contextual Member Search - Only shown for Member tab */}
+        {tab === "member" && (
+          <div className="bf-member-search no-print">
+            <div className="bf-search-header">
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span>Find Registered Member</span>
+            </div>
+            <div className="bf-search-input-wrapper" ref={memberComboRef}>
+              <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
+              <input
+                type="text"
+                role="combobox"
+                aria-expanded={memberDropOpen && debouncedMemberQ.length > 0}
+                aria-autocomplete="list"
+                aria-controls="bf-member-listbox"
+                aria-activedescendant={
+                  memberDropOpen && memberResults[memberHighlight]
+                    ? `bf-member-opt-${memberResults[memberHighlight].id}`
+                    : undefined
+                }
+                aria-label="Search registered members by name"
+                value={memberQuery}
+                onChange={(e) => {
+                  setMemberQuery(e.target.value);
+                  setMemberDropOpen(true);
+                  setMemberHighlight(0);
+                }}
+                onFocus={() => {
+                  if (memberQuery.trim()) setMemberDropOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (!memberDropOpen) return;
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setMemberHighlight((i) => Math.min(memberResults.length - 1, i + 1));
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMemberHighlight((i) => Math.max(0, i - 1));
+                  } else if (e.key === "Enter" && memberResults[memberHighlight]) {
+                    e.preventDefault();
+                    handleSelectMember(memberResults[memberHighlight]);
+                  } else if (e.key === "Escape") {
+                    setMemberDropOpen(false);
+                  }
+                }}
+                placeholder="Type first or last name to search…"
+              />
+              {selectedMember && (
+                <button
+                  type="button"
+                  onClick={handleClearMember}
+                  aria-label="Clear selected member"
+                  className="bf-search-clear"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {memberDropOpen && debouncedMemberQ.length > 0 && (
+              <div id="bf-member-listbox" className="bf-dropdown" role="listbox" aria-label="Member search results">
+                {memberLoading ? (
+                  <div className="bf-dropdown-loading">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Searching members…</span>
+                  </div>
+                ) : memberResults.length === 0 ? (
+                  <div className="bf-dropdown-empty">
+                    <User className="h-5 w-5" aria-hidden="true" />
+                    <span>No members found matching that name</span>
+                  </div>
+                ) : (
+                  memberResults.map((m, idx) => (
+                    <button
+                      key={m.id}
+                      id={`bf-member-opt-${m.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={idx === memberHighlight}
+                      className={`bf-dropdown-item ${idx === memberHighlight ? "highlighted" : ""}`}
+                      onClick={() => handleSelectMember(m)}
+                    >
+                      <div className="bf-dropdown-item-main">
+                        <div className="bf-dropdown-item-name">{m.fullname}</div>
+                        <div className="bf-dropdown-item-meta">
+                          {m.library_card_number
+                            ? `Card ${m.library_card_number}`
+                            : `Member ID #${m.id}`}
+                          <span className={`bf-status-dot ${m.is_active === false ? "inactive" : "active"}`} />
+                          {m.is_active === false ? "Inactive" : "Active"}
+                        </div>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+
+            {selectedMember && (
+              <div className={`bf-member-selected ${memberBlockedReason ? "blocked" : ""}`}>
+                <div className="bf-member-selected-info">
+                  <div className="bf-member-selected-name">
+                    <UserCheck className="h-4 w-4" aria-hidden="true" />
+                    <strong>{selectedMember.fullname}</strong>
+                  </div>
+                  <div className="bf-member-selected-details">
+                    <span>Active borrowed: <strong>{memberBorrowedCount} / {CIRCULATION_POLICY.MAX_ACTIVE_BORROWS}</strong></span>
+                    {memberUnpaidFine > 0 && (
+                      <span className="bf-fine-warning">
+                        <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                        Unpaid fines: {formatPhp(memberUnpaidFine)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {memberBlockedReason && (
+                  <div className="bf-member-blocked">
+                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                    <span>{memberBlockedReason}</span>
+                  </div>
+                )}
+                <button type="button" className="bf-clear-btn" onClick={handleClearMember}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Printable Receipt Success State */}
         {receipt && (
           <div
-            className="circ-sc g circ-print-receipt"
+            className="bf-receipt no-print"
             role="status"
             aria-live="polite"
-            style={{ borderColor: "rgba(72, 199, 142, 0.45)" }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div className="bf-receipt-header">
+              <div className="bf-receipt-title">
                 <CheckCircle2 className="h-5 w-5" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: "0.96rem" }}>
+                  <div style={{ fontWeight: 700, fontSize: "1rem" }}>
                     {receipt.category === "member" ? "Member" : "Borrower"} Registered — Card #{receipt.cardId}
                   </div>
-                  <div style={{ fontSize: "0.76rem", color: "var(--circ-tl)" }}>
+                  <div style={{ fontSize: "0.85rem", color: "var(--circ-tl)" }}>
                     Iloilo City Public Library · Borrowing Slip
                   </div>
                 </div>
               </div>
-              <div className="no-print" style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="circ-btn" onClick={() => window.print()}>
+              <div className="bf-receipt-actions">
+                <button type="button" className="bf-btn bf-btn-secondary" onClick={() => window.print()}>
                   <Printer className="h-4 w-4" aria-hidden="true" /> Print Receipt
                 </button>
-                <button type="button" className="circ-btn green" onClick={handleReset}>
+                <button type="button" className="bf-btn bf-btn-primary" onClick={handleReset}>
                   New Registration
                 </button>
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, fontSize: "0.82rem", marginBottom: 12 }}>
-              <div><strong>Cardholder:</strong> {receipt.fullname}</div>
-              <div><strong>Date Issued:</strong> {receipt.dateIssued}</div>
-              <div><strong>Due Date (Server):</strong> {receipt.dateReturn}</div>
-              <div><strong>Card Type:</strong> {receipt.cardType}</div>
-              <div><strong>Valid Until:</strong> {receipt.validUntil}</div>
-              <div>
-                <strong>Total Books:</strong>{" "}
-                {receipt.books.reduce((s, b) => s + b.quantity, 0)}
-              </div>
+            <div className="bf-receipt-grid">
+              <div className="bf-receipt-field"><strong>Cardholder:</strong> {receipt.fullname}</div>
+              <div className="bf-receipt-field"><strong>Date Issued:</strong> {receipt.dateIssued}</div>
+              <div className="bf-receipt-field"><strong>Due Date (Server):</strong> {receipt.dateReturn}</div>
+              <div className="bf-receipt-field"><strong>Card Type:</strong> {receipt.cardType}</div>
+              <div className="bf-receipt-field"><strong>Valid Until:</strong> {receipt.validUntil}</div>
+              <div className="bf-receipt-field"><strong>Total Books:</strong> {receipt.books.reduce((s, b) => s + b.quantity, 0)}</div>
             </div>
 
-            <div style={{ borderTop: "1px solid var(--circ-border)", paddingTop: 10 }}>
-              <div style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", color: "var(--circ-muted)", marginBottom: 6 }}>
+            <div className="bf-receipt-books">
+              <div className="bf-receipt-section-title">
+                <BookMarked className="h-4 w-4" aria-hidden="true" />
                 Borrowed Items
               </div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.82rem", display: "flex", flexDirection: "column", gap: 4 }}>
+              <ul>
                 {receipt.books.map((item, idx) => (
                   <li key={`${item.bookId}-${item.accessionNumber ?? idx}`}>
                     <strong>#{item.bookId} · {item.title}</strong> ({item.author}) — ×{item.quantity}
-                    {item.accessionNumber ? ` · Copy ${item.accessionNumber}` : ""}
+                    {item.accessionNumber ? ` · Copy {item.accessionNumber}` : ""}
                   </li>
                 ))}
               </ul>
@@ -761,100 +927,13 @@ export function BorrowingFormView({
           </div>
         )}
 
-        {/* Mode Tabs */}
-        <div
-          className="circ-tabs no-print"
-          role="tablist"
-          aria-label="Registration type"
-          onKeyDown={(e) => {
-            if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
-              e.preventDefault();
-              const next =
-                e.key === "Home"
-                  ? "member"
-                  : e.key === "End"
-                    ? "borrower"
-                    : tab === "member"
-                      ? "borrower"
-                      : "member";
-              handleSwitchTab(next);
-              document.getElementById(next === "member" ? "bf-tab-member" : "bf-tab-borrower")?.focus();
-            }
-          }}
-        >
-          <button
-            id="bf-tab-member"
-            type="button"
-            role="tab"
-            aria-selected={tab === "member"}
-            aria-controls="bf-form-panel"
-            tabIndex={tab === "member" ? 0 : -1}
-            className={`circ-tab-btn ${tab === "member" ? "active" : ""}`}
-            onClick={() => handleSwitchTab("member")}
-          >
-            <UserCheck className="h-4 w-4" aria-hidden="true" />
-            Member Form
-          </button>
-          <button
-            id="bf-tab-borrower"
-            type="button"
-            role="tab"
-            aria-selected={tab === "borrower"}
-            aria-controls="bf-form-panel"
-            tabIndex={tab === "borrower" ? 0 : -1}
-            className={`circ-tab-btn green ${tab === "borrower" ? "active" : ""}`}
-            onClick={() => handleSwitchTab("borrower")}
-          >
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Borrower Form
-          </button>
-        </div>
-
-        {/* Mode Info Strip */}
-        <div className="circ-sc no-print" style={{ padding: "14px 20px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span
-                className="circ-badge"
-                style={
-                  tab === "member"
-                    ? { background: "rgba(159, 193, 225, 0.14)", color: "var(--circ-accent)", border: "1px solid rgba(159, 193, 225, 0.28)" }
-                    : { background: "rgba(72, 199, 142, 0.14)", color: "var(--circ-accent2)", border: "1px solid rgba(72, 199, 142, 0.28)" }
-                }
-              >
-                {tab === "member" ? "Library Member" : "Walk-In Borrower"}
-              </span>
-              <span style={{ fontSize: "0.78rem", color: "var(--circ-tl)" }}>
-                {tab === "member"
-                  ? `Search a registered user to auto-fill · up to ${CIRCULATION_POLICY.MAX_ACTIVE_BORROWS} active books allowed.`
-                  : `Walk-in patron — up to ${CIRCULATION_POLICY.MAX_ACTIVE_BORROWS} books per card.`}
-              </span>
-            </div>
-            <span style={{ fontSize: "0.76rem", color: "var(--circ-tl)", fontFamily: "var(--font-mono), monospace" }}>
-              {todayLong}
-            </span>
-          </div>
-        </div>
-
         {formError && (
           <div
+            className="bf-error no-print"
             role="alert"
             aria-live="assertive"
-            style={{
-              marginBottom: 14,
-              padding: "12px 16px",
-              borderRadius: 12,
-              border: "1px solid rgba(255, 99, 99, 0.35)",
-              background: "rgba(255, 99, 99, 0.12)",
-              color: "var(--circ-danger)",
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              fontSize: "0.84rem",
-              fontWeight: 600,
-            }}
           >
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <span>{formError}</span>
           </div>
         )}
@@ -866,159 +945,56 @@ export function BorrowingFormView({
           onSubmit={handleOpenConfirm}
           className="no-print"
         >
-          <div className="circ-form-cols">
+          <div className="bf-form-layout">
             {/* LEFT COLUMN */}
-            <div>
-              {tab === "member" && (
-                <div className="circ-sc">
-                  <div className="circ-sh">
-                    <div className="circ-shi si-b">
-                      <Search className="h-4 w-4" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <h2>Find Member</h2>
-                      <p>Search by name to auto-fill (shows name &amp; account status only)</p>
-                    </div>
+            <aside className="bf-sidebar" aria-label="Member & Personal Information">
+              {tab === "member" && selectedMember && (
+                <div className="bf-sidebar-card bf-member-summary">
+                  <div className="bf-sidebar-card-header">
+                    <UserCheck className="h-4 w-4" aria-hidden="true" />
+                    <h3>Member Selected</h3>
                   </div>
-
-                  <div className="circ-combo" ref={memberComboRef}>
-                    <div className="circ-search-bar">
-                      <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
-                      <input
-                        type="text"
-                        role="combobox"
-                        aria-expanded={memberDropOpen && debouncedMemberQ.length > 0}
-                        aria-autocomplete="list"
-                        aria-controls="bf-member-listbox"
-                        aria-activedescendant={
-                          memberDropOpen && memberResults[memberHighlight]
-                            ? `bf-member-opt-${memberResults[memberHighlight].id}`
-                            : undefined
-                        }
-                        aria-label="Search registered members by name"
-                        value={memberQuery}
-                        onChange={(e) => {
-                          setMemberQuery(e.target.value);
-                          setMemberDropOpen(true);
-                          setMemberHighlight(0);
-                        }}
-                        onFocus={() => {
-                          if (memberQuery.trim()) setMemberDropOpen(true);
-                        }}
-                        onKeyDown={(e) => {
-                          if (!memberDropOpen) return;
-                          if (e.key === "ArrowDown") {
-                            e.preventDefault();
-                            setMemberHighlight((i) => Math.min(memberResults.length - 1, i + 1));
-                          } else if (e.key === "ArrowUp") {
-                            e.preventDefault();
-                            setMemberHighlight((i) => Math.max(0, i - 1));
-                          } else if (e.key === "Enter" && memberResults[memberHighlight]) {
-                            e.preventDefault();
-                            handleSelectMember(memberResults[memberHighlight]);
-                          } else if (e.key === "Escape") {
-                            e.preventDefault();
-                            setMemberDropOpen(false);
-                          }
-                        }}
-                        placeholder="Type first or last name…"
-                      />
-                      {selectedMember && (
-                        <button
-                          type="button"
-                          onClick={handleClearMember}
-                          aria-label="Clear selected member"
-                          style={{ background: "none", border: "none", color: "var(--circ-muted)", cursor: "pointer" }}
-                        >
-                          <X className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                  <div className="bf-member-summary-content">
+                    <div className="bf-member-avatar">
+                      {selectedMember.library_card_number ? (
+                        <span>{selectedMember.library_card_number}</span>
+                      ) : (
+                        <User className="h-5 w-5" aria-hidden="true" />
                       )}
                     </div>
-
-                    {memberDropOpen && debouncedMemberQ.length > 0 && (
-                      <div id="bf-member-listbox" className="circ-drop" role="listbox" aria-label="Member search results">
-                        {memberLoading ? (
-                          <div style={{ padding: 14, textAlign: "center", fontSize: "0.82rem", color: "var(--circ-accent)" }}>
-                            Searching members…
-                          </div>
-                        ) : memberResults.length === 0 ? (
-                          <div style={{ padding: 16, textAlign: "center", fontSize: "0.82rem", color: "var(--circ-muted)" }}>
-                            No members found matching that name
-                          </div>
-                        ) : (
-                          memberResults.map((m, idx) => (
-                            <button
-                              key={m.id}
-                              id={`bf-member-opt-${m.id}`}
-                              type="button"
-                              role="option"
-                              aria-selected={idx === memberHighlight}
-                              className={`circ-drop-item ${idx === memberHighlight ? "highlighted" : ""}`}
-                              onClick={() => handleSelectMember(m)}
-                            >
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontWeight: 600, fontSize: "0.86rem" }}>{m.fullname}</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--circ-tl)" }}>
-                                  {m.library_card_number
-                                    ? `Card ${m.library_card_number}`
-                                    : `Member ID #${m.id}`}{" "}
-                                  · {m.is_active === false ? "Inactive" : "Active"}
-                                </div>
-                              </div>
-                            </button>
-                          ))
+                    <div className="bf-member-summary-text">
+                      <div className="bf-member-summary-name">{selectedMember.fullname}</div>
+                      <div className="bf-member-summary-meta">
+                        <span>{memberBorrowedCount} / {CIRCULATION_POLICY.MAX_ACTIVE_BORROWS} books</span>
+                        {memberUnpaidFine > 0 && (
+                          <span className="bf-fine-badge">
+                            <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                            {formatPhp(memberUnpaidFine)}
+                          </span>
                         )}
+                        <span className={`bf-status-badge ${memberBlockedReason ? "blocked" : "active"}`}>
+                          {memberBlockedReason ? "Blocked" : "Active"}
+                        </span>
                       </div>
-                    )}
+                    </div>
                   </div>
-
-                  {selectedMember && (
-                    <div
-                      style={{
-                        marginTop: 10,
-                        padding: "10px 13px",
-                        borderRadius: 10,
-                        background: memberBlockedReason
-                          ? "rgba(255, 99, 99, 0.12)"
-                          : "rgba(72, 199, 142, 0.1)",
-                        border: `1px solid ${memberBlockedReason ? "rgba(255, 99, 99, 0.3)" : "rgba(72, 199, 142, 0.25)"}`,
-                        fontSize: "0.8rem",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 4,
-                      }}
-                    >
-                      <div>
-                        <strong>{selectedMember.fullname}</strong> · Active borrowed books:{" "}
-                        <strong>
-                          {memberBorrowedCount} / {CIRCULATION_POLICY.MAX_ACTIVE_BORROWS}
-                        </strong>
-                        {memberUnpaidFine > 0 ? ` · Unpaid fines: ${formatPhp(memberUnpaidFine)}` : ""}
-                      </div>
-                      {memberBlockedReason && (
-                        <div style={{ color: "var(--circ-danger)", fontWeight: 600 }}>
-                          {memberBlockedReason}
-                        </div>
-                      )}
+                  {memberBlockedReason && (
+                    <div className="bf-member-blocked-inline">
+                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                      <span>{memberBlockedReason}</span>
                     </div>
                   )}
                 </div>
               )}
 
-              <div className="circ-sc g">
-                <div className="circ-sh">
-                  <div className="circ-shi si-g">
-                    <UserCheck className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2>Personal Info</h2>
-                    <p>{tab === "member" ? "Auto-filled from selected member" : "Enter borrower details manually"}</p>
-                  </div>
+              <div className="bf-sidebar-card">
+                <div className="bf-sidebar-card-header">
+                  <User className="h-4 w-4" aria-hidden="true" />
+                  <h3>Personal Information</h3>
                 </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <div className="circ-fg">
-                    <label htmlFor="cf-fn">First Name *</label>
+                <div className="bf-sidebar-card-body">
+                  <div className="bf-field-group">
+                    <label htmlFor="cf-fn" className="bf-label">First Name <span className="bf-required">*</span></label>
                     <input
                       id="cf-fn"
                       type="text"
@@ -1027,10 +1003,11 @@ export function BorrowingFormView({
                       onChange={(e) => setFirstname(e.target.value)}
                       placeholder="First name"
                       required
+                      className="bf-input"
                     />
                   </div>
-                  <div className="circ-fg">
-                    <label htmlFor="cf-ln">Last Name *</label>
+                  <div className="bf-field-group">
+                    <label htmlFor="cf-ln" className="bf-label">Last Name <span className="bf-required">*</span></label>
                     <input
                       id="cf-ln"
                       type="text"
@@ -1039,80 +1016,64 @@ export function BorrowingFormView({
                       onChange={(e) => setLastname(e.target.value)}
                       placeholder="Last name"
                       required
+                      className="bf-input"
                     />
                   </div>
+                  {!(isLibrarian && tab === "member") && (
+                    <>
+                      <div className="bf-field-group">
+                        <label htmlFor="cf-phone" className="bf-label">Phone Number</label>
+                        <input
+                          id="cf-phone"
+                          type="text"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="e.g. 0912-345-6789"
+                          className="bf-input"
+                        />
+                      </div>
+                      <div className="bf-field-group">
+                        <label htmlFor="cf-addr" className="bf-label">Address</label>
+                        <input
+                          id="cf-addr"
+                          type="text"
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          placeholder="Home or office address"
+                          className="bf-input"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
-
-                {!(isLibrarian && tab === "member") && (
-                  <>
-                    <div className="circ-fg">
-                      <label htmlFor="cf-phone">Phone Number</label>
-                      <input
-                        id="cf-phone"
-                        type="text"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="e.g. 0912-345-6789"
-                      />
-                    </div>
-
-                    <div className="circ-fg" style={{ marginBottom: 0 }}>
-                      <label htmlFor="cf-addr">Address</label>
-                      <input
-                        id="cf-addr"
-                        type="text"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Home or office address"
-                      />
-                    </div>
-                  </>
-                )}
               </div>
 
-              {/* 1x1 Card Photo Upload */}
-              <div className="circ-sc">
-                <div className="circ-sh">
-                  <div className="circ-shi si-b">
-                    <ImageIcon className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2>1×1 Card Photo</h2>
-                    <p>Optional portrait photo (JPEG, PNG, or WebP · max 2 MB)</p>
-                  </div>
+              <div className="bf-sidebar-card">
+                <div className="bf-sidebar-card-header">
+                  <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                  <h3>1×1 Card Photo</h3>
                 </div>
+                <div className="bf-sidebar-card-body">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    aria-label="Upload 1x1 library card photo"
+                    style={{ display: "none" }}
+                  />
 
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handlePhotoChange}
-                  aria-label="Upload 1x1 library card photo"
-                  style={{ display: "none" }}
-                />
-
-                {photoPreviewUrl ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                    <img
-                      src={photoPreviewUrl}
-                      alt="1x1 Library card preview"
-                      style={{
-                        width: 72,
-                        height: 72,
-                        objectFit: "cover",
-                        borderRadius: 10,
-                        border: "1px solid var(--circ-border)",
-                      }}
-                    />
-                    <div style={{ flex: 1, minWidth: 160 }}>
-                      <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--circ-accent2)" }}>
-                        Photo attached
-                      </div>
-                      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                  {photoPreviewUrl ? (
+                    <div className="bf-photo-preview">
+                      <img
+                        src={photoPreviewUrl}
+                        alt="1x1 Library card preview"
+                        className="bf-photo-img"
+                      />
+                      <div className="bf-photo-actions">
                         <button
                           type="button"
-                          className="circ-btn"
-                          style={{ minHeight: 34, fontSize: "0.76rem" }}
+                          className="bf-btn bf-btn-secondary bf-btn-sm"
                           disabled={photoUploading || submitting}
                           onClick={() => photoInputRef.current?.click()}
                         >
@@ -1120,8 +1081,7 @@ export function BorrowingFormView({
                         </button>
                         <button
                           type="button"
-                          className="circ-btn danger"
-                          style={{ minHeight: 34, fontSize: "0.76rem" }}
+                          className="bf-btn bf-btn-danger bf-btn-sm"
                           disabled={photoUploading || submitting}
                           onClick={handleClearPhoto}
                         >
@@ -1129,60 +1089,46 @@ export function BorrowingFormView({
                         </button>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={photoUploading || submitting}
-                    onClick={() => photoInputRef.current?.click()}
-                    className="circ-disabled-box"
-                    style={{
-                      width: "100%",
-                      cursor: photoUploading ? "wait" : "pointer",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    {photoUploading ? (
-                      <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Upload className="h-5 w-5 opacity-75" aria-hidden="true" />
-                    )}
-                    <span style={{ fontWeight: 600, fontSize: "0.82rem" }}>
-                      {photoUploading ? "Uploading photo…" : "Click to upload 1×1 ID photo"}
-                    </span>
-                    <span style={{ fontSize: "0.72rem", opacity: 0.75 }}>
-                      JPEG, PNG, or WebP · Max 2 MB
-                    </span>
-                  </button>
-                )}
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={photoUploading || submitting}
+                      onClick={() => photoInputRef.current?.click()}
+                      className="bf-photo-upload"
+                    >
+                      {photoUploading ? (
+                        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Upload className="h-5 w-5" aria-hidden="true" />
+                      )}
+                      <span>{photoUploading ? "Uploading photo…" : "Click to upload 1×1 ID photo"}</span>
+                      <span className="bf-photo-hint">JPEG, PNG, or WebP · Max 2 MB</span>
+                    </button>
+                  )}
 
-                {photoError && (
-                  <div role="alert" style={{ marginTop: 8, fontSize: "0.78rem", color: "var(--circ-danger)", fontWeight: 600 }}>
-                    {photoError}
-                  </div>
-                )}
+                  {photoError && (
+                    <div className="bf-photo-error" role="alert">
+                      {photoError}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            </aside>
 
             {/* RIGHT COLUMN */}
-            <div>
-              {/* Multi-Book Picker */}
-              <div className="circ-sc g">
-                <div className="circ-sh">
-                  <div className="circ-shi si-g">
-                    <BookOpen className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2>Books Borrowed</h2>
-                    <p>Search by Book ID (#), title, author, ISBN, or scan accession/barcode (⌘K)</p>
-                  </div>
+            <main className="bf-main" role="main">
+              {/* Books Section */}
+              <section className="bf-section" aria-labelledby="books-heading">
+                <div className="bf-section-header">
+                  <h2 id="books-heading" className="bf-section-title">
+                    <BookOpen className="h-5 w-5" aria-hidden="true" />
+                    Books Borrowed
+                  </h2>
+                  <p className="bf-section-desc">Search by Book ID (#), title, author, ISBN, or scan accession/barcode (<kbd>⌘K</kbd>)</p>
                 </div>
 
-                <div className="circ-combo" ref={bookComboRef}>
-                  <div className="circ-search-bar green">
+                <div className="bf-book-search" ref={bookComboRef}>
+                  <div className="bf-search-input-wrapper bf-book-search-wrapper">
                     <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
                     <input
                       ref={bookInputRef}
@@ -1210,7 +1156,6 @@ export function BorrowingFormView({
                         if (e.key === "Enter") {
                           e.preventDefault();
                           const rawQ = bookQuery.trim().toLowerCase();
-                          // Exact accession match selects the specific copy_id
                           for (const b of allBooks) {
                             const matchedCopy = (b.copies ?? []).find(
                               (cp) =>
@@ -1222,7 +1167,6 @@ export function BorrowingFormView({
                               return;
                             }
                           }
-                          // Exact catalog_code or canonical Book ID match
                           const cleanIdQ = rawQ.replace(/^#/, "");
                           const exactBook = allBooks.find(
                             (b) =>
@@ -1234,7 +1178,6 @@ export function BorrowingFormView({
                             handleAddBook(exactBook);
                             return;
                           }
-                          // ISBN lookup only auto-adds when uniquely resolving to a single title
                           const cleanIsbnQ = rawQ.replace(/[-\s]/g, "");
                           if (cleanIsbnQ.length >= 10) {
                             const isbnMatchesList = allBooks.filter((b) => {
@@ -1269,263 +1212,244 @@ export function BorrowingFormView({
                           e.preventDefault();
                           setBookHighlight((i) => Math.max(0, i - 1));
                         } else if (e.key === "Escape") {
-                          e.preventDefault();
                           setBookDropOpen(false);
                         }
                       }}
-                      placeholder="Search Book ID (#), title, author, ISBN, or accession… (⌘K)"
+                      placeholder="Search Book ID (#), title, author, ISBN, or accession… (<kbd>⌘K</kbd>)"
+                      className="bf-input bf-search-input"
                     />
-                    <span
-                      className="circ-badge"
-                      style={{
-                        background: limitExceeded
-                          ? "rgba(255, 99, 99, 0.14)"
-                          : "rgba(72, 199, 142, 0.14)",
-                        color: limitExceeded ? "var(--circ-danger)" : "var(--circ-accent2)",
-                        border: `1px solid ${limitExceeded ? "rgba(255, 99, 99, 0.3)" : "rgba(72, 199, 142, 0.28)"}`,
-                      }}
-                    >
-                      {selectedTotalQty} / {maxAddable} books
+                    <span className={`bf-search-count ${limitExceeded ? "warning" : ""}`}>
+                      {selectedTotalQty} / {maxAddable}
                     </span>
                   </div>
 
                   {bookDropOpen && debouncedBookQ.length > 0 && (
-                    <div id="bf-book-listbox" className="circ-drop" role="listbox" aria-label="Book search results">
-                      {booksLoading && filteredBooks.length === 0 ? (
-                        <div style={{ padding: 14, textAlign: "center", fontSize: "0.82rem", color: "var(--circ-accent)" }}>
-                          Searching books…
+                    <div id="bf-book-listbox" className="bf-dropdown bf-book-dropdown" role="listbox" aria-label="Book search results">
+                      {booksLoading ? (
+                        <div className="bf-dropdown-loading">
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          <span>Searching books…</span>
                         </div>
                       ) : filteredBooks.length === 0 ? (
-                        <div style={{ padding: 16, textAlign: "center", fontSize: "0.82rem", color: "var(--circ-muted)" }}>
-                          No books match your search
+                        <div className="bf-dropdown-empty">
+                          <BookOpen className="h-5 w-5" aria-hidden="true" />
+                          <span>No books match your search</span>
                         </div>
                       ) : (
                         filteredBooks.map((b, idx) => {
                           const avail = getAvailableCopyCount(b);
-                          const alreadyChosen = getSelectedQtyForBook(b.id);
-                          const remaining = Math.max(0, avail - alreadyChosen);
-                          const outOfStock = remaining <= 0;
-                          const availableCopies = (b.copies ?? []).filter(
-                            (cp) =>
-                              isBorrowableCopy(cp) &&
-                              !selectedBooks.some((e) => e.copy_id === Number(cp.id))
-                          );
+                          const outOfStock = avail <= 0;
+                          const sampleAccessions = (b.copies ?? [])
+                            .filter((cp) => String(cp.circulation_status ?? "Available") === "Available" && cp.accession_number)
+                            .slice(0, 2)
+                            .map((cp) => cp.accession_number)
+                            .join(", ");
                           return (
-                            <div
+                            <button
                               key={b.id}
-                              id={`bf-book-opt-${b.id}`}
+                              type="button"
                               role="option"
                               aria-selected={idx === bookHighlight}
-                              aria-disabled={outOfStock}
-                              className={`circ-drop-item ${idx === bookHighlight ? "highlighted" : ""}`}
-                              style={{ flexDirection: "column", alignItems: "stretch", gap: 6, cursor: outOfStock ? "not-allowed" : "pointer" }}
-                              onClick={() => {
-                                if (!outOfStock) handleAddBook(b);
-                              }}
+                              disabled={outOfStock}
+                              className={`bf-dropdown-item bf-book-dropdown-item ${idx === bookHighlight ? "highlighted" : ""} ${outOfStock ? "out-of-stock" : ""}`}
+                              onClick={() => handleAddBook(b)}
                             >
-                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{b.title}</div>
-                                  <div style={{ fontSize: "0.72rem", color: "var(--circ-tl)" }}>
-                                    Book ID #{b.id} · {b.author}
-                                    {b.isbn ? ` · ISBN: ${b.isbn}` : ""}
-                                  </div>
+                              <div className="bf-book-dropdown-info">
+                                <div className="bf-book-dropdown-title">{b.title}</div>
+                                <div className="bf-book-dropdown-meta">
+                                  Book ID #{b.id} · {b.author}
+                                  {b.isbn ? ` · ISBN: ${b.isbn}` : ""}
+                                  {sampleAccessions ? ` · Copy: ${sampleAccessions}` : ""}
                                 </div>
-                                <span
-                                  className="circ-badge"
-                                  style={
-                                    outOfStock
-                                      ? { background: "rgba(255, 99, 99, 0.14)", color: "var(--circ-danger)" }
-                                      : { background: "rgba(72, 199, 142, 0.14)", color: "var(--circ-accent2)" }
-                                  }
-                                >
-                                  {outOfStock ? "Unavailable" : `${remaining} available`}
-                                </span>
                               </div>
-                              {availableCopies.length > 0 && (
-                                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                                  {availableCopies.slice(0, 4).map((cp, ci) => (
-                                    <button
-                                      key={cp.id ?? ci}
-                                      type="button"
-                                      aria-label={`Select ${cp.accession_number || `Copy #${cp.copy_number ?? ci + 1}`} of ${b.title}`}
-                                      onClick={(ev) => {
-                                        ev.stopPropagation();
-                                        handleAddBook(b, cp);
-                                      }}
-                                      style={{
-                                        fontSize: "0.7rem",
-                                        padding: "2px 8px",
-                                        borderRadius: 6,
-                                        border: "1px solid rgba(72, 199, 142, 0.35)",
-                                        background: "rgba(72, 199, 142, 0.1)",
-                                        color: "var(--circ-accent2)",
-                                        cursor: "pointer",
-                                      }}
-                                    >
-                                      + {cp.accession_number || `Copy #${cp.copy_number ?? ci + 1}`}
-                                      {cp.condition && cp.condition !== "Good" ? ` (${cp.condition})` : ""}
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                              <span className={`bf-book-dropdown-status ${outOfStock ? "out" : "in"}`}>
+                                {outOfStock ? "Out of stock" : `${avail} available`}
+                              </span>
+                            </button>
                           );
                         })
                       )}
                     </div>
                   )}
-                </div>
 
-                {selectedBooks.length > 0 ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-                    {selectedBooks.map((entry) => {
-                      const avail = getAvailableCopyCount(entry.book);
-                      const totalForBook = getSelectedQtyForBook(entry.book.id);
-                      const exceeds = totalForBook > avail;
-                      return (
-                        <div key={entry.key} className={`circ-book-chip ${exceeds ? "warn" : ""}`}>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>
-                              {entry.book.title}
-                              {entry.accession_number ? (
-                                <span style={{ marginLeft: 8, fontSize: "0.72rem", color: "var(--circ-accent)" }}>
-                                  [{entry.accession_number}]
-                                </span>
-                              ) : null}
-                            </div>
-                            <div style={{ fontSize: "0.74rem", color: "var(--circ-tl)" }}>
+                {selectedBooks.length > 0 && (
+                  <div className="bf-selected-books" aria-live="polite">
+                    <div className="bf-selected-books-header">
+                      <h3 className="bf-selected-books-title">
+                        <BookMarked className="h-4 w-4" aria-hidden="true" />
+                        Selected Books ({selectedBooks.length})
+                      </h3>
+                      <span className="bf-selected-books-count">{selectedTotalQty} / {maxAddable} books</span>
+                    </div>
+                    <div className="bf-selected-books-list">
+                      {selectedBooks.map((entry, idx) => (
+                        <div key={entry.key} className="bf-selected-book-row">
+                          <div className="bf-selected-book-info">
+                            <div className="bf-selected-book-title">{entry.book.title}</div>
+                            <div className="bf-selected-book-meta">
                               Book ID #{entry.book.id} · by {entry.book.author}
                               {entry.book.isbn ? ` · ISBN: ${entry.book.isbn}` : ""}
-                            </div>
-                            <div style={{ fontSize: "0.72rem", marginTop: 3, color: exceeds ? "var(--circ-danger)" : "var(--circ-accent2)", fontWeight: 600 }}>
-                              {exceeds
-                                ? `Exceeds stock (${avail} Good/Fair available)`
-                                : entry.copy_id
-                                  ? `Specific Copy #${entry.copy_id} locked`
-                                  : `${avail} Good/Fair available`}
+                              {entry.accession_number ? ` · Copy: ${entry.accession_number}` : ""}
                             </div>
                           </div>
-
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <label htmlFor={`cf-qty-${entry.key}`} style={{ fontSize: "0.7rem", fontWeight: 700 }}>
-                              Qty
-                            </label>
-                            <input
-                              id={`cf-qty-${entry.key}`}
-                              type="number"
-                              min={1}
-                              max={entry.copy_id ? 1 : Math.max(1, avail)}
-                              readOnly={entry.copy_id !== null}
-                              value={entry.quantity}
-                              onChange={(e) => handleUpdateEntryQty(entry.key, Number(e.target.value))}
-                              style={{
-                                width: 56,
-                                minHeight: 38,
-                                textAlign: "center",
-                                borderRadius: 8,
-                                border: "1px solid var(--circ-border)",
-                                background: "var(--circ-input-bg)",
-                                color: "var(--circ-text)",
-                                fontWeight: 700,
-                              }}
-                            />
+                          <div className="bf-selected-book-controls">
+                            <div className="bf-qty-control">
+                              <label htmlFor={`qty-${entry.key}`} className="bf-qty-label">Qty</label>
+                              <input
+                                id={`qty-${entry.key}`}
+                                type="number"
+                                min={1}
+                                max={Math.max(1, entry.copy_id ? 1 : getAvailableCopyCount(entry.book))}
+                                value={entry.quantity}
+                                onChange={(e) => handleUpdateEntryQty(entry.key, Number(e.target.value) || 1)}
+                                className="bf-qty-input"
+                              />
+                            </div>
                             <button
                               type="button"
-                              className="circ-icon-btn del"
+                              className="bf-btn bf-btn-icon bf-btn-danger"
                               aria-label={`Remove ${entry.book.title}`}
                               onClick={() => handleRemoveEntry(entry.key)}
+                              disabled={submitting}
                             >
                               <X className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
+                    {limitExceeded && (
+                      <div className="bf-limit-warning">
+                        <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                        <span>Borrow limit exceeded: maximum {CIRCULATION_POLICY.MAX_ACTIVE_BORROWS} active borrowed books allowed.</span>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div
-                    style={{
-                      marginTop: 12,
-                      padding: "14px 16px",
-                      borderRadius: 12,
-                      border: "2px dashed rgba(72, 199, 142, 0.2)",
-                      fontSize: "0.8rem",
-                      color: "var(--circ-muted)",
-                    }}
-                  >
-                    No books selected yet — search above to add up to {maxAddable} book
-                    {maxAddable === 1 ? "" : "s"}
+                )}
+
+                {selectedBooks.length === 0 && (
+                  <div className="bf-empty-state">
+                    <BookOpen className="h-10 w-10" aria-hidden="true" />
+                    <h3>No books selected</h3>
+                    <p>Search above to add books to borrow</p>
                   </div>
                 )}
               </div>
+            </section>
 
-              {/* Card & Server-Owned Dates */}
-              <div className="circ-sc o">
-                <div className="circ-sh">
-                  <div className="circ-shi si-o">
-                    <Calendar className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2>Card &amp; Dates</h2>
-                    <p>Server-owned issue &amp; due dates (Asia/Manila)</p>
-                  </div>
+              {/* Card & Dates Section */}
+              <section className="bf-section" aria-labelledby="card-heading">
+                <div className="bf-section-header">
+                  <h2 id="card-heading" className="bf-section-title">
+                    <Calendar className="h-5 w-5" aria-hidden="true" />
+                    Card & Dates
+                  </h2>
+                  <p className="bf-section-desc">Issuance, due date, card type, and validity period (Asia/Manila timezone)</p>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <div className="circ-fg">
-                    <label htmlFor="cf-issued">Date Issued (Server)</label>
-                    <input id="cf-issued" type="date" value={effectiveIssueISO} readOnly />
+                <div className="bf-card-dates-grid">
+                  <div className="bf-field-group bf-field-wide">
+                    <label htmlFor="cf-issued" className="bf-label">Date Issued <span className="bf-required">*</span></label>
+                    <input
+                      id="cf-issued"
+                      type="date"
+                      value={effectiveIssueISO}
+                      readOnly
+                      required
+                      className="bf-input"
+                    />
+                    {isAdmin && adminBackdate && (
+                      <div className="bf-field-hint">
+                        <Settings className="h-3 w-3" aria-hidden="true" />
+                        Admin backdating enabled
+                      </div>
+                    )}
                   </div>
-                  <div className="circ-fg">
-                    <label htmlFor="cf-due-ro">Due Date ({CIRCULATION_POLICY.DEFAULT_LOAN_DAYS} days)</label>
-                    <input id="cf-due-ro" type="date" value={expectedDueISO} readOnly />
+
+                  <div className="bf-field-group bf-field-wide">
+                    <label htmlFor="cf-due" className="bf-label">Due Date (Server Calculated) <span className="bf-required">*</span></label>
+                    <input
+                      id="cf-due"
+                      type="date"
+                      value={expectedDueISO}
+                      readOnly
+                      required
+                      className="bf-input"
+                    />
+                    <div className="bf-field-hint">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      Auto-calculated: {CIRCULATION_POLICY.DEFAULT_LOAN_DAYS} days from issuance
+                    </div>
+                  </div>
+
+                  <div className="bf-field-group">
+                    <label htmlFor="cf-ctype" className="bf-label">Card Type <span className="bf-required">*</span></label>
+                    <select
+                      id="cf-ctype"
+                      value={cardType}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCardType(val);
+                        setValidUntil(computeAutoValidUntil(val));
+                      }}
+                      required
+                      className="bf-input bf-select"
+                    >
+                      <option value="">— Select Card Type —</option>
+                      <option value="city_govt">Iloilo City Government (LGU)</option>
+                      <option value="regular">Regular / Student / Others</option>
+                    </select>
+                  </div>
+
+                  <div className="bf-field-group">
+                    <label htmlFor="cf-valid" className="bf-label">Valid Until</label>
+                    <input
+                      id="cf-valid"
+                      type="text"
+                      value={validUntil}
+                      onChange={(e) => setValidUntil(e.target.value)}
+                      placeholder="Auto-fills on card type selection"
+                      className="bf-input"
+                    />
                   </div>
                 </div>
-                <p style={{ margin: "-4px 0 12px", fontSize: "0.74rem", color: "var(--circ-muted)" }}>
-                  Due date is assigned automatically by the server ({CIRCULATION_POLICY.DEFAULT_LOAN_DAYS}-day loan, {CIRCULATION_POLICY.MAX_LOAN_DAYS}-day max).
-                </p>
 
                 {isAdmin && (
-                  <div
-                    style={{
-                      marginBottom: 14,
-                      padding: "10px 12px",
-                      borderRadius: 10,
-                      border: "1px solid var(--circ-border)",
-                      background: "rgba(255, 152, 0, 0.06)",
-                    }}
-                  >
-                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}>
+                  <div className="bf-admin-backdate">
+                    <label className="bf-checkbox-label">
                       <input
                         type="checkbox"
                         checked={adminBackdate}
                         onChange={(e) => setAdminBackdate(e.target.checked)}
+                        className="bf-checkbox"
                       />
-                      Admin Backdate Issue Date (requires audit reason)
+                      <span>Backdate issuance (Admin only)</span>
                     </label>
                     {adminBackdate && (
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, marginTop: 10 }}>
-                        <div className="circ-fg" style={{ marginBottom: 0 }}>
-                          <label htmlFor="cf-bd-date">Backdated Issue Date *</label>
+                      <div className="bf-backdate-fields">
+                        <div className="bf-field-group">
+                          <label htmlFor="cf-backdate" className="bf-label">Issue Date <span className="bf-required">*</span></label>
                           <input
-                            id="cf-bd-date"
+                            id="cf-backdate"
                             type="date"
-                            max={todayISO}
                             value={backdateIssued}
+                            max={todayISO}
                             onChange={(e) => setBackdateIssued(e.target.value)}
                             required
+                            className="bf-input"
                           />
                         </div>
-                        <div className="circ-fg" style={{ marginBottom: 0 }}>
-                          <label htmlFor="cf-bd-reason">Backdate Reason * (min 3 chars)</label>
-                          <input
-                            id="cf-bd-reason"
-                            type="text"
+                        <div className="bf-field-group">
+                          <label htmlFor="cf-reason" className="bf-label">Reason <span className="bf-required">*</span></label>
+                          <textarea
+                            id="cf-reason"
                             value={backdateReason}
                             onChange={(e) => setBackdateReason(e.target.value)}
-                            placeholder="Reason for backdating…"
+                            placeholder="Reason for backdating (min 3 characters)"
+                            minLength={3}
                             required
+                            rows={2}
+                            className="bf-input bf-textarea"
                           />
                         </div>
                       </div>
@@ -1533,150 +1457,130 @@ export function BorrowingFormView({
                   </div>
                 )}
 
-                <div className="circ-fg">
-                  <label htmlFor="cf-ctype">Card Type *</label>
-                  <select
-                    id="cf-ctype"
-                    value={cardType}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCardType(val);
-                      setValidUntil(computeAutoValidUntil(val));
-                    }}
-                    required
-                  >
-                    <option value="">— Select —</option>
-                    <option value="city_govt">Iloilo City Government (LGU)</option>
-                    <option value="regular">Regular / Student / Others</option>
-                  </select>
-                </div>
-
-                <div
-                  style={{
-                    background: "rgba(159, 193, 225, 0.06)",
-                    border: "1px solid var(--circ-border)",
-                    borderRadius: 13,
-                    padding: "14px 16px",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.76rem", fontWeight: 700, color: "var(--circ-accent)", marginBottom: 8 }}>
-                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                    Validity Period
-                  </div>
-                  <div className="circ-fg" style={{ marginBottom: 8 }}>
-                    <label htmlFor="cf-valid">Valid Until</label>
-                    <input
-                      id="cf-valid"
-                      type="text"
-                      value={validUntil}
-                      onChange={(e) => setValidUntil(e.target.value)}
-                      placeholder="(auto-fills on card type)"
-                    />
-                  </div>
-                  <div style={{ fontSize: "0.74rem", color: "var(--circ-muted)", lineHeight: 1.6 }}>
-                    <strong>LGU Card:</strong> Valid until retirement or separation from service.
-                    <br />
-                    <strong>Other users:</strong> Valid for One (1) Year from issuance.
+                <div className="bf-validity-info">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  <div>
+                    <strong>Validity Period Rules</strong>
+                    <ul>
+                      <li><strong>LGU Card:</strong> Valid until retirement or separation from service</li>
+                      <li><strong>Other users:</strong> Valid for One (1) Year from issuance</li>
+                    </ul>
                   </div>
                 </div>
-              </div>
-            </div>
+              </section>
+            </main>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
-            <button type="button" className="circ-btn" onClick={handleReset} disabled={submitting}>
-              <RotateCcw className="h-4 w-4" aria-hidden="true" /> Clear
+          {/* Form Actions */}
+          <div className="bf-form-actions no-print">
+            <button type="button" className="bf-btn bf-btn-secondary" onClick={handleReset} disabled={submitting}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Clear Form
             </button>
             <button
               type="submit"
-              className={`circ-btn ${tab === "member" ? "primary" : "green"}`}
-              disabled={!canBorrow || submitting || photoUploading || Boolean(stockProblemEntry) || limitExceeded || Boolean(memberBlockedReason)}
+              className={`bf-btn bf-btn-primary ${tab === "member" ? "" : "bf-btn-success"}`}
+              disabled={!canBorrow || submitting || selectedBooks.length === 0 || limitExceeded || !!stockProblemEntry || !!memberBlockedReason || !cardType || !firstname.trim() || !lastname.trim()}
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              {tab === "member" ? "Register Member" : "Register Borrower"}
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Processing…
+                </>
+              ) : (
+                <>
+                  {tab === "member" ? "Register Member" : "Register Borrower"}
+                </>
+              )}
             </button>
           </div>
         </form>
-      </div>
 
-      {/* Confirmation Modal */}
-      {confirmOpen && selectedBooks.length > 0 && (
-        <div
-          className="circ-modal-backdrop no-print"
-          role="presentation"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !submitting) setConfirmOpen(false);
-          }}
-        >
+        {/* Confirmation Modal */}
+        {confirmOpen && selectedBooks.length > 0 && (
           <div
-            ref={confirmModalRef}
-            className="circ-modal-box sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bf-confirm-title"
-            tabIndex={-1}
+            className="bf-modal-backdrop no-print"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !submitting) setConfirmOpen(false);
+            }}
           >
-            <div className="circ-modal-hdr">
-              <h2 id="bf-confirm-title" style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                Confirm {tab === "member" ? "Member" : "Borrower"} Registration
-              </h2>
-              <button
-                type="button"
-                className="circ-icon-btn"
-                onClick={() => setConfirmOpen(false)}
-                disabled={submitting}
-                aria-label="Close confirmation"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="circ-modal-body" style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: "0.86rem" }}>
-              <div><strong>Cardholder:</strong> {firstname} {lastname}</div>
-              <div>
-                <strong>Books ({selectedTotalQty}):</strong>
-                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-                  {selectedBooks.map((entry) => (
-                    <li key={entry.key}>
-                      {entry.book.title} (Qty: {entry.quantity}
-                      {entry.accession_number ? ` · ${entry.accession_number}` : ""})
-                    </li>
-                  ))}
-                </ul>
+            <div
+              ref={confirmModalRef}
+              className="bf-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="bf-confirm-title"
+              tabIndex={-1}
+            >
+              <div className="bf-modal-header">
+                <h2 id="bf-confirm-title" style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+                  <CreditCard className="h-5 w-5" aria-hidden="true" />
+                  Confirm {tab === "member" ? "Member" : "Borrower"} Registration
+                </h2>
+                <button
+                  type="button"
+                  className="bf-modal-close"
+                  onClick={() => setConfirmOpen(false)}
+                  disabled={submitting}
+                  aria-label="Close confirmation"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-              <div><strong>Date Issued:</strong> {effectiveIssueISO}</div>
-              <div><strong>Expected Due Date:</strong> {expectedDueISO} (confirmed by server)</div>
-              <div><strong>Valid Until:</strong> {validUntil || "—"}</div>
-            </div>
-            <div className="circ-modal-foot">
-              <button type="button" className="circ-btn" onClick={() => setConfirmOpen(false)} disabled={submitting}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="circ-btn green"
-                onClick={handleConfirmSubmit}
-                disabled={submitting}
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Submitting…
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Confirm &amp; Issue
-                  </>
-                )}
-              </button>
+              <div className="bf-modal-body">
+                <div className="bf-confirm-summary">
+                  <div className="bf-confirm-row"><strong>Cardholder:</strong> {firstname} {lastname}</div>
+                  <div className="bf-confirm-row"><strong>Type:</strong> {tab === "member" ? "Registered Member" : "Walk-In Borrower"}</div>
+                  <div className="bf-confirm-row"><strong>Books:</strong> {selectedBooks.length} title{selectedBooks.length !== 1 ? "s" : ""} ({selectedTotalQty} volume{selectedTotalQty !== 1 ? "s" : ""})</div>
+                  <div className="bf-confirm-row"><strong>Date Issued:</strong> {effectiveIssueISO}</div>
+                  <div className="bf-confirm-row"><strong>Due Date:</strong> {expectedDueISO}</div>
+                  <div className="bf-confirm-row"><strong>Card Type:</strong> {cardType === "city_govt" ? "LGU" : "Regular"}</div>
+                  <div className="bf-confirm-row"><strong>Valid Until:</strong> {validUntil || "—"}</div>
+                </div>
+                <div className="bf-confirm-books">
+                  <strong>Books to Borrow:</strong>
+                  <ul>
+                    {selectedBooks.map((entry, idx) => (
+                      <li key={`${entry.key}-${idx}`}>
+                        {entry.book.title} (×{entry.quantity})
+                        {entry.accession_number ? ` — Copy: ${entry.accession_number}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <div className="bf-modal-footer">
+                <button type="button" className="bf-btn bf-btn-secondary" onClick={() => setConfirmOpen(false)} disabled={submitting}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="bf-btn bf-btn-primary"
+                  onClick={handleConfirmSubmit}
+                  disabled={submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Confirming…
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Confirm & Issue
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {toast && (
-        <div className="circ-toast no-print" role="status" aria-live="polite">
-          <span>{toast.message}</span>
-        </div>
-      )}
+        {toast && (
+          <div className={`bf-toast ${toast.tone}`} role="status" aria-live="polite">
+            <span>{toast.message}</span>
+          </div>
+        )}
+      </div>
     </StaffShell>
   );
 }
