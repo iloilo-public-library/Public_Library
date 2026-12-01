@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { AppProviders } from "@/components/providers";
 import "./globals.css";
 
@@ -14,15 +15,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" data-theme="default" suppressHydrationWarning>
       <head>
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('icpl-theme-mode');if(t==='light'||t==='dark'||t==='default'||t==='cobalt'||t==='riso'||t==='clay'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
           }}
