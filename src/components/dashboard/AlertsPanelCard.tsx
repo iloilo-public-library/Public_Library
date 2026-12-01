@@ -40,16 +40,13 @@ export function AlertsPanelCard({
 
   return (
     <div className="dash-chart-card">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2
-          className="flex items-center gap-2 text-[0.76rem] font-bold uppercase tracking-[0.07em]"
-          style={{ color: "var(--dash-text-primary)" }}
-        >
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
           <span
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[7px]"
+            className="dash-card-icon"
             style={{
-              backgroundColor: "rgba(224, 84, 84, 0.15)",
-              color: "var(--c-red)",
+              backgroundColor: allClear ? "var(--adm-success-tint)" : "var(--adm-danger-tint)",
+              color: allClear ? "var(--adm-success)" : "var(--adm-danger)",
             }}
           >
             <Bell className="h-3.5 w-3.5" aria-hidden="true" />
@@ -58,18 +55,18 @@ export function AlertsPanelCard({
         </h2>
 
         <span
-          className="dash-tabular rounded-full px-2 py-0.5 text-[0.64rem] font-bold"
+          className="dash-card-badge dash-tabular"
           style={
             allClear
               ? {
-                  backgroundColor: "rgba(62, 207, 142, 0.13)",
-                  color: "var(--c-green)",
-                  border: "1px solid rgba(62, 207, 142, 0.24)",
+                  backgroundColor: "var(--adm-success-tint)",
+                  color: "var(--adm-success)",
+                  borderColor: "transparent",
                 }
               : {
-                  backgroundColor: "rgba(224, 84, 84, 0.13)",
-                  color: "var(--c-red)",
-                  border: "1px solid rgba(224, 84, 84, 0.24)",
+                  backgroundColor: "var(--adm-danger-tint)",
+                  color: "var(--adm-danger)",
+                  borderColor: "transparent",
                 }
           }
         >
@@ -110,20 +107,15 @@ export function AlertsPanelCard({
             const Icon = ALERT_ICONS[alert.icon];
             const isDanger = alert.severity === "danger";
             const color = isDanger
-              ? "var(--c-red)"
+              ? "var(--adm-danger)"
               : alert.severity === "warn"
-              ? "var(--c-orange)"
-              : "var(--c-blue)";
+              ? "var(--adm-warn)"
+              : "var(--adm-accent)";
             const bg = isDanger
-              ? "rgba(224, 84, 84, 0.07)"
+              ? "var(--adm-danger-tint)"
               : alert.severity === "warn"
-              ? "rgba(245, 166, 35, 0.07)"
-              : "rgba(91, 155, 213, 0.07)";
-            const border = isDanger
-              ? "rgba(224, 84, 84, 0.26)"
-              : alert.severity === "warn"
-              ? "rgba(245, 166, 35, 0.26)"
-              : "rgba(91, 155, 213, 0.26)";
+              ? "var(--adm-warn-tint)"
+              : "var(--adm-accent-tint)";
 
             const inner = (
               <>
@@ -133,11 +125,11 @@ export function AlertsPanelCard({
                   aria-hidden="true"
                 />
                 <div
-                  className="text-[0.78rem] leading-[1.45]"
+                  className="text-[0.8rem] leading-[1.45]"
                   style={{ color: "var(--dash-text-secondary)" }}
                 >
                   <strong
-                    className="mb-0.5 block font-bold"
+                    className="mb-0.5 block font-semibold"
                     style={{ color: "var(--dash-text-primary)" }}
                   >
                     {alert.title}
@@ -151,16 +143,16 @@ export function AlertsPanelCard({
               <Link
                 key={alert.id}
                 href={alert.href}
-                className="flex min-h-[44px] items-start gap-2.5 rounded-[10px] px-3 py-2.5 transition hover:opacity-90"
-                style={{ backgroundColor: bg, border: `1px solid ${border}` }}
+                className="dash-alert-item min-h-[44px]"
+                style={{ backgroundColor: bg }}
               >
                 {inner}
               </Link>
             ) : (
               <div
                 key={alert.id}
-                className="flex items-start gap-2.5 rounded-[10px] px-3 py-2.5"
-                style={{ backgroundColor: bg, border: `1px solid ${border}` }}
+                className="dash-alert-item"
+                style={{ backgroundColor: bg }}
               >
                 {inner}
               </div>

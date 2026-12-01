@@ -690,9 +690,6 @@ export function EventCalendarView({
           className="cal-toast"
           role="status"
           aria-live="polite"
-          style={{
-            borderLeft: `3px solid ${toast.tone === "success" ? "#48c78e" : "#ff6363"}`,
-          }}
         >
           {toast.tone === "success" ? (
             <CheckCircle2 className="h-4 w-4" style={{ color: "#48c78e" }} aria-hidden="true" />

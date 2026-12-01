@@ -61,16 +61,13 @@ export function BooksAddedChartCard({
 
   return (
     <div className="dash-chart-card">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2
-          className="flex items-center gap-2 text-[0.76rem] font-bold uppercase tracking-[0.07em]"
-          style={{ color: "var(--dash-text-primary)" }}
-        >
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
           <span
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[7px]"
+            className="dash-card-icon"
             style={{
-              backgroundColor: "rgba(91, 155, 213, 0.15)",
-              color: "var(--c-blue)",
+              backgroundColor: "var(--adm-accent-tint)",
+              color: "var(--adm-accent)",
             }}
           >
             <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -78,16 +75,7 @@ export function BooksAddedChartCard({
           Books Added
         </h2>
 
-        <span
-          className="rounded-full px-2 py-0.5 text-[0.64rem] font-bold"
-          style={{
-            backgroundColor: "rgba(91, 155, 213, 0.13)",
-            color: "var(--c-blue)",
-            border: "1px solid rgba(91, 155, 213, 0.24)",
-          }}
-        >
-          Last 7 Days
-        </span>
+        <span className="dash-card-badge">Last 7 Days</span>
       </div>
 
       {isLoading ? (
@@ -152,8 +140,8 @@ export function BooksAddedChartCard({
             >
               <defs>
                 <linearGradient id="booksAddedGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#5b9bd5" stopOpacity="0.32" />
-                  <stop offset="100%" stopColor="#5b9bd5" stopOpacity="0.02" />
+                  <stop offset="0%" stopColor="var(--adm-accent)" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="var(--adm-accent)" stopOpacity="0.02" />
                 </linearGradient>
               </defs>
 
@@ -190,7 +178,7 @@ export function BooksAddedChartCard({
               <path
                 d={linePath}
                 fill="none"
-                stroke="#5b9bd5"
+                stroke="var(--adm-accent)"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -205,8 +193,8 @@ export function BooksAddedChartCard({
                       cx={p.x}
                       cy={p.y}
                       r={isActive ? 6 : 4}
-                      fill={isActive ? "#ffffff" : "#5b9bd5"}
-                      stroke={isActive ? "#5b9bd5" : "var(--dash-donut-stroke)"}
+                      fill={isActive ? "var(--adm-surface-raised)" : "var(--adm-accent)"}
+                      stroke={isActive ? "var(--adm-accent)" : "var(--dash-donut-stroke)"}
                       strokeWidth="2"
                       tabIndex={0}
                       role="button"

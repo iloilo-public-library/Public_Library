@@ -9,7 +9,6 @@
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid rgba(var(--fg-rgb), 0.14);
-  border-top: 3px solid var(--gold);
   background: var(--sb-bg);
   color: var(--fg);
   padding: 28px 24px 24px;
@@ -489,7 +488,6 @@
   padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid rgba(var(--fg-rgb), 0.16);
-  border-left: 4px solid var(--gold);
   background: var(--surface-deep);
   color: var(--fg);
   text-decoration: none;
@@ -499,14 +497,6 @@
 .cdh-attention-item:hover {
   transform: translateY(-1px);
   border-color: var(--gold);
-}
-
-.cdh-attention-item-danger {
-  border-left-color: var(--danger);
-}
-
-.cdh-attention-item-warn {
-  border-left-color: var(--warn);
 }
 
 .cdh-attention-main {
@@ -563,7 +553,6 @@
   padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid var(--accent2);
-  border-left: 4px solid var(--accent2);
   background: rgba(var(--accent2-rgb), 0.1);
   color: var(--fg);
   font-size: 0.86rem;

@@ -25,16 +25,13 @@ export function BookAvailabilityTableCard({
 
   return (
     <div className="dash-chart-card lg:col-span-2">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2
-          className="flex items-center gap-2 text-[0.76rem] font-bold uppercase tracking-[0.07em]"
-          style={{ color: "var(--dash-text-primary)" }}
-        >
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
           <span
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[7px]"
+            className="dash-card-icon"
             style={{
-              backgroundColor: "rgba(91, 155, 213, 0.15)",
-              color: "var(--c-blue)",
+              backgroundColor: "var(--adm-accent-tint)",
+              color: "var(--adm-accent)",
             }}
           >
             <ListOrdered className="h-3.5 w-3.5" aria-hidden="true" />
@@ -43,20 +40,11 @@ export function BookAvailabilityTableCard({
         </h2>
 
         <div className="flex items-center gap-2">
-          <span
-            className="rounded-full px-2 py-0.5 text-[0.64rem] font-bold"
-            style={{
-              backgroundColor: "rgba(91, 155, 213, 0.13)",
-              color: "var(--c-blue)",
-              border: "1px solid rgba(91, 155, 213, 0.24)",
-            }}
-          >
-            Top 10 by stock
-          </span>
+          <span className="dash-card-badge">Top 10 by stock</span>
           <Link
             href={viewAllHref}
-            className="inline-flex min-h-[36px] items-center rounded-full px-3 py-1 text-[0.72rem] font-semibold transition hover:underline"
-            style={{ color: "var(--accent)" }}
+            className="inline-flex min-h-[32px] items-center rounded-lg px-2.5 py-1 text-[0.75rem] font-semibold transition hover:underline"
+            style={{ color: "var(--adm-accent)" }}
           >
             View all
           </Link>
@@ -128,27 +116,23 @@ export function BookAvailabilityTableCard({
                   avail === 0
                     ? {
                         label: "Out of Stock",
-                        bg: "rgba(224, 84, 84, 0.15)",
-                        color: "var(--c-red)",
+                        bg: "var(--adm-danger-tint)",
+                        color: "var(--adm-danger)",
                       }
                     : avail <= 2
                     ? {
                         label: "Low Stock",
-                        bg: "rgba(245, 166, 35, 0.15)",
-                        color: "var(--c-orange)",
+                        bg: "var(--adm-warn-tint)",
+                        color: "var(--adm-warn)",
                       }
                     : {
                         label: "In Stock",
-                        bg: "rgba(45, 212, 191, 0.15)",
-                        color: "var(--c-teal)",
+                        bg: "var(--adm-success-tint)",
+                        color: "var(--adm-success)",
                       };
 
                 return (
-                  <tr
-                    key={b.id}
-                    className="transition-colors hover:bg-white/[0.03]"
-                    style={{ borderBottom: "1px solid var(--dash-border-subtle)" }}
-                  >
+                  <tr key={b.id} className="dash-table-row">
                     <td
                       className="dash-tabular px-2 py-2.5 text-[0.7rem]"
                       style={{ color: "var(--dash-text-faint)" }}

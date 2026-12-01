@@ -47,10 +47,10 @@ interface KpiCardProps {
 }
 
 const KPI_TONE_CLASS: Record<KpiTone, string> = {
-  accent: "adm-kpi-card--accent",
-  success: "adm-kpi-card--success",
-  warn: "adm-kpi-card--warn",
-  danger: "adm-kpi-card--danger",
+  accent: "dash-kpi-card--accent",
+  success: "dash-kpi-card--success",
+  warn: "dash-kpi-card--warn",
+  danger: "dash-kpi-card--danger",
 };
 
 const DASHBOARD_THEME_VARS = {
@@ -90,25 +90,25 @@ function KpiCard({
 
   return (
     <div
-      className={cn("adm-kpi-card dash-fade-up", KPI_TONE_CLASS[tone])}
+      className={cn("dash-kpi-card dash-fade-up", KPI_TONE_CLASS[tone])}
       style={{ animationDelay: `${delayMs}ms` }}
     >
-      <div className="adm-kpi-card__icon">
-        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+      <div className="dash-kpi-card__top">
+        <span className="dash-kpi-card__label">{label}</span>
+        <span className="dash-kpi-card__icon">
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
       </div>
-      <div className="adm-kpi-card__body">
-        <div className="adm-kpi-card__label">{label}</div>
-        {isLoading ? (
-          <div
-            className="mt-1.5 h-5 w-12 animate-pulse rounded"
-            style={{ backgroundColor: "var(--dash-track-bg)" }}
-          />
-        ) : (
-          <div className="adm-kpi-card__value adm-tabular">
-            {animated !== null ? animated.toLocaleString() : "—"}
-          </div>
-        )}
-      </div>
+      {isLoading ? (
+        <div
+          className="h-7 w-14 animate-pulse rounded-md"
+          style={{ backgroundColor: "var(--dash-track-bg)" }}
+        />
+      ) : (
+        <div className="dash-kpi-card__value dash-tabular">
+          {animated !== null ? animated.toLocaleString() : "—"}
+        </div>
+      )}
     </div>
   );
 }
@@ -420,12 +420,12 @@ export default function AdminDashboardPage() {
 
         {/* USER ANALYTICS */}
         <section aria-label="User analytics">
-          <div className="adm-section-label !mt-0">
+          <div className="dash-section-label">
             <BarChart3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>User Analytics</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             <UsersRoleChartCard
               roles={stats?.roles}
               isLoading={statsLoading}
@@ -449,12 +449,12 @@ export default function AdminDashboardPage() {
 
         {/* INVENTORY OVERVIEW */}
         <section aria-label="Inventory overview">
-          <div className="adm-section-label !mt-0">
+          <div className="dash-section-label">
             <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Inventory Overview</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <CollectionConditionCard
               totalCopies={invTotals.total}
               available={invTotals.available}

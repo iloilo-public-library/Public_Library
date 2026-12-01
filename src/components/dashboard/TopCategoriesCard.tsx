@@ -32,16 +32,13 @@ export function TopCategoriesCard({
 
   return (
     <div className="dash-chart-card">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2
-          className="flex items-center gap-2 text-[0.76rem] font-bold uppercase tracking-[0.07em]"
-          style={{ color: "var(--dash-text-primary)" }}
-        >
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
           <span
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[7px]"
+            className="dash-card-icon"
             style={{
-              backgroundColor: "rgba(45, 212, 191, 0.15)",
-              color: "var(--c-teal)",
+              backgroundColor: "var(--adm-success-tint)",
+              color: "var(--adm-success)",
             }}
           >
             <Tag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -49,14 +46,7 @@ export function TopCategoriesCard({
           Top Categories
         </h2>
 
-        <span
-          className="dash-tabular rounded-full px-2 py-0.5 text-[0.64rem] font-bold"
-          style={{
-            backgroundColor: "rgba(45, 212, 191, 0.13)",
-            color: "var(--c-teal)",
-            border: "1px solid rgba(45, 212, 191, 0.24)",
-          }}
-        >
+        <span className="dash-card-badge dash-tabular">
           {isLoading ? "— titles" : `${total.toLocaleString()} titles`}
         </span>
       </div>

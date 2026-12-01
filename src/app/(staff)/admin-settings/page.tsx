@@ -728,7 +728,6 @@ export default function AdminSettingsPage() {
               style={{
                 backgroundColor: "var(--modal-bg)",
                 border: "1px solid var(--adm-border-strong)",
-                borderLeft: `3px solid ${t.ok ? "var(--adm-success)" : "var(--adm-danger)"}`,
                 color: "var(--as-text-primary)",
               }}
             >

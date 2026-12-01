@@ -35,16 +35,13 @@ export function CollectionConditionCard({
 
   return (
     <div className="dash-chart-card">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2
-          className="flex items-center gap-2 text-[0.76rem] font-bold uppercase tracking-[0.07em]"
-          style={{ color: "var(--dash-text-primary)" }}
-        >
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
           <span
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[7px]"
+            className="dash-card-icon"
             style={{
-              backgroundColor: "rgba(247, 201, 72, 0.15)",
-              color: "var(--c-gold)",
+              backgroundColor: "var(--adm-warn-tint)",
+              color: "var(--adm-warn)",
             }}
           >
             <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
@@ -52,14 +49,7 @@ export function CollectionConditionCard({
           Collection Condition
         </h2>
 
-        <span
-          className="dash-tabular rounded-full px-2 py-0.5 text-[0.64rem] font-bold"
-          style={{
-            backgroundColor: "rgba(247, 201, 72, 0.13)",
-            color: "var(--c-gold)",
-            border: "1px solid rgba(247, 201, 72, 0.24)",
-          }}
-        >
+        <span className="dash-card-badge dash-tabular">
           {isLoading ? "— copies total" : `${totalCopies.toLocaleString()} copies total`}
         </span>
       </div>
@@ -119,16 +109,9 @@ export function CollectionConditionCard({
       ) : (
         <>
           {/* Summary stat chips */}
-          <div className="mb-3.5 grid grid-cols-3 gap-2">
+          <div className="mb-4 grid grid-cols-3 gap-2">
             {rows.map((r) => (
-              <div
-                key={r.label}
-                className="rounded-[10px] px-2 py-2.5 text-center"
-                style={{
-                  backgroundColor: "var(--dash-inner-bg)",
-                  border: "1px solid var(--dash-border-subtle)",
-                }}
-              >
+              <div key={r.label} className="dash-stat-tile">
                 <div
                   className="dash-tabular text-[1.2rem] font-bold leading-none"
                   style={{ color: r.color }}
@@ -136,8 +119,8 @@ export function CollectionConditionCard({
                   {r.count.toLocaleString()}
                 </div>
                 <div
-                  className="mt-1 text-[0.6rem] uppercase tracking-[0.06em]"
-                  style={{ color: "var(--dash-text-faint)" }}
+                  className="mt-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.07em]"
+                  style={{ color: "var(--dash-text-muted)" }}
                 >
                   {r.label}
                 </div>
@@ -147,7 +130,7 @@ export function CollectionConditionCard({
 
           {/* Stacked Bar */}
           <div
-            className="mb-3.5 flex h-[34px] w-full overflow-hidden rounded-[10px]"
+            className="mb-4 flex h-7 w-full overflow-hidden rounded-lg"
             style={{ backgroundColor: "var(--dash-track-bg)" }}
             role="img"
             aria-label={`Collection condition: ${pA}% Available, ${pD}% Damaged, ${pL}% Lost`}

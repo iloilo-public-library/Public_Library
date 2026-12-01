@@ -43,16 +43,13 @@ export function OnlineStatusChartCard({
 
   return (
     <div className="dash-chart-card">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-        <h2
-          className="flex items-center gap-2 text-[0.76rem] font-bold uppercase tracking-[0.07em]"
-          style={{ color: "var(--dash-text-primary)" }}
-        >
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
           <span
-            className="flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-[7px]"
+            className="dash-card-icon"
             style={{
-              backgroundColor: "rgba(62, 207, 142, 0.15)",
-              color: "var(--c-green)",
+              backgroundColor: "var(--adm-success-tint)",
+              color: "var(--adm-success)",
             }}
           >
             <Activity className="h-3.5 w-3.5" aria-hidden="true" />
@@ -61,11 +58,11 @@ export function OnlineStatusChartCard({
         </h2>
 
         <span
-          className="rounded-full px-2 py-0.5 text-[0.64rem] font-bold"
+          className="dash-card-badge"
           style={{
-            backgroundColor: "rgba(62, 207, 142, 0.13)",
-            color: "var(--c-green)",
-            border: "1px solid rgba(62, 207, 142, 0.24)",
+            backgroundColor: "var(--adm-success-tint)",
+            color: "var(--adm-success)",
+            borderColor: "transparent",
           }}
         >
           Live
@@ -184,14 +181,8 @@ export function OnlineStatusChartCard({
           </div>
 
           {/* Mini 3-cell Row */}
-          <div className="mt-3 grid grid-cols-3 gap-[7px]">
-            <div
-              className="rounded-[9px] px-1.5 py-2.5 text-center"
-              style={{
-                backgroundColor: "var(--dash-inner-bg)",
-                border: "1px solid var(--dash-border-subtle)",
-              }}
-            >
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="dash-stat-tile">
               <div
                 className="dash-tabular text-[1.1rem] font-bold leading-none"
                 style={{ color: "var(--c-green)" }}
@@ -199,20 +190,14 @@ export function OnlineStatusChartCard({
                 {active.toLocaleString()}
               </div>
               <div
-                className="mt-1 text-[0.6rem] uppercase tracking-[0.06em]"
-                style={{ color: "var(--dash-text-faint)" }}
+                className="mt-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.07em]"
+                style={{ color: "var(--dash-text-muted)" }}
               >
                 Active
               </div>
             </div>
 
-            <div
-              className="rounded-[9px] px-1.5 py-2.5 text-center"
-              style={{
-                backgroundColor: "var(--dash-inner-bg)",
-                border: "1px solid var(--dash-border-subtle)",
-              }}
-            >
+            <div className="dash-stat-tile">
               <div
                 className="dash-tabular text-[1.1rem] font-bold leading-none"
                 style={{ color: "var(--c-orange)" }}
@@ -220,20 +205,14 @@ export function OnlineStatusChartCard({
                 {offline.toLocaleString()}
               </div>
               <div
-                className="mt-1 text-[0.6rem] uppercase tracking-[0.06em]"
-                style={{ color: "var(--dash-text-faint)" }}
+                className="mt-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.07em]"
+                style={{ color: "var(--dash-text-muted)" }}
               >
                 Offline
               </div>
             </div>
 
-            <div
-              className="rounded-[9px] px-1.5 py-2.5 text-center"
-              style={{
-                backgroundColor: "var(--dash-inner-bg)",
-                border: "1px solid var(--dash-border-subtle)",
-              }}
-            >
+            <div className="dash-stat-tile">
               <div
                 className="dash-tabular text-[1.1rem] font-bold leading-none"
                 style={{ color: "var(--c-teal)" }}
@@ -241,8 +220,8 @@ export function OnlineStatusChartCard({
                 {activePct}%
               </div>
               <div
-                className="mt-1 text-[0.6rem] uppercase tracking-[0.06em]"
-                style={{ color: "var(--dash-text-faint)" }}
+                className="mt-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.07em]"
+                style={{ color: "var(--dash-text-muted)" }}
               >
                 Active %
               </div>

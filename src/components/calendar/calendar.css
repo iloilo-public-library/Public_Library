@@ -353,8 +353,7 @@ html[data-theme="light"] .admin-calendar-page .cal-btn-add {
 /* Event Chip Button */
 .admin-calendar-page .cal-event-chip {
   width: 100%;
-  border: none;
-  border-left: 3px solid var(--chip-color, #48c78e);
+  border: 1px solid var(--cal-border);
   background: var(--chip-bg, rgba(72, 199, 142, 0.2));
   color: var(--cal-text);
   border-radius: 6px;

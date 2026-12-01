@@ -661,7 +661,6 @@ export default function AdminCalendarPage() {
             backgroundColor: "var(--modal-bg)",
             color: "var(--fg)",
             border: "1px solid rgba(var(--fg-rgb), 0.18)",
-            borderLeft: `3px solid ${toast.tone === "success" ? "var(--accent2)" : "var(--danger)"}`,
           }}
         >
           {toast.tone === "success" ? (
