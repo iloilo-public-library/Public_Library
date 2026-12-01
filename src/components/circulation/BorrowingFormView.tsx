@@ -948,45 +948,6 @@ export function BorrowingFormView({
           <div className="bf-form-layout">
             {/* LEFT COLUMN */}
             <aside className="bf-sidebar" aria-label="Member & Personal Information">
-              {tab === "member" && selectedMember && (
-                <div className="bf-sidebar-card bf-member-summary">
-                  <div className="bf-sidebar-card-header">
-                    <UserCheck className="h-4 w-4" aria-hidden="true" />
-                    <h3>Member Selected</h3>
-                  </div>
-                  <div className="bf-member-summary-content">
-                    <div className="bf-member-avatar">
-                      {selectedMember.library_card_number ? (
-                        <span>{selectedMember.library_card_number}</span>
-                      ) : (
-                        <User className="h-5 w-5" aria-hidden="true" />
-                      )}
-                    </div>
-                    <div className="bf-member-summary-text">
-                      <div className="bf-member-summary-name">{selectedMember.fullname}</div>
-                      <div className="bf-member-summary-meta">
-                        <span>{memberBorrowedCount} / {CIRCULATION_POLICY.MAX_ACTIVE_BORROWS} books</span>
-                        {memberUnpaidFine > 0 && (
-                          <span className="bf-fine-badge">
-                            <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                            {formatPhp(memberUnpaidFine)}
-                          </span>
-                        )}
-                        <span className={`bf-status-badge ${memberBlockedReason ? "blocked" : "active"}`}>
-                          {memberBlockedReason ? "Blocked" : "Active"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  {memberBlockedReason && (
-                    <div className="bf-member-blocked-inline">
-                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                      <span>{memberBlockedReason}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
               <div className="bf-sidebar-card">
                 <div className="bf-sidebar-card-header">
                   <User className="h-4 w-4" aria-hidden="true" />

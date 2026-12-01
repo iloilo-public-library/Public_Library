@@ -72,17 +72,21 @@ describe("Wave 3 UI/UX — Test 65: Theme Contrast & Circulation Tokens", () => 
 
   it("applies light-theme token overrides for all 4 light themes and visible focus rings in circulation.css", () => {
     const circCss = readSrc("src/components/circulation/circulation.css");
+    // BF-MODERN class with light theme overrides
     expect(circCss).toContain(
-      ':is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .admin-circulation-page'
+      ':is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .bf-modern'
     );
-    expect(circCss).toContain(
-      ':is(html[data-theme="light"], html[data-theme="cobalt"], html[data-theme="riso"], html[data-theme="clay"]) .circ-modal-box'
-    );
-    expect(circCss).toContain("--circ-text: var(--fg");
-    expect(circCss).toContain("--circ-muted: var(--tl");
-    expect(circCss).toContain("--circ-faint: var(--tl");
-    expect(circCss).toContain(".admin-circulation-page input:focus-visible");
-    expect(circCss).toContain(".circ-modal-box input:focus-visible");
+    // Check that light theme overrides use proper values (either theme var refs or hardcoded)
+    expect(circCss).toContain("--bf-text: #0f172a"); // light theme text color
+    expect(circCss).toContain("--bf-text-muted: #64748b"); // light theme muted text
+    expect(circCss).toContain("--bf-text-faint: #94a3b8"); // light theme faint text
+    // Focus visible selectors for BF-MODERN components
+    expect(circCss).toContain(".bf-btn:focus-visible");
+    expect(circCss).toContain(".bf-input:focus-visible");
+    expect(circCss).toContain(".bf-modal-close:focus-visible");
+    expect(circCss).toContain(".bf-search-clear:focus-visible");
+    expect(circCss).toContain(".bf-dropdown-item:focus-visible");
+    expect(circCss).toContain(".bf-search-input:focus-visible");
     expect(circCss).toContain("prefers-reduced-motion: reduce");
   });
 });
