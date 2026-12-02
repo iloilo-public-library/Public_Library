@@ -77,12 +77,12 @@ export function PublicFooter({
                 <div className="text-[0.95rem] font-bold text-white">
                   Iloilo City Public Library
                 </div>
-                <span className="text-[0.72rem] text-accent/70">
+                <span className="text-[0.72rem] text-accent/90">
                   Dr. Graciano Lopez Jaena LRC &amp; Museum
                 </span>
               </div>
             </div>
-            <p className="mb-5 text-[0.82rem] leading-[1.7] text-white/50">
+            <p className="mb-5 text-[0.82rem] leading-[1.7] text-white/75">
               Empowering the Iloilo community through access to knowledge, cultural heritage, and
               lifelong learning.
             </p>
@@ -127,7 +127,7 @@ export function PublicFooter({
                 <li key={href}>
                   <Link
                     href={href}
-                    className="flex items-center gap-2 py-1 font-medium text-white/55 transition hover:text-accent"
+                    className="flex items-center gap-2 py-1 font-medium text-white/75 transition hover:text-accent"
                   >
                     <Icon className="h-3.5 w-3.5 text-accent/45" />
                     {label}
@@ -152,7 +152,7 @@ export function PublicFooter({
               ].map(({ label, icon: Icon }) => (
                 <li
                   key={label}
-                  className="flex select-none items-center gap-2 py-1 font-medium text-white/38"
+                  className="flex select-none items-center gap-2 py-1 font-medium text-white/70"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0 text-accent/30" />
                   {label}
@@ -170,7 +170,7 @@ export function PublicFooter({
               <div className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent/70" />
                 <div>
-                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/35">
+                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/70">
                     Address
                   </span>
                   <span className="text-white/65">
@@ -183,7 +183,7 @@ export function PublicFooter({
               <div className="flex items-start gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent/70" />
                 <div>
-                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/35">
+                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/70">
                     Telephone
                   </span>
                   <a href="tel:+6333354078" className="text-white/65 transition hover:text-accent">
@@ -194,7 +194,7 @@ export function PublicFooter({
               <div className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent/70" />
                 <div>
-                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/35">
+                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/70">
                     Email
                   </span>
                   <a
@@ -208,13 +208,13 @@ export function PublicFooter({
               <div className="flex items-start gap-2.5">
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent/70" />
                 <div>
-                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/35">
+                  <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/70">
                     Library Hours
                   </span>
                   <span className="text-white/65">
                     Mon – Sat &nbsp;·&nbsp; 8:00 AM – 8:00 PM
                     <br />
-                    <span className="text-[0.72rem] text-white/32">
+                    <span className="text-[0.72rem] text-white/70">
                       Closed on Sundays &amp; public holidays
                     </span>
                   </span>
@@ -225,7 +225,7 @@ export function PublicFooter({
         </StaggerGroup>
 
         {/* Bottom Bar */}
-        <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-3 border-t border-white/8 py-5 text-[0.76rem] text-white/40 sm:flex-row sm:items-center">
+        <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-3 border-t border-white/8 py-5 text-[0.76rem] text-white/70 sm:flex-row sm:items-center">
           <div>
             &copy; <strong className="text-white/65">{year}</strong>{" "}
             <strong className="text-white/65">Iloilo City Public Library</strong> — Dr. Graciano

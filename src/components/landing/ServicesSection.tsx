@@ -59,7 +59,7 @@ export function ServicesSection() {
         {/* Editorial Header */}
         <Reveal direction="up" className="mb-14 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/40 uppercase">
+            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/70 uppercase">
               Section 04 · Facilities &amp; Programs
             </div>
             <div className="mb-1 font-mono text-[0.76rem] font-semibold tracking-[0.2em] text-accent2 uppercase">
@@ -96,7 +96,7 @@ export function ServicesSection() {
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <h4 className="text-[0.92rem] font-bold text-white">{title}</h4>
-                        <span className="font-mono text-[0.68rem] text-white/35">{num}</span>
+                        <span className="font-mono text-[0.68rem] text-white/70">{num}</span>
                       </div>
                       <p className="text-[0.82rem] leading-[1.6] text-tl/80">{desc}</p>
                     </div>
@@ -159,7 +159,7 @@ export function ServicesSection() {
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <h4 className="text-[0.92rem] font-bold text-white">{title}</h4>
-                        <span className="font-mono text-[0.68rem] text-white/35">{num}</span>
+                        <span className="font-mono text-[0.68rem] text-white/70">{num}</span>
                       </div>
                       <p className="text-[0.82rem] leading-[1.6] text-tl/80">{desc}</p>
                     </div>

@@ -249,6 +249,7 @@ export function LibraryLoginPage({
               className="ilpl-expand-region"
               data-open={mode === "login" ? "true" : "false"}
               aria-hidden={mode !== "login"}
+              inert={mode !== "login" || undefined}
             >
               <div className="ilpl-expand-inner">
                 <LoginPage
@@ -274,6 +275,7 @@ export function LibraryLoginPage({
               className="ilpl-expand-region"
               data-open={mode === "signup" ? "true" : "false"}
               aria-hidden={mode !== "signup"}
+              inert={mode !== "signup" || undefined}
             >
               <div className="ilpl-expand-inner">
                 <SignUpPage

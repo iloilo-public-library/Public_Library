@@ -112,7 +112,7 @@ export function FeaturesSection({ mode, onOpenMemberModal }: FeaturesSectionProp
         {/* Editorial Section Header */}
         <Reveal direction="up" className="mb-12 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/40 uppercase">
+            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/70 uppercase">
               Section 02 · Services &amp; Portal
             </div>
             <div className="mb-1 font-mono text-[0.76rem] font-semibold tracking-[0.2em] text-accent2 uppercase">
@@ -135,7 +135,7 @@ export function FeaturesSection({ mode, onOpenMemberModal }: FeaturesSectionProp
               <div className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-white/10 bg-card-glass p-6 backdrop-blur-sm transition duration-250 hover:-translate-y-1 hover:border-accent/35 hover:bg-card-glass-hover hover:shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
                 {/* Top Meta Row: Number + Status Pill */}
                 <div className="mb-5 flex items-center justify-between gap-2">
-                  <span className="font-mono text-[0.72rem] font-bold tracking-[0.12em] text-white/35">
+                  <span className="font-mono text-[0.72rem] font-bold tracking-[0.12em] text-white/70">
                     {num}
                   </span>
                   {locked ? (

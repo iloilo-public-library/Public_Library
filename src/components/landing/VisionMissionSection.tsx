@@ -13,7 +13,7 @@ export function VisionMissionSection() {
         {/* Editorial Header */}
         <Reveal direction="up" className="mb-12 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/40 uppercase">
+            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/70 uppercase">
               Section 03 · Governance &amp; Mandate
             </div>
             <div className="mb-1 font-mono text-[0.76rem] font-semibold tracking-[0.2em] text-accent2 uppercase">
@@ -39,7 +39,7 @@ export function VisionMissionSection() {
                 <span className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/15 px-3.5 py-1 font-mono text-[0.7rem] font-bold tracking-[0.1em] text-accent uppercase">
                   <Scale className="h-3.5 w-3.5" /> LEGAL MANDATE
                 </span>
-                <div className="mt-2.5 font-mono text-[0.74rem] tracking-[0.1em] text-white/45 uppercase">
+                <div className="mt-2.5 font-mono text-[0.74rem] tracking-[0.1em] text-white/70 uppercase">
                   REPUBLIC ACT NO. 7743 · JUNE 17, 1994
                 </div>
               </div>
@@ -63,7 +63,7 @@ export function VisionMissionSection() {
                     <Eye className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="font-mono text-[0.68rem] tracking-[0.14em] text-white/40 uppercase">
+                    <div className="font-mono text-[0.68rem] tracking-[0.14em] text-white/70 uppercase">
                       PILLAR // 01
                     </div>
                     <h3 className="text-[1.15rem] font-bold tracking-[-0.01em] text-white uppercase">
@@ -71,7 +71,7 @@ export function VisionMissionSection() {
                     </h3>
                   </div>
                 </div>
-                <span className="font-mono text-[1.6rem] font-bold text-white/8">01</span>
+                <span aria-hidden="true" className="font-mono text-[1.6rem] font-bold text-white/55">01</span>
               </div>
 
               <p className="text-[0.9rem] leading-[1.8] text-tl/85">
@@ -91,7 +91,7 @@ export function VisionMissionSection() {
                     <Target className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="font-mono text-[0.68rem] tracking-[0.14em] text-white/40 uppercase">
+                    <div className="font-mono text-[0.68rem] tracking-[0.14em] text-white/70 uppercase">
                       PILLAR // 02
                     </div>
                     <h3 className="text-[1.15rem] font-bold tracking-[-0.01em] text-white uppercase">
@@ -99,7 +99,7 @@ export function VisionMissionSection() {
                     </h3>
                   </div>
                 </div>
-                <span className="font-mono text-[1.6rem] font-bold text-white/8">02</span>
+                <span aria-hidden="true" className="font-mono text-[1.6rem] font-bold text-white/55">02</span>
               </div>
 
               <p className="text-[0.9rem] leading-[1.8] text-tl/85">

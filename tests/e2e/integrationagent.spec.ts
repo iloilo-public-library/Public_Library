@@ -383,7 +383,7 @@ test.describe("integrationagent — API contract parity, Asia/Manila timezone, f
 
       // Verify backup route requires admin or CRON_SECRET
       expect(backupSrc).toContain("isAuthorizedCronRequest");
-      expect(backupSrc).toContain("isAdminRole");
+      expect(backupSrc).toContain("requireAdmin");
 
       // Check whether short-lived signed export URLs (createSignedUrl / HMAC export token) exist
       const hasSignedExportUrl =

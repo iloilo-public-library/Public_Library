@@ -88,11 +88,12 @@ test.describe("securityagent defensive QA verification", () => {
       expect(verifyPendingMfaToken(mfaToken)?.uid).toBe(user.id);
 
       // Active login_sessions row passes verifyRepositoryActor; revoked row is rejected
+      const nowIso = new Date().toISOString();
       const { error: insertErr } = await supabase.from("login_sessions").insert({
         user_id: user.id,
         session_token: sessionToken,
-        ip_address: "127.0.0.1",
-        user_agent: "securityagent-qa",
+        login_at: nowIso,
+        last_active_at: nowIso,
       });
       expect(insertErr).toBeNull();
 
@@ -213,18 +214,18 @@ test.describe("securityagent defensive QA verification", () => {
     clearRateLimitMemory();
     const rateKey = `securityagent-77-${Date.now()}`;
 
-    // Rate limiter allows up to maxAttempts and blocks next attempt
+    // Rate limiter in-memory fallback uses a conservative 50% limit (maxAttempts: 4 -> effective limit 2)
     await enforceRateLimit({
       scope: "securityagent:qa",
       identifier: rateKey,
-      maxAttempts: 2,
+      maxAttempts: 4,
       windowSeconds: 60,
       blockSeconds: 60,
     });
     await enforceRateLimit({
       scope: "securityagent:qa",
       identifier: rateKey,
-      maxAttempts: 2,
+      maxAttempts: 4,
       windowSeconds: 60,
       blockSeconds: 60,
     });
@@ -232,7 +233,7 @@ test.describe("securityagent defensive QA verification", () => {
       enforceRateLimit({
         scope: "securityagent:qa",
         identifier: rateKey,
-        maxAttempts: 2,
+        maxAttempts: 4,
         windowSeconds: 60,
         blockSeconds: 60,
       })

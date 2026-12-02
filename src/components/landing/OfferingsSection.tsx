@@ -183,7 +183,7 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
         {/* ── TOP HEADER ROW ── */}
         <div className="mb-10 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/40 uppercase">
+            <div className="mb-1.5 font-mono text-[0.72rem] tracking-[0.14em] text-white/70 uppercase">
               Section 01 · Collections &amp; Spaces
             </div>
             <div className="mb-1 font-mono text-[0.76rem] font-semibold tracking-[0.2em] text-accent2 uppercase">
@@ -194,7 +194,7 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
             </h2>
           </div>
 
-          <div className="pt-1 font-mono text-[0.72rem] tracking-[0.16em] text-white/40 uppercase">
+          <div className="pt-1 font-mono text-[0.72rem] tracking-[0.16em] text-white/70 uppercase">
             ILOILO CITY PUBLIC LIBRARY
           </div>
         </div>
@@ -250,7 +250,7 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
                   <span className="inline-flex items-center rounded-full border border-accent/35 bg-accent/12 px-3.5 py-1 font-mono text-[0.72rem] font-bold tracking-[0.12em] text-accent uppercase">
                     {active.badge}
                   </span>
-                  <span className="font-mono text-[0.76rem] text-white/40">
+                  <span className="font-mono text-[0.76rem] text-white/70">
                     // {active.sectionTag}
                   </span>
                 </div>
@@ -261,7 +261,7 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
                 </h3>
 
                 {/* Monospace Subtitle */}
-                <p className="mb-5 font-mono text-[0.76rem] tracking-[0.14em] text-accent/70 uppercase">
+                <p className="mb-5 font-mono text-[0.76rem] tracking-[0.14em] text-accent/90 uppercase">
                   {active.subtitle}
                 </p>
 
@@ -298,8 +298,8 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
 
               <div className="ml-1 font-mono text-[0.82rem] tracking-[0.12em]">
                 <span className="font-bold text-white">{pad(index + 1)}</span>
-                <span className="mx-1.5 text-white/30">/</span>
-                <span className="text-white/45">{pad(OFFERING_SLIDES.length)}</span>
+                <span className="mx-1.5 text-white/65">/</span>
+                <span className="text-white/70">{pad(OFFERING_SLIDES.length)}</span>
               </div>
 
               <LibraryTooltip label={isPlaying ? "Pause auto-cycle" : "Resume auto-cycle"}>
@@ -316,7 +316,7 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
 
             {/* Thumbnail Roster Selector */}
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-[0.72rem] tracking-[0.14em] text-white/40 uppercase">
+              <span className="font-mono text-[0.72rem] tracking-[0.14em] text-white/70 uppercase">
                 OFFERINGS:
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -367,7 +367,7 @@ export function OfferingsSection({ catalogHref = "/browse" }: OfferingsSectionPr
             </a>
           </div>
 
-          <span className="font-mono text-[0.72rem] tracking-[0.16em] text-white/35 uppercase">
+          <span className="font-mono text-[0.72rem] tracking-[0.16em] text-white/70 uppercase">
             DR. GRACIANO LOPEZ JAENA LRC
           </span>
         </div>

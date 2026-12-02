@@ -369,16 +369,20 @@ test.describe("ProductManagerAgent QA Verification Suite", () => {
 
       const first = await supabase.from("account_requests").insert({
         user_id: user.id,
+        username: `${prefix}patron`,
         card_id: card.id,
         request_type: "renew",
+        reason: "Renewal request",
         status: "pending",
       });
       expect(first.error).toBeNull();
 
       const dup = await supabase.from("account_requests").insert({
         user_id: user.id,
+        username: `${prefix}patron`,
         card_id: card.id,
         request_type: "renew",
+        reason: "Renewal request",
         status: "pending",
       });
       expect(dup.error).not.toBeNull();

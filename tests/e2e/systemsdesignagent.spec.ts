@@ -67,12 +67,13 @@ test.describe("SystemsDesignAgent — Reliability, Architecture & DASMO Portabil
     // Middleware fails closed in production when SECRET_KEY is missing
     expect(middlewareSrc).toContain('throw new Error("SECRET_KEY must be configured in production.")');
 
-    // Detect fail-open fallback in middleware system mode fetch
-    expect(middlewareSrc).toContain("Fail open cleanly if Supabase is unreachable or offline");
+    // Middleware fails closed if Supabase is unreachable or offline
+    expect(middlewareSrc).toContain("Fail closed if Supabase is unreachable or offline");
+    expect(middlewareSrc).toContain('return { ok: false, reason: "network_error" };');
 
-    // Detect fail-open fallback in createSupabaseServerClient(useSecret = true)
+    // createSupabaseServerClient(useSecret = true) fails closed when secret key is missing
     expect(supabaseServerSrc).toContain(
-      "const key = useSecret && secret ? secret : getSupabasePublishableKey();"
+      "SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) is required when useSecret is true."
     );
   });
 
@@ -127,22 +128,33 @@ test.describe("SystemsDesignAgent — Reliability, Architecture & DASMO Portabil
     }
   });
 
-  test("Test 42: CI config check for dependency vulnerability scan (npm audit UNVERIFIED)", async () => {
-    const hasGithubWorkflows = fs.existsSync(path.join(ROOT, ".github", "workflows"));
-    expect(hasGithubWorkflows).toBe(false);
+  test("Test 42: CI config check for dependency vulnerability scan (npm audit)", async () => {
+    const securityWorkflowPath = path.join(ROOT, ".github", "workflows", "security.yml");
+    expect(fs.existsSync(securityWorkflowPath)).toBe(true);
+    const workflowSrc = readRepoFile(".github/workflows/security.yml");
+    expect(workflowSrc).toContain("npm audit");
   });
 
-  test("Test 43: CI config check for SAST / lint gate (scan UNVERIFIED)", async () => {
-    const hasGithubWorkflows = fs.existsSync(path.join(ROOT, ".github", "workflows"));
+  test("Test 43: CI config check for SAST / lint, typecheck, and test gates", async () => {
+    const securityWorkflowPath = path.join(ROOT, ".github", "workflows", "security.yml");
     const pkg = JSON.parse(readRepoFile("package.json")) as { scripts?: Record<string, string> };
-    expect(hasGithubWorkflows).toBe(false);
+    expect(fs.existsSync(securityWorkflowPath)).toBe(true);
+    const workflowSrc = readRepoFile(".github/workflows/security.yml");
+    expect(workflowSrc).toContain("npm run lint");
+    expect(workflowSrc).toContain("npx tsc --noEmit");
+    expect(workflowSrc).toContain("npm test");
     expect(pkg.scripts?.lint).toBeTruthy();
   });
 
-  test("Test 44: CI config check for secret scanning & supply-chain gate (scan UNVERIFIED)", async () => {
-    const hasGithubWorkflows = fs.existsSync(path.join(ROOT, ".github", "workflows"));
+  test("Test 44: CI config check for secret scanning & supply-chain gate", async () => {
+    const securityWorkflowPath = path.join(ROOT, ".github", "workflows", "security.yml");
     const hasEnvExample = fs.existsSync(path.join(ROOT, ".env.example"));
-    expect(hasGithubWorkflows).toBe(false);
+    expect(fs.existsSync(securityWorkflowPath)).toBe(true);
+    const workflowSrc = readRepoFile(".github/workflows/security.yml");
+    expect(workflowSrc).toContain("npm audit");
+    expect(workflowSrc).toContain("npm run lint");
+    expect(workflowSrc).toContain("npx tsc --noEmit");
+    expect(workflowSrc).toContain("npm test");
     expect(hasEnvExample).toBe(true);
   });
 
