@@ -146,6 +146,11 @@
 - Removed ISBN uniqueness constraints (`022_allow_shared_isbn.sql`), duplicate-ISBN errors, and ISBN-based loan/lookup fallbacks across backend repositories, APIs, Zod validators, and borrowing UI pickers so canonical `books.id` and `copy_id` govern all identity operations while preserving shared ISBN search and auto-fill. (`f9cd807`)
 - Replaced `/admin/records-returns` icon rows with a Radix dropdown menu in `BorrowHistoryView.tsx`, matched `PrintLibraryCardModal` to the legacy `ICPL Form 2 - 11/04` physical library card design, and redesigned Admin Home into an institutional civic library console across all 6 themes. (`0fd9866`)
 
+#### December 2, 2026
+- Built the Patron Borrow Request and Staff One-Click Auto-Fill workflow (`024_borrow_requests.sql` with RLS and atomic `approve_borrow_request_atomic` / `sync_book_inventory_from_copies` RPCs, 5 patron/staff API routes with server-side PII decryption, `BorrowRequestModal`, `PendingBorrowRequestsPanel` with live badge count and searchable physical copy combobox, patron request status/cancel UI, and In-Library Use Only catalog labels). (`397767c`, `47afd54`)
+- Raised the active borrow limit from 2 to 5 books in `CIRCULATION_POLICY`, made `Card & Dates` directly editable in `BorrowingFormView` with server-validated custom due dates, and matched `PrintLibraryCardModal` to the legacy Flask A4 Portrait `ICPL Form 2 - 11/04` layout. (`afd25ba`, `e2d5104`)
+- Upgraded GitHub Actions CI (`security.yml`) to Node.js 22 LTS for Vitest 5 compatibility, serialized Playwright E2E workers (`workers: 1`), created `025_fix_borrow_rpc_and_constraints.sql`, resolved WCAG 2.1 AA contrast and `/login` `inert` accessibility issues, and updated E2E assertions so the full CI gate passed green. (`467c939`, `c7a43ae`)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -162,6 +167,12 @@
 | 2026-11-24 | 14:30 | `12816ff` | `feat(ui): overhaul member portal, about us, 6 themes, i18n translations, and transparent logo` |
 | 2026-12-01 | 10:41 | `f9cd807` | `fix: allow shared ISBNs and enforce canonical book_id/copy_id identity` |
 | 2026-12-01 | 13:10 | `0fd9866` | `ui(admin): convert borrow history actions to dropdown, match legacy ICPL Form 2 card, and polish Admin Home` |
+| 2026-12-02 | 09:12 | `397767c` | `feat(circulation): add patron borrow requests, staff one-click auto-fill, and in-library-only labels` |
+| 2026-12-02 | 09:44 | `47afd54` | `feat(circulation): add patron borrow requests, searchable copy dropdown, one-click auto-fill, and in-library-only labels` |
+| 2026-12-02 | 10:50 | `afd25ba` | `feat(circulation): add patron borrow requests, editable card dates, 4x6 auto-sized print cards, 5-book limit, and in-library-only labels` |
+| 2026-12-02 | 11:00 | `e2d5104` | `feat(circulation): add patron borrow requests, editable card dates, legacy A4 print cards, 5-book limit, and in-library-only labels` |
+| 2026-12-02 | 11:35 | `467c939` | `feat(circulation): add patron borrow requests, editable card dates, legacy A4 print cards, 5-book limit, and Node 22 CI` |
+| 2026-12-02 | 13:15 | `c7a43ae` | `feat(circulation): add patron borrow requests, editable dates, legacy A4 print card, 5-book limit, and E2E/WCAG fixes` |
 
 
 
