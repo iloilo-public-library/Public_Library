@@ -335,15 +335,15 @@ test("3. Limits: member requires user_id, walk-in borrower enforces book cap, an
     (err) => err.status === 400 && /user_id|member/i.test(err.message)
   );
 
-  // Walk-in borrower requesting > MAX_ACTIVE_BORROWS (3 > 2) must be rejected 409
-  const threeBooks = [10, 10, 11];
+  // Walk-in borrower requesting > MAX_ACTIVE_BORROWS (6 > 5) must be rejected 409
+  const sixBooks = [10, 10, 10, 11, 11, 11];
   await assert.rejects(
     () =>
       mutateLibraryCards(supabase, ADMIN_SESSION, "create", null, {
         card_type_category: "borrower",
         firstname: "Walk",
         lastname: "In",
-        book_ids: threeBooks,
+        book_ids: sixBooks,
       }),
     (err) => err.status === 409 && /limit|max/i.test(err.message)
   );

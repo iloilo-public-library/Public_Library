@@ -195,6 +195,20 @@ export function BorrowingFormView({
     () => addDaysToIsoDate(effectiveIssueISO, CIRCULATION_POLICY.DEFAULT_LOAN_DAYS),
     [effectiveIssueISO]
   );
+  const maxAllowedDueISO = useMemo(
+    () => addDaysToIsoDate(effectiveIssueISO, CIRCULATION_POLICY.MAX_LOAN_DAYS),
+    [effectiveIssueISO]
+  );
+  const [customDueDate, setCustomDueDate] = useState(() =>
+    addDaysToIsoDate(todayISO, CIRCULATION_POLICY.DEFAULT_LOAN_DAYS)
+  );
+  const [dueDateTouched, setDueDateTouched] = useState(false);
+
+  useEffect(() => {
+    if (!dueDateTouched) {
+      setCustomDueDate(expectedDueISO);
+    }
+  }, [expectedDueISO, dueDateTouched]);
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -629,6 +643,8 @@ export function BorrowingFormView({
     setAdminBackdate(false);
     setBackdateIssued(todayISO);
     setBackdateReason("");
+    setDueDateTouched(false);
+    setCustomDueDate(addDaysToIsoDate(todayISO, CIRCULATION_POLICY.DEFAULT_LOAN_DAYS));
     setActiveBorrowRequest(null);
     setRequestReturnDate("");
     setRequestAdminNote("");
@@ -892,6 +908,7 @@ export function BorrowingFormView({
         phone_number: phone.trim(),
         address: address.trim(),
         card_type: cardType,
+        date_return: customDueDate || expectedDueISO,
         valid_until: validUntil.trim() || null,
         book_ids: bookIdsPayload,
       };
@@ -919,7 +936,7 @@ export function BorrowingFormView({
         category: tab,
         fullname: `${firstname.trim()} ${lastname.trim()}`,
         dateIssued: effectiveIssueISO,
-        dateReturn: res.date_return || expectedDueISO,
+        dateReturn: res.date_return || customDueDate || expectedDueISO,
         cardType: cardType === "city_govt" ? "Iloilo City Government (LGU)" : "Regular / Student / Others",
         validUntil: validUntil.trim() || "—",
         books: selectedBooks.map((entry) => ({
@@ -1732,34 +1749,64 @@ export function BorrowingFormView({
                       id="cf-issued"
                       type="date"
                       value={effectiveIssueISO}
-                      readOnly
+                      max={todayISO}
+                      readOnly={!isAdmin}
+                      onChange={
+                        isAdmin
+                          ? (e) => {
+                              const nextIssued = e.target.value;
+                              if (!nextIssued) return;
+                              if (nextIssued < todayISO) {
+                                setBackdateIssued(nextIssued);
+                                setAdminBackdate(true);
+                              } else {
+                                setBackdateIssued(todayISO);
+                                setAdminBackdate(false);
+                              }
+                            }
+                          : undefined
+                      }
                       required
                       className="bf-input"
                     />
-                    {isAdmin && adminBackdate && (
+                    {isAdmin ? (
                       <div className="bf-field-hint">
                         <Settings className="h-3 w-3" aria-hidden="true" />
-                        Admin backdating enabled
+                        {adminBackdate
+                          ? "Admin backdating enabled (provide reason below)"
+                          : "Editable · Selecting an earlier date enables backdate reason"}
+                      </div>
+                    ) : (
+                      <div className="bf-field-hint">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        Today&apos;s date (Admin role required to change issue date)
                       </div>
                     )}
                   </div>
 
                   <div className="bf-field-group bf-field-wide">
                     <label htmlFor="cf-due" className="bf-label">
-                      {activeBorrowRequest ? "Return Date (From Request)" : "Due Date (Server Calculated)"}{" "}
+                      {activeBorrowRequest ? "Return Date (From Request)" : "Due Date"}{" "}
                       <span className="bf-required">*</span>
                     </label>
                     <input
                       id="cf-due"
                       type="date"
-                      value={activeBorrowRequest ? requestReturnDate : expectedDueISO}
-                      min={activeBorrowRequest ? todayISO : undefined}
-                      readOnly={!activeBorrowRequest}
-                      onChange={
+                      value={activeBorrowRequest ? requestReturnDate : customDueDate}
+                      min={activeBorrowRequest ? todayISO : effectiveIssueISO}
+                      max={
                         activeBorrowRequest
-                          ? (e) => setRequestReturnDate(e.target.value)
-                          : undefined
+                          ? addDaysToIsoDate(todayISO, 30)
+                          : maxAllowedDueISO
                       }
+                      onChange={(e) => {
+                        if (activeBorrowRequest) {
+                          setRequestReturnDate(e.target.value);
+                        } else {
+                          setCustomDueDate(e.target.value);
+                          setDueDateTouched(true);
+                        }
+                      }}
                       required
                       className="bf-input"
                     />
@@ -1767,7 +1814,7 @@ export function BorrowingFormView({
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       {activeBorrowRequest
                         ? `Pre-filled from patron's requested return date (${activeBorrowRequest.requested_return_date})`
-                        : `Auto-calculated: ${CIRCULATION_POLICY.DEFAULT_LOAN_DAYS} days from issuance`}
+                        : `Editable · Defaults to ${CIRCULATION_POLICY.DEFAULT_LOAN_DAYS} days from issuance (max ${CIRCULATION_POLICY.MAX_LOAN_DAYS} days)`}
                     </div>
                   </div>
 
@@ -1962,8 +2009,8 @@ export function BorrowingFormView({
                         : "Walk-In Borrower"}
                   </div>
                   <div className="bf-confirm-row"><strong>Books:</strong> {selectedBooks.length} title{selectedBooks.length !== 1 ? "s" : ""} ({selectedTotalQty} volume{selectedTotalQty !== 1 ? "s" : ""})</div>
-                  <div className="bf-confirm-row"><strong>Date Issued:</strong> {activeBorrowRequest ? todayISO : effectiveIssueISO}</div>
-                  <div className="bf-confirm-row"><strong>Due Date:</strong> {activeBorrowRequest ? requestReturnDate || expectedDueISO : expectedDueISO}</div>
+                  <div className="bf-confirm-row"><strong>Date Issued:</strong> {activeBorrowRequest ? effectiveIssueISO : effectiveIssueISO}</div>
+                  <div className="bf-confirm-row"><strong>Due Date:</strong> {activeBorrowRequest ? requestReturnDate || expectedDueISO : customDueDate || expectedDueISO}</div>
                   <div className="bf-confirm-row"><strong>Card Type:</strong> {cardType === "city_govt" ? "LGU" : "Regular"}</div>
                   <div className="bf-confirm-row"><strong>Valid Until:</strong> {validUntil || "—"}</div>
                   {activeBorrowRequest && requestAdminNote.trim() && (

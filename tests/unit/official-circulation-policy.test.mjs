@@ -234,7 +234,7 @@ function createPolicyMockDb(initial = {}) {
 }
 
 test("1. Official circulation policy constants, sync across modules, and zero imports in policy.ts", () => {
-  assert.equal(CANONICAL_POLICY.MAX_ACTIVE_BORROWS, 2);
+  assert.equal(CANONICAL_POLICY.MAX_ACTIVE_BORROWS, 5);
   assert.equal(CANONICAL_POLICY.DEFAULT_LOAN_DAYS, 3);
   assert.equal(CANONICAL_POLICY.DAILY_OVERDUE_FINE_PHP, 10);
   assert.equal(CANONICAL_POLICY.FINE_DAY_MODE, "working");

@@ -1410,8 +1410,21 @@ export async function mutateLibraryCards(
       isBackdated = true;
     }
 
-    const loanDays = Math.min(CIRCULATION_RULES.DEFAULT_LOAN_DAYS, CIRCULATION_RULES.MAX_LOAN_DAYS);
-    const resolvedDateReturn = addDaysToIsoDate(dateIssued, loanDays);
+    let resolvedDateReturn: string;
+    if (data.date_return !== undefined && String(data.date_return).trim() !== "") {
+      const dueCheck = validateAndResolveDueDate(
+        String(data.date_return).trim(),
+        dateIssued,
+        todayIso
+      );
+      if (!dueCheck.ok) {
+        throw new AdminMutationError(dueCheck.error, 400);
+      }
+      resolvedDateReturn = dueCheck.dateReturn;
+    } else {
+      const loanDays = Math.min(CIRCULATION_RULES.DEFAULT_LOAN_DAYS, CIRCULATION_RULES.MAX_LOAN_DAYS);
+      resolvedDateReturn = addDaysToIsoDate(dateIssued, loanDays);
+    }
 
     const phone = String(data.phone_number || data.phone || "").trim() || null;
     const address = String(data.address || "").trim() || null;

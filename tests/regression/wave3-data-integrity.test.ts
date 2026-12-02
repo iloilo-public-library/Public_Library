@@ -600,15 +600,17 @@ describe("Wave 3 — Data Integrity, Concurrency, Soft-Deletes & Audit Ordering"
     expect(db.book_inventory[0].available_copies).toBe(0);
     expect(db.book_inventory[0].borrowed_copies).toBe(1);
 
-    // Concurrent borrowSnapshotsAtomically race exceeding MAX_ACTIVE_BORROWS (2)
+    // Concurrent borrowSnapshotsAtomically race exceeding MAX_ACTIVE_BORROWS (5)
     const { db: db2, client: client2 } = createStatefulSupabase({
       books: [{ id: 20, title: "Limit Book", author: "Author", is_borrowable: true }],
-      book_inventory: [{ id: 2, book_id: 20, volumes: 4, available_copies: 4, borrowed_copies: 0, damaged_copies: 0, destroyed_copies: 0, lost_copies: 0 }],
+      book_inventory: [{ id: 2, book_id: 20, volumes: 6, available_copies: 6, borrowed_copies: 0, damaged_copies: 0, destroyed_copies: 0, lost_copies: 0 }],
       book_copies: [
         { id: 401, book_id: 20, copy_number: 1, condition: "Good", circulation_status: "Available" },
         { id: 402, book_id: 20, copy_number: 2, condition: "Good", circulation_status: "Available" },
         { id: 403, book_id: 20, copy_number: 3, condition: "Good", circulation_status: "Available" },
         { id: 404, book_id: 20, copy_number: 4, condition: "Good", circulation_status: "Available" },
+        { id: 405, book_id: 20, copy_number: 5, condition: "Good", circulation_status: "Available" },
+        { id: 406, book_id: 20, copy_number: 6, condition: "Good", circulation_status: "Available" },
       ],
       library_cards: [
         { id: 201, user_id: 10, card_type_category: "member" },
@@ -617,7 +619,7 @@ describe("Wave 3 — Data Integrity, Concurrency, Soft-Deletes & Audit Ordering"
     });
 
     const snap = [
-      { book_id: 20, copy_id: null, title: "Limit Book", author: "Author", isbn: "", cost_price: null, is_borrowable: true, qty: 2 },
+      { book_id: 20, copy_id: null, title: "Limit Book", author: "Author", isbn: "", cost_price: null, is_borrowable: true, qty: 3 },
     ];
     const limitRace = await Promise.allSettled([
       borrowSnapshotsAtomically(client2 as any, 201, snap, { userId: 10 }),
@@ -628,7 +630,7 @@ describe("Wave 3 — Data Integrity, Concurrency, Soft-Deletes & Audit Ordering"
     const limitFail = limitRace.filter((r): r is PromiseRejectedResult => r.status === "rejected");
     expect(limitFail).toHaveLength(1);
     expect((limitFail[0].reason as AdminMutationError).status).toBe(409);
-    expect(db2.library_card_books).toHaveLength(2);
+    expect(db2.library_card_books).toHaveLength(3);
   });
 
   it("Test 68: multi-item atomic borrow rolls back completely on failure, bulk sync pre-validates atomically, and queries keep deterministic FIFO copy order", async () => {

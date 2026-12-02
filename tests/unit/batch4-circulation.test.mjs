@@ -319,11 +319,11 @@ test("4. Borrow eligibility enforces expired card, borrow limit, and unpaid fine
     (err) => err.status === 409 && /unpaid fines/i.test(err.message)
   );
 
-  // Borrow limit (2 active books) blocks 3rd
+  // Borrow limit (5 active books) blocks 6th
   const dbLimit = createCirculationMockDb({
     library_cards: [{ id: 203, user_id: 50, valid_until: addDaysToIsoDate(today, 30) }],
     library_card_books: [
-      { id: 401, card_id: 203, book_id: 10, quantity: 2, loan_status: "borrowed" },
+      { id: 401, card_id: 203, book_id: 10, quantity: 5, loan_status: "borrowed" },
     ],
   });
   await assert.rejects(
