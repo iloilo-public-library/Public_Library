@@ -695,13 +695,13 @@
 
 /* Printable Receipt & Legacy Physical Library Card (ICPL Form 2 - 11/04) */
 .print-card-modal {
-  max-width: 600px;
+  max-width: 680px;
 }
 
 .print-card-sheet {
   position: relative;
   width: 100%;
-  max-width: 520px;
+  max-width: 600px;
   margin: 0 auto;
   box-sizing: border-box;
 }
@@ -712,32 +712,32 @@
 
 .print-library-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 600px;
   margin: 0 auto;
   box-sizing: border-box;
-  padding: 20px 24px 16px;
+  padding: 22px 26px 18px;
   background: #ebeefa;
   border: 1.5px solid #4a5aaa;
   border-radius: 4px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
-  font-family: "Times New Roman", Times, Georgia, serif;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   color: #111111;
   color-scheme: light;
 }
 
 .print-library-card .icpl-card-hdr {
   display: grid;
-  grid-template-columns: 56px 1fr 62px;
+  grid-template-columns: 60px 1fr 66px;
   align-items: start;
   gap: 10px;
   margin-bottom: 10px;
 }
 
 .print-library-card .icpl-card-seal {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  border: 2px solid #2a3080;
+  border: 1.8px solid #2a3080;
   background: #ffffff;
   overflow: hidden;
   display: flex;
@@ -764,44 +764,50 @@
 .print-library-card .icpl-card-center {
   text-align: center;
   min-width: 0;
+  padding-top: 2px;
 }
 
 .print-library-card .icpl-card-org {
-  font-size: 0.78rem;
+  font-size: 0.92rem;
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.2;
   color: #2a3080;
   letter-spacing: 0.02em;
 }
 
 .print-library-card .icpl-card-office {
-  font-size: 0.64rem;
-  line-height: 1.25;
-  color: #333333;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: #3c3c3c;
   margin-top: 2px;
+}
+
+.print-library-card .icpl-card-title-block {
+  text-align: center;
+  margin: 8px 0 12px;
 }
 
 .print-library-card .icpl-card-title {
-  font-size: 0.86rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: #111111;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-top: 7px;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
 }
 
 .print-library-card .icpl-card-sub {
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   font-style: italic;
-  color: #333333;
+  color: #444444;
   line-height: 1.35;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .print-library-card .icpl-card-photo {
-  width: 62px;
-  height: 62px;
-  border: 1.5px solid #2a3080;
+  width: 64px;
+  height: 64px;
+  border: 1.2px solid #2a3080;
   background: #ffffff;
   display: flex;
   align-items: center;
@@ -959,7 +965,7 @@
   text-align: center;
   font-size: 0.63rem;
   font-style: italic;
-  color: #555b7a;
+  color: #78788c;
   margin-top: 8px;
 }
 
@@ -2524,7 +2530,7 @@
   }
 }
 
-@media (max-width: 520px) {
+@media screen and (max-width: 520px) {
   .print-library-card {
     padding: 14px 12px 12px;
   }
@@ -2552,7 +2558,7 @@
 }
 
 @page icpl-card {
-  size: 4in 6in portrait;
+  size: A4 portrait;
   margin: 0;
 }
 
@@ -2572,6 +2578,11 @@
   body:has(.print-card-backdrop) .print-card-modal,
   body:has(.print-card-backdrop) .print-card-sheet {
     page: icpl-card;
+  }
+  body:has(.print-card-backdrop) {
+    background: #ebeefa !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   body * {
     visibility: hidden;
@@ -2623,7 +2634,7 @@
   }
   .print-card-modal {
     position: static !important;
-    width: 4in !important;
+    width: 210mm !important;
     max-width: none !important;
     max-height: none !important;
     margin: 0 auto !important;
@@ -2637,83 +2648,104 @@
     padding: 0 !important;
     gap: 0 !important;
   }
-  /* Exact physical ICPL Form 2 card sheet: 4in x 6in (101.6mm x 152.4mm) locked to @page icpl-card */
+  /* Exact Legacy Flask ICPL Form 2 PDF layout: full-bleed A4 Portrait (#ebeefa), 15mm/18mm margins, 20 table rows */
   .print-card-sheet {
     position: relative !important;
-    width: 4in !important;
-    height: 6in !important;
-    max-width: 4in !important;
-    min-height: 6in !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    max-width: none !important;
     margin: 0 auto !important;
-    padding: 0.14in !important;
+    padding: 0 !important;
     box-sizing: border-box !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    overflow: hidden !important;
-  }
-  .print-crop-mark {
-    display: block !important;
-    position: absolute !important;
-    width: 0.1in !important;
-    height: 0.1in !important;
-    pointer-events: none !important;
-    border-color: #666666 !important;
-    border-style: solid !important;
-    border-width: 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  .print-crop-mark.tl {
-    top: 0.04in;
-    left: 0.04in;
-    border-top-width: 0.6pt !important;
-    border-left-width: 0.6pt !important;
-  }
-  .print-crop-mark.tr {
-    top: 0.04in;
-    right: 0.04in;
-    border-top-width: 0.6pt !important;
-    border-right-width: 0.6pt !important;
-  }
-  .print-crop-mark.bl {
-    bottom: 0.04in;
-    left: 0.04in;
-    border-bottom-width: 0.6pt !important;
-    border-left-width: 0.6pt !important;
-  }
-  .print-crop-mark.br {
-    bottom: 0.04in;
-    right: 0.04in;
-    border-bottom-width: 0.6pt !important;
-    border-right-width: 0.6pt !important;
   }
   .print-library-card {
     position: relative !important;
     left: auto !important;
     top: auto !important;
     transform: none !important;
-    width: 100% !important;
-    height: 100% !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
     max-width: none !important;
-    min-height: 0 !important;
     box-sizing: border-box !important;
     margin: 0 !important;
-    padding: 0.14in 0.16in 0.1in !important;
+    padding: 15mm 18mm !important;
+    background: #ebeefa !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
     display: flex !important;
     flex-direction: column !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  .print-library-card .icpl-card-hdr {
+    grid-template-columns: 20mm 1fr 22mm !important;
+    align-items: center !important;
+    margin-bottom: 4mm !important;
+  }
+  .print-library-card .icpl-card-seal {
+    width: 20mm !important;
+    height: 20mm !important;
+    border-width: 0.5mm !important;
+  }
+  .print-library-card .icpl-card-photo {
+    width: 22mm !important;
+    height: 22mm !important;
+    border-width: 0.35mm !important;
+  }
+  .print-library-card .icpl-card-org {
+    font-size: 11pt !important;
+  }
+  .print-library-card .icpl-card-office {
+    font-size: 8pt !important;
+  }
+  .print-library-card .icpl-card-title-block {
+    margin: 4mm 0 5mm !important;
+  }
+  .print-library-card .icpl-card-title {
+    font-size: 13pt !important;
+  }
+  .print-library-card .icpl-card-sub {
+    font-size: 8pt !important;
+  }
+  .print-library-card .icpl-card-fields {
+    margin-top: 2mm !important;
+    font-size: 9pt !important;
+  }
+  .print-library-card .icpl-field-line {
+    min-height: 6mm !important;
+    margin-bottom: 1.5mm !important;
+  }
+  .print-library-card .icpl-field-two-col {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8mm !important;
+  }
+  .print-library-card .icpl-renew-row {
+    font-size: 9pt !important;
+    margin: 2mm 0 !important;
+  }
+  .print-library-card .icpl-card-table {
+    margin-top: 5mm !important;
+    font-size: 7.2pt !important;
+  }
+  .print-library-card .icpl-card-table thead th {
+    height: 9mm !important;
+    font-size: 7.2pt !important;
+    padding: 1.5mm 2mm !important;
+  }
   .print-library-card .icpl-card-table tbody td {
-    height: 16px !important;
+    height: 5mm !important;
+    padding: 0.6mm 2mm !important;
   }
   .print-library-card .icpl-card-footer {
-    margin-top: auto !important;
-    padding-top: 4px !important;
+    margin-top: 4mm !important;
+    font-size: 7pt !important;
+    color: #78788c !important;
   }
   .bf-header,
   .bf-member-search,
