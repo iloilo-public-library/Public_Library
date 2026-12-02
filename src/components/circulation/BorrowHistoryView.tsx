@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   CreditCard,
   Download,
   Eye,
@@ -34,6 +35,7 @@ import {
   type CirculationToast,
   type LibraryCardRow,
   type ReturnItemRow,
+  type StaffBorrowRequestsResponse,
   formatCardTypeLabel,
   formatPhp,
   getDaysOverdue,
@@ -406,6 +408,13 @@ export function BorrowHistoryView({
     "/api/admin/data?resource=returns&page=1&pageSize=1",
     swrPrivateConfig
   );
+  const { data: pendingReqStat } = useSWR<StaffBorrowRequestsResponse>(
+    "/api/staff/borrow-requests?status=pending",
+    swrPrivateConfig
+  );
+  const pendingRequestCount = Number(
+    pendingReqStat?.pending_count ?? pendingReqStat?.requests?.length ?? 0
+  );
 
   const revalidateAll = useCallback(async () => {
     await Promise.all([
@@ -771,6 +780,18 @@ export function BorrowHistoryView({
               <Link href={borrowingFormHref} className="circ-view-switch-link">
                 <CreditCard className="h-4 w-4" aria-hidden="true" />
                 <span>Borrowing Form</span>
+              </Link>
+              <Link href={`${borrowingFormHref}?tab=requests`} className="circ-view-switch-link">
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                <span>Pending Requests</span>
+                {pendingRequestCount > 0 && (
+                  <span
+                    className="circ-view-switch-badge"
+                    aria-label={`${pendingRequestCount} pending`}
+                  >
+                    {pendingRequestCount}
+                  </span>
+                )}
               </Link>
               <Link href={borrowHistoryHref} className="circ-view-switch-link active" aria-current="page">
                 <History className="h-4 w-4" aria-hidden="true" />

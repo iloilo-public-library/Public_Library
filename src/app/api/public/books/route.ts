@@ -21,6 +21,7 @@ interface InventoryRow {
 interface BookRow {
   id: number;
   call_number: string | null;
+  catalog_code: string | null;
   date_received: string | null;
   class: string | null;
   author: string | null;
@@ -63,7 +64,7 @@ export async function GET(request?: Request) {
       .from("books")
       .select(
         `
-        id, call_number, date_received, class, author, title, isbn, edition,
+        id, call_number, catalog_code, date_received, class, author, title, isbn, edition,
         page_count, category, source_of_fund, cost_price, publisher, copy_right,
         subtitle, published_date, description, language, thumbnail_url, api_source,
         is_borrowable, created_at, updated_at,
@@ -94,10 +95,21 @@ export async function GET(request?: Request) {
 
       const bookClass = cleanCatalogField(b.class, "General Collection");
       const bookCategory = cleanCatalogField(b.category, "General");
+      const callNumber = b.call_number ?? "";
+      const catalogCode =
+        String(b.catalog_code ?? "").trim() ||
+        callNumber ||
+        `ICPL-BK-${String(b.id).padStart(4, "0")}`;
+      const shelfLocation =
+        inv
+          .map((row) => String(row.shelf_location ?? "").trim())
+          .find((loc) => loc.length > 0) ?? "";
 
       return {
         id: b.id,
-        call_number: b.call_number ?? "",
+        call_number: callNumber,
+        catalog_code: catalogCode,
+        shelf_location: shelfLocation,
         date_received: b.date_received ?? "",
         class: bookClass,
         genre: bookClass,

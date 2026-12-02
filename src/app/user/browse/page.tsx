@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Heart,
   Layers,
+  Lock,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -70,10 +71,19 @@ export default function UserBrowsePage() {
     ok?: boolean;
     favoriteBookIds?: number[];
   }>("/api/user/favorites", swrPrivateConfig);
+  const { data: borrowReqData, mutate: mutateBorrowRequests } = useSWR<{
+    ok?: boolean;
+    pending_book_ids?: number[];
+    pending_count?: number;
+  }>("/api/user/borrow-requests", swrPrivateConfig);
 
   const favoriteIds = useMemo(
     () => new Set<number>(favData?.favoriteBookIds ?? []),
     [favData]
+  );
+  const pendingBookIds = useMemo(
+    () => new Set<number>(borrowReqData?.pending_book_ids ?? []),
+    [borrowReqData]
   );
 
   useEffect(() => {
@@ -171,10 +181,32 @@ export default function UserBrowsePage() {
               <X className="h-3.5 w-3.5" /> Reset
             </button>
           )}
-          <Button variant="secondary" size="sm" onClick={() => mutate()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              mutate();
+              mutateBorrowRequests();
+            }}
+          >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
+      </div>
+
+      {/* Circulation Policy Notice */}
+      <div
+        role="note"
+        className="mb-5 flex items-start gap-2.5 rounded-xl border border-warn/25 bg-warn/8 px-4 py-3 text-xs leading-relaxed text-tl"
+      >
+        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+        <p>
+          <span className="font-semibold text-white">In-Library Use Only titles:</span> Some
+          reference and archival books are not allowed to be borrowed outside the library or
+          brought home. Items marked{" "}
+          <span className="font-semibold text-warn">In-Library Use Only</span> may only be read
+          inside the library. Select any borrowable title to submit a borrow request.
+        </p>
       </div>
 
       {/* Unified Command Search & Filter Bar */}
@@ -367,7 +399,11 @@ export default function UserBrowsePage() {
             const isFav = favoriteIds.has(book.id);
             return (
               <div key={book.id} className="relative">
-                <BookCard book={book} onSelect={setActiveBook} />
+                <BookCard
+                  book={book}
+                  onSelect={setActiveBook}
+                  hasPendingRequest={pendingBookIds.has(book.id)}
+                />
                 <button
                   type="button"
                   onClick={(e) => {
@@ -395,6 +431,10 @@ export default function UserBrowsePage() {
         isAuthenticated
         isFavorite={activeBook ? favoriteIds.has(activeBook.id) : false}
         onToggleFavorite={toggleFavorite}
+        hasPendingRequest={activeBook ? pendingBookIds.has(activeBook.id) : false}
+        onBorrowRequested={() => {
+          mutateBorrowRequests();
+        }}
       />
     </MemberShell>
   );

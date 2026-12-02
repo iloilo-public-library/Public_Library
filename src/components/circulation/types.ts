@@ -112,6 +112,105 @@ export interface CirculationToast {
   tone: "success" | "danger" | "info";
 }
 
+export interface StaffBorrowRequestPatronCard {
+  id: number;
+  card_number: string | null;
+  card_type: string | null;
+  valid_until: string | null;
+  is_expired: boolean;
+  status: string;
+}
+
+export interface StaffBorrowRequestPatron {
+  id: number;
+  firstname: string;
+  lastname: string;
+  fullname: string;
+  email: string;
+  username: string;
+  phone_number: string;
+  city: string;
+  province: string;
+  address: string;
+  school: string;
+  occupation: string;
+  is_government: boolean;
+  is_government_employee: boolean;
+  is_student: boolean;
+  patron_category: string;
+  is_active: boolean;
+  is_approved: boolean;
+  has_library_card: boolean;
+  library_card_status: "active" | "expired" | "none";
+  library_card_number: string | null;
+  library_card: StaffBorrowRequestPatronCard | null;
+}
+
+export interface StaffBorrowRequestBook {
+  id: number;
+  catalog_code: string | null;
+  call_number: string | null;
+  title: string;
+  author: string;
+  isbn: string | null;
+  shelf_location: string | null;
+  available_copies: number;
+  total_copies: number;
+  is_borrowable: boolean;
+  thumbnail_url: string | null;
+}
+
+export interface StaffBorrowRequestCopy {
+  id: number;
+  accession_number: string | null;
+  copy_number: number | null;
+  condition: string | null;
+  shelf_location?: string | null;
+}
+
+export interface StaffBorrowRequestItem {
+  id: number;
+  user_id: number;
+  book_id: number;
+  copy_id: number | null;
+  quantity: number;
+  requested_return_date: string;
+  notes: string | null;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+  admin_note: string | null;
+  library_card_id: number | null;
+  created_at: string;
+  updated_at: string;
+  patron: StaffBorrowRequestPatron | null;
+  book: StaffBorrowRequestBook | null;
+  available_physical_copies: StaffBorrowRequestCopy[];
+  assigned_copy: StaffBorrowRequestCopy | null;
+}
+
+export interface StaffBorrowRequestsResponse {
+  ok?: boolean;
+  pending_count?: number;
+  total?: number;
+  requests?: StaffBorrowRequestItem[];
+  error?: string;
+}
+
+export interface ApproveBorrowRequestResponse {
+  ok?: boolean;
+  approval?: {
+    request_id: number;
+    library_card_id: number;
+    library_card_book_id: number;
+    book_id: number;
+    copy_id: number;
+    accession_number: string | null;
+    date_return: string;
+  };
+  error?: string;
+}
+
 export function getManilaTodayISO(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",

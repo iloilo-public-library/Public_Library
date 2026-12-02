@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
   AlertTriangle,
   BookOpen,
   Calendar,
   CheckCircle2,
+  ClipboardList,
   CreditCard,
   History,
   Image as ImageIcon,
   Loader2,
+  Lock,
   Printer,
   RotateCcw,
   Search,
@@ -20,32 +23,26 @@ import {
   UserCheck,
   UserPlus,
   X,
-  ChevronDown,
-  ChevronRight,
   Settings,
-  HelpCircle,
-  Info,
   AlertCircle,
   Clock,
   User,
-  Users,
   BookMarked,
-  Tag,
-  ArrowRight,
-  ArrowLeft,
-  MoreHorizontal,
-  Minimize2,
-  Maximize2,
 } from "lucide-react";
 import { StaffShell } from "@/components/layout/StaffShell";
 import { apiMutate, swrPrivateConfig } from "@/lib/api";
+import { PendingBorrowRequestsPanel } from "./PendingBorrowRequestsPanel";
 import {
   CIRCULATION_POLICY,
+  type ApproveBorrowRequestResponse,
   type CatalogBook,
   type CatalogBookCopy,
   type CirculationToast,
   type LibraryCardRow,
   type PickerMember,
+  type StaffBorrowRequestCopy,
+  type StaffBorrowRequestItem,
+  type StaffBorrowRequestsResponse,
   addDaysToIsoDate,
   computeAutoValidUntil,
   formatPhp,
@@ -53,6 +50,21 @@ import {
   getManilaTodayISO,
 } from "./types";
 import "./circulation.css";
+
+function BorrowRequestsTabSync({
+  onTabChange,
+}: {
+  onTabChange: (view: "form" | "requests") => void;
+}) {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  useEffect(() => {
+    if (tabParam === "requests") {
+      onTabChange("requests");
+    }
+  }, [tabParam, onTabChange]);
+  return null;
+}
 
 interface SelectedBookEntry {
   key: string;
@@ -128,7 +140,13 @@ export function BorrowingFormView({
   const borrowingFormHref = `${basePrefix}/library-cards`;
   const borrowHistoryHref = `${basePrefix}/records-returns`;
 
+  const [activeView, setActiveView] = useState<"form" | "requests">("form");
   const [tab, setTab] = useState<"member" | "borrower">("member");
+
+  const [activeBorrowRequest, setActiveBorrowRequest] = useState<StaffBorrowRequestItem | null>(null);
+  const [requestReturnDate, setRequestReturnDate] = useState("");
+  const [requestAdminNote, setRequestAdminNote] = useState("");
+  const [requestSelectedCopyId, setRequestSelectedCopyId] = useState<number | null>(null);
 
   const [memberQuery, setMemberQuery] = useState("");
   const [debouncedMemberQ, setDebouncedMemberQ] = useState("");
@@ -304,6 +322,24 @@ export function BorrowingFormView({
     swrPrivateConfig
   );
 
+  const {
+    data: pendingRequestsData,
+    error: pendingRequestsError,
+    isLoading: pendingRequestsLoading,
+    mutate: mutatePendingRequests,
+  } = useSWR<StaffBorrowRequestsResponse>(
+    "/api/staff/borrow-requests?status=pending",
+    swrPrivateConfig
+  );
+
+  const pendingRequests = useMemo(
+    () => pendingRequestsData?.requests ?? [],
+    [pendingRequestsData?.requests]
+  );
+  const pendingRequestCount = Number(
+    pendingRequestsData?.pending_count ?? pendingRequests.length
+  );
+
   const trimmedMemberQ = memberQuery.trim();
   const memberSearchPending =
     trimmedMemberQ.length > 0 &&
@@ -442,6 +478,10 @@ export function BorrowingFormView({
   };
 
   const handleAddBook = (b: CatalogBook, specificCopy?: CatalogBookCopy) => {
+    if (b.is_borrowable === false) {
+      showToast(`"${b.title}" is for In-Library Use Only and cannot be borrowed outside.`, "danger");
+      return;
+    }
     const avail = getAvailableCopyCount(b);
     if (avail <= 0) {
       showToast(`"${b.title}" has no borrowable copies available.`, "danger");
@@ -589,12 +629,128 @@ export function BorrowingFormView({
     setAdminBackdate(false);
     setBackdateIssued(todayISO);
     setBackdateReason("");
+    setActiveBorrowRequest(null);
+    setRequestReturnDate("");
+    setRequestAdminNote("");
+    setRequestSelectedCopyId(null);
     handleClearPhoto();
     setFormError(null);
     setReceipt(null);
   };
 
+  const handleSwitchView = useCallback(
+    (nextView: "form" | "requests") => {
+      setActiveView(nextView);
+      if (typeof window !== "undefined") {
+        const targetUrl =
+          nextView === "requests" ? `${borrowingFormHref}?tab=requests` : borrowingFormHref;
+        window.history.replaceState(null, "", targetUrl);
+      }
+    },
+    [borrowingFormHref]
+  );
+
+  const handleReviewAndAutoFill = useCallback(
+    (req: StaffBorrowRequestItem, selectedCopy: StaffBorrowRequestCopy | null) => {
+      const patron = req.patron;
+      const book = req.book;
+      const fullName =
+        patron?.fullname ||
+        `${patron?.firstname ?? ""} ${patron?.lastname ?? ""}`.trim() ||
+        `Patron #${req.user_id}`;
+      const nameParts = fullName.trim().split(/\s+/);
+      const resolvedFirst = patron?.firstname || nameParts[0] || "";
+      const resolvedLast = patron?.lastname || nameParts.slice(1).join(" ") || "";
+
+      setActiveBorrowRequest(req);
+      setTab("member");
+      setSelectedMember({
+        id: req.user_id,
+        fullname: fullName,
+        firstname: resolvedFirst,
+        lastname: resolvedLast,
+        email: patron?.email,
+        is_active: patron?.is_active ?? true,
+        is_approved: patron?.is_approved ?? true,
+        library_card_number: patron?.library_card_number ?? null,
+      });
+      setMemberQuery(fullName);
+      setFirstname(resolvedFirst);
+      setLastname(resolvedLast);
+      setPhone(patron?.phone_number ?? "");
+      setAddress(patron?.address ?? "");
+
+      const existingCardType = patron?.library_card?.card_type;
+      const resolvedCardType =
+        existingCardType === "city_govt" || existingCardType === "regular"
+          ? existingCardType
+          : patron?.is_government_employee || patron?.is_government
+            ? "city_govt"
+            : "regular";
+      setCardType(resolvedCardType);
+      setValidUntil(
+        patron?.library_card?.valid_until || computeAutoValidUntil(resolvedCardType)
+      );
+
+      const effectiveCopy =
+        selectedCopy ?? req.available_physical_copies?.[0] ?? null;
+      setRequestSelectedCopyId(effectiveCopy?.id ?? null);
+
+      if (book) {
+        const catalogBook: CatalogBook = {
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          isbn: book.isbn ?? "",
+          category: "",
+          thumbnail_url: book.thumbnail_url ?? "",
+          available_copies: Number(book.available_copies ?? 0),
+          total_copies: Number(book.total_copies ?? 0),
+          catalog_code: book.catalog_code ?? undefined,
+          call_number: book.call_number ?? undefined,
+          is_borrowable: book.is_borrowable,
+        };
+        setSelectedBooks([
+          {
+            key: effectiveCopy ? `copy:${effectiveCopy.id}` : `book:${book.id}`,
+            book: catalogBook,
+            copy_id: effectiveCopy?.id ?? null,
+            accession_number: effectiveCopy?.accession_number ?? undefined,
+            quantity: 1,
+          },
+        ]);
+      } else {
+        setSelectedBooks([]);
+      }
+
+      setRequestReturnDate(req.requested_return_date || expectedDueISO);
+      setRequestAdminNote("");
+      setAdminBackdate(false);
+      setBackdateIssued(todayISO);
+      setBackdateReason("");
+      setFormError(null);
+      setReceipt(null);
+      handleSwitchView("form");
+      showToast(
+        `Auto-filled borrowing form from Request #${req.id} (${fullName}).`,
+        "info"
+      );
+    },
+    [expectedDueISO, handleSwitchView, showToast, todayISO]
+  );
+
+  const handleDetachBorrowRequest = () => {
+    handleReset();
+    showToast("Detached borrow request. Form reset for manual entry.", "info");
+  };
+
   const handleSwitchTab = (next: "member" | "borrower") => {
+    if (activeBorrowRequest && next === "borrower") {
+      setActiveBorrowRequest(null);
+      setRequestReturnDate("");
+      setRequestAdminNote("");
+      setRequestSelectedCopyId(null);
+    }
     setTab(next);
     setFormError(null);
     setMemberDropOpen(false);
@@ -617,8 +773,12 @@ export function BorrowingFormView({
       setFormError("First name and last name are required.");
       return;
     }
-    if (!cardType) {
+    if (!activeBorrowRequest && !cardType) {
       setFormError("Please select a Card Type.");
+      return;
+    }
+    if (activeBorrowRequest && (!requestReturnDate || !/^\d{4}-\d{2}-\d{2}$/.test(requestReturnDate))) {
+      setFormError("Please select a valid return date for this borrow request.");
       return;
     }
     if (selectedBooks.length === 0) {
@@ -660,6 +820,64 @@ export function BorrowingFormView({
     setSubmitting(true);
     setFormError(null);
     try {
+      if (activeBorrowRequest) {
+        const primaryEntry = selectedBooks[0];
+        const chosenCopyId = requestSelectedCopyId ?? primaryEntry.copy_id ?? null;
+        const approveBody: Record<string, unknown> = {
+          copy_id: chosenCopyId,
+          date_return: requestReturnDate || expectedDueISO,
+        };
+        if (requestAdminNote.trim().length > 0) {
+          approveBody.admin_note = requestAdminNote.trim();
+        }
+
+        const res = (await apiMutate(
+          `/api/staff/borrow-requests/${activeBorrowRequest.id}/approve`,
+          {
+            method: "POST",
+            body: approveBody,
+          }
+        )) as ApproveBorrowRequestResponse;
+
+        await Promise.all([mutateCards(), mutateBooks(), mutatePendingRequests()]);
+        setConfirmOpen(false);
+
+        const approval = res.approval;
+        const approvedRequestId = activeBorrowRequest.id;
+        setReceipt({
+          cardId: approval?.library_card_id ?? 0,
+          category: "member",
+          fullname: `${firstname.trim()} ${lastname.trim()}`.trim(),
+          dateIssued: todayISO,
+          dateReturn: approval?.date_return || requestReturnDate || expectedDueISO,
+          cardType:
+            cardType === "city_govt"
+              ? "Iloilo City Government (LGU)"
+              : "Regular / Student / Others",
+          validUntil: validUntil.trim() || "—",
+          books: [
+            {
+              bookId: approval?.book_id ?? primaryEntry.book.id,
+              title: primaryEntry.book.title,
+              author: primaryEntry.book.author,
+              isbn: primaryEntry.book.isbn || "",
+              accessionNumber:
+                approval?.accession_number ?? primaryEntry.accession_number,
+              quantity: 1,
+            },
+          ],
+        });
+        setActiveBorrowRequest(null);
+        setRequestReturnDate("");
+        setRequestAdminNote("");
+        setRequestSelectedCopyId(null);
+        showToast(
+          `Borrow request #${approvedRequestId} approved and library card issued!`,
+          "success"
+        );
+        return;
+      }
+
       const bookIdsPayload = selectedBooks.map((entry) =>
         entry.copy_id
           ? { book_id: entry.book.id, copy_id: entry.copy_id, qty: 1 }
@@ -731,7 +949,10 @@ export function BorrowingFormView({
   };
 
   return (
-    <StaffShell title="Borrowing Form" role={role}>
+    <StaffShell title={activeView === "requests" ? "Pending Borrow Requests" : "Borrowing Form"} role={role}>
+      <Suspense fallback={null}>
+        <BorrowRequestsTabSync onTabChange={setActiveView} />
+      </Suspense>
       <div className="admin-circulation-page bf-modern">
         {/* Modern Header */}
         <header className="bf-header no-print">
@@ -740,16 +961,42 @@ export function BorrowingFormView({
               <CreditCard className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
-              <h1>Borrowing Registration</h1>
+              <h1>
+                {activeView === "requests"
+                  ? "Pending Borrow Requests"
+                  : "Borrowing Registration"}
+              </h1>
               <p className="bf-subtitle">Dr. Graciano Lopez Jaena Learning Resource Center</p>
             </div>
           </div>
           <div className="bf-header-right">
             <nav className="circ-view-switch" aria-label="Borrow management views">
-              <Link href={borrowingFormHref} className="circ-view-switch-link active" aria-current="page">
+              <button
+                type="button"
+                onClick={() => handleSwitchView("form")}
+                className={`circ-view-switch-link${activeView === "form" ? " active" : ""}`}
+                aria-current={activeView === "form" ? "page" : undefined}
+              >
                 <CreditCard className="h-4 w-4" aria-hidden="true" />
                 <span>Borrowing Form</span>
-              </Link>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchView("requests")}
+                className={`circ-view-switch-link${activeView === "requests" ? " active" : ""}`}
+                aria-current={activeView === "requests" ? "page" : undefined}
+              >
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                <span>Pending Requests</span>
+                {pendingRequestCount > 0 && (
+                  <span
+                    className="circ-view-switch-badge"
+                    aria-label={`${pendingRequestCount} pending`}
+                  >
+                    {pendingRequestCount}
+                  </span>
+                )}
+              </button>
               <Link href={borrowHistoryHref} className="circ-view-switch-link">
                 <History className="h-4 w-4" aria-hidden="true" />
                 <span>Borrow History</span>
@@ -758,58 +1005,97 @@ export function BorrowingFormView({
             <div className="bf-date-display">
               {todayLong}
             </div>
-            <div
-              className="bf-mode-selector"
-              role="tablist"
-              aria-label="Registration type"
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
-                  e.preventDefault();
-                  const next =
-                    e.key === "Home"
-                      ? "member"
-                      : e.key === "End"
-                        ? "borrower"
-                        : tab === "member"
+            {activeView === "form" && (
+              <div
+                className="bf-mode-selector"
+                role="tablist"
+                aria-label="Registration type"
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
+                    e.preventDefault();
+                    const next =
+                      e.key === "Home"
+                        ? "member"
+                        : e.key === "End"
                           ? "borrower"
-                          : "member";
-                  handleSwitchTab(next);
-                  document.getElementById(next === "member" ? "bf-tab-member" : "bf-tab-borrower")?.focus();
-                }
-              }}
-            >
-              <button
-                id="bf-tab-member"
-                type="button"
-                role="tab"
-                aria-selected={tab === "member"}
-                aria-controls="bf-form-panel"
-                tabIndex={tab === "member" ? 0 : -1}
-                className={`bf-tab ${tab === "member" ? "active" : ""}`}
-                onClick={() => handleSwitchTab("member")}
+                          : tab === "member"
+                            ? "borrower"
+                            : "member";
+                    handleSwitchTab(next);
+                    document.getElementById(next === "member" ? "bf-tab-member" : "bf-tab-borrower")?.focus();
+                  }
+                }}
               >
-                <UserCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Member</span>
-              </button>
-              <button
-                id="bf-tab-borrower"
-                type="button"
-                role="tab"
-                aria-selected={tab === "borrower"}
-                aria-controls="bf-form-panel"
-                tabIndex={tab === "borrower" ? 0 : -1}
-                className={`bf-tab ${tab === "borrower" ? "active" : ""}`}
-                onClick={() => handleSwitchTab("borrower")}
-              >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>Borrower</span>
-              </button>
-            </div>
+                <button
+                  id="bf-tab-member"
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "member"}
+                  aria-controls="bf-form-panel"
+                  tabIndex={tab === "member" ? 0 : -1}
+                  className={`bf-tab ${tab === "member" ? "active" : ""}`}
+                  onClick={() => handleSwitchTab("member")}
+                >
+                  <UserCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>Member</span>
+                </button>
+                <button
+                  id="bf-tab-borrower"
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "borrower"}
+                  aria-controls="bf-form-panel"
+                  tabIndex={tab === "borrower" ? 0 : -1}
+                  className={`bf-tab ${tab === "borrower" ? "active" : ""}`}
+                  onClick={() => handleSwitchTab("borrower")}
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Borrower</span>
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
-        {/* Contextual Member Search - Only shown for Member tab */}
-        {tab === "member" && (
+        {activeView === "requests" ? (
+          <PendingBorrowRequestsPanel
+            requests={pendingRequests}
+            isLoading={pendingRequestsLoading}
+            error={pendingRequestsError}
+            canBorrow={canBorrow}
+            onRefresh={() => mutatePendingRequests()}
+            onReviewAndAutoFill={handleReviewAndAutoFill}
+            onToast={showToast}
+          />
+        ) : (
+          <>
+            {/* Auto-Filled Borrow Request Banner */}
+            {activeBorrowRequest && (
+              <div className="brq-autofill-banner no-print" role="status" aria-live="polite">
+                <div className="brq-autofill-info">
+                  <div className="brq-autofill-title">
+                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Auto-filled from registered patron profile</span>
+                    <span className="brq-req-id">Request #{activeBorrowRequest.id}</span>
+                  </div>
+                  <p className="brq-autofill-sub">
+                    Patron details are locked from the verified account. Confirm the physical copy and due date below to approve and issue atomically.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="bf-btn bf-btn-secondary bf-btn-sm"
+                  onClick={handleDetachBorrowRequest}
+                  disabled={submitting}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span>Clear / Detach Request</span>
+                </button>
+              </div>
+            )}
+
+            {/* Contextual Member Search - Only shown for Member tab when not fulfilling a borrow request */}
+            {tab === "member" && !activeBorrowRequest && (
           <div className="bf-member-search no-print">
             <div className="bf-search-header">
               <Search className="h-4 w-4" aria-hidden="true" />
@@ -1034,7 +1320,7 @@ export function BorrowingFormView({
                       id="cf-fn"
                       type="text"
                       value={firstname}
-                      readOnly={tab === "member"}
+                      readOnly={tab === "member" || !!activeBorrowRequest}
                       onChange={(e) => setFirstname(e.target.value)}
                       placeholder="First name"
                       required
@@ -1047,14 +1333,14 @@ export function BorrowingFormView({
                       id="cf-ln"
                       type="text"
                       value={lastname}
-                      readOnly={tab === "member"}
+                      readOnly={tab === "member" || !!activeBorrowRequest}
                       onChange={(e) => setLastname(e.target.value)}
                       placeholder="Last name"
                       required
                       className="bf-input"
                     />
                   </div>
-                  {!(isLibrarian && tab === "member") && (
+                  {(!(isLibrarian && tab === "member") || !!activeBorrowRequest) && (
                     <>
                       <div className="bf-field-group">
                         <label htmlFor="cf-phone" className="bf-label">Phone Number</label>
@@ -1062,6 +1348,7 @@ export function BorrowingFormView({
                           id="cf-phone"
                           type="text"
                           value={phone}
+                          readOnly={!!activeBorrowRequest}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="e.g. 0912-345-6789"
                           className="bf-input"
@@ -1073,6 +1360,7 @@ export function BorrowingFormView({
                           id="cf-addr"
                           type="text"
                           value={address}
+                          readOnly={!!activeBorrowRequest}
                           onChange={(e) => setAddress(e.target.value)}
                           placeholder="Home or office address"
                           className="bf-input"
@@ -1163,6 +1451,7 @@ export function BorrowingFormView({
                 </div>
 
                 <div className="bf-book-search">
+                  {!activeBorrowRequest && (
                   <div className="bf-combo" ref={bookComboRef}>
                     <div className="bf-search-input-wrapper bf-book-search-wrapper">
                       <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
@@ -1279,8 +1568,9 @@ export function BorrowingFormView({
                           </div>
                         ) : (
                           filteredBooks.map((b, idx) => {
+                            const isInLibraryOnly = b.is_borrowable === false;
                             const avail = getAvailableCopyCount(b);
-                            const outOfStock = avail <= 0;
+                            const outOfStock = isInLibraryOnly || avail <= 0;
                             const sampleAccessions = (b.copies ?? [])
                               .filter((cp) => String(cp.circulation_status ?? "Available") === "Available" && cp.accession_number)
                               .slice(0, 2)
@@ -1306,7 +1596,11 @@ export function BorrowingFormView({
                                   </div>
                                 </div>
                                 <span className={`bf-book-dropdown-status ${outOfStock ? "out" : "in"}`}>
-                                  {outOfStock ? "Out of stock" : `${avail} available`}
+                                  {isInLibraryOnly
+                                    ? "In-Library Use Only"
+                                    : outOfStock
+                                      ? "Out of stock"
+                                      : `${avail} available`}
                                 </span>
                               </button>
                             );
@@ -1315,6 +1609,7 @@ export function BorrowingFormView({
                       </div>
                     )}
                   </div>
+                  )}
 
                 {selectedBooks.length > 0 && (
                   <div className="bf-selected-books" aria-live="polite">
@@ -1336,28 +1631,67 @@ export function BorrowingFormView({
                               {entry.accession_number ? ` · Copy: ${entry.accession_number}` : ""}
                             </div>
                           </div>
-                          <div className="bf-selected-book-controls">
-                            <div className="bf-qty-control">
-                              <label htmlFor={`qty-${entry.key}`} className="bf-qty-label">Qty</label>
-                              <input
-                                id={`qty-${entry.key}`}
-                                type="number"
-                                min={1}
-                                max={Math.max(1, entry.copy_id ? 1 : getAvailableCopyCount(entry.book))}
-                                value={entry.quantity}
-                                onChange={(e) => handleUpdateEntryQty(entry.key, Number(e.target.value) || 1)}
-                                className="bf-qty-input"
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              className="bf-btn bf-btn-icon bf-btn-danger"
-                              aria-label={`Remove ${entry.book.title}`}
-                              onClick={() => handleRemoveEntry(entry.key)}
-                              disabled={submitting}
-                            >
-                              <X className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                            <div className="bf-selected-book-controls">
+                            {activeBorrowRequest ? (
+                              activeBorrowRequest.available_physical_copies.length > 0 ? (
+                                <select
+                                  aria-label="Select physical accession copy"
+                                  className="bf-input bf-select brq-copy-select"
+                                  value={requestSelectedCopyId ?? ""}
+                                  onChange={(e) => {
+                                    const nextId = Number(e.target.value) || null;
+                                    setRequestSelectedCopyId(nextId);
+                                    const matched = activeBorrowRequest.available_physical_copies.find(
+                                      (cp) => cp.id === nextId
+                                    );
+                                    setSelectedBooks((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              copy_id: nextId,
+                                              accession_number: matched?.accession_number ?? undefined,
+                                            }
+                                          : item
+                                      )
+                                    );
+                                  }}
+                                >
+                                  {activeBorrowRequest.available_physical_copies.map((cp) => (
+                                    <option key={cp.id} value={cp.id}>
+                                      {cp.accession_number || `Copy #${cp.copy_number ?? cp.id}`}
+                                      {cp.condition ? ` · ${cp.condition}` : ""}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="brq-badge brq-badge-neutral">Auto-assign copy</span>
+                              )
+                            ) : (
+                              <>
+                                <div className="bf-qty-control">
+                                  <label htmlFor={`qty-${entry.key}`} className="bf-qty-label">Qty</label>
+                                  <input
+                                    id={`qty-${entry.key}`}
+                                    type="number"
+                                    min={1}
+                                    max={Math.max(1, entry.copy_id ? 1 : getAvailableCopyCount(entry.book))}
+                                    value={entry.quantity}
+                                    onChange={(e) => handleUpdateEntryQty(entry.key, Number(e.target.value) || 1)}
+                                    className="bf-qty-input"
+                                  />
+                                </div>
+                                <button
+                                  type="button"
+                                  className="bf-btn bf-btn-icon bf-btn-danger"
+                                  aria-label={`Remove ${entry.book.title}`}
+                                  onClick={() => handleRemoveEntry(entry.key)}
+                                  disabled={submitting}
+                                >
+                                  <X className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1411,20 +1745,48 @@ export function BorrowingFormView({
                   </div>
 
                   <div className="bf-field-group bf-field-wide">
-                    <label htmlFor="cf-due" className="bf-label">Due Date (Server Calculated) <span className="bf-required">*</span></label>
+                    <label htmlFor="cf-due" className="bf-label">
+                      {activeBorrowRequest ? "Return Date (From Request)" : "Due Date (Server Calculated)"}{" "}
+                      <span className="bf-required">*</span>
+                    </label>
                     <input
                       id="cf-due"
                       type="date"
-                      value={expectedDueISO}
-                      readOnly
+                      value={activeBorrowRequest ? requestReturnDate : expectedDueISO}
+                      min={activeBorrowRequest ? todayISO : undefined}
+                      readOnly={!activeBorrowRequest}
+                      onChange={
+                        activeBorrowRequest
+                          ? (e) => setRequestReturnDate(e.target.value)
+                          : undefined
+                      }
                       required
                       className="bf-input"
                     />
                     <div className="bf-field-hint">
                       <Clock className="h-3 w-3" aria-hidden="true" />
-                      Auto-calculated: {CIRCULATION_POLICY.DEFAULT_LOAN_DAYS} days from issuance
+                      {activeBorrowRequest
+                        ? `Pre-filled from patron's requested return date (${activeBorrowRequest.requested_return_date})`
+                        : `Auto-calculated: ${CIRCULATION_POLICY.DEFAULT_LOAN_DAYS} days from issuance`}
                     </div>
                   </div>
+
+                  {activeBorrowRequest && (
+                    <div className="bf-field-group bf-field-wide">
+                      <label htmlFor="cf-req-note" className="bf-label">
+                        Approval Note (Optional)
+                      </label>
+                      <input
+                        id="cf-req-note"
+                        type="text"
+                        value={requestAdminNote}
+                        onChange={(e) => setRequestAdminNote(e.target.value)}
+                        placeholder="Optional pickup instructions or note for the patron…"
+                        maxLength={500}
+                        className="bf-input"
+                      />
+                    </div>
+                  )}
 
                   <div className="bf-field-group">
                     <label htmlFor="cf-ctype" className="bf-label">Card Type <span className="bf-required">*</span></label>
@@ -1524,13 +1886,25 @@ export function BorrowingFormView({
             <button
               type="submit"
               className={`bf-btn bf-btn-primary ${tab === "member" ? "" : "bf-btn-success"}`}
-              disabled={!canBorrow || submitting || selectedBooks.length === 0 || limitExceeded || !!stockProblemEntry || !!memberBlockedReason || !cardType || !firstname.trim() || !lastname.trim()}
+              disabled={
+                !canBorrow ||
+                submitting ||
+                selectedBooks.length === 0 ||
+                limitExceeded ||
+                !!stockProblemEntry ||
+                !!memberBlockedReason ||
+                (!activeBorrowRequest && !cardType) ||
+                !firstname.trim() ||
+                !lastname.trim()
+              }
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Processing…
                 </>
+              ) : activeBorrowRequest ? (
+                <>Approve &amp; Issue Borrow Request</>
               ) : (
                 <>
                   {tab === "member" ? "Register Member" : "Register Borrower"}
@@ -1539,6 +1913,8 @@ export function BorrowingFormView({
             </button>
           </div>
         </form>
+          </>
+        )}
 
         {/* Confirmation Modal */}
         {confirmOpen && selectedBooks.length > 0 && (
@@ -1560,7 +1936,9 @@ export function BorrowingFormView({
               <div className="bf-modal-header">
                 <h2 id="bf-confirm-title" style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
                   <CreditCard className="h-5 w-5" aria-hidden="true" />
-                  Confirm {tab === "member" ? "Member" : "Borrower"} Registration
+                  {activeBorrowRequest
+                    ? `Confirm Borrow Request Approval (#${activeBorrowRequest.id})`
+                    : `Confirm ${tab === "member" ? "Member" : "Borrower"} Registration`}
                 </h2>
                 <button
                   type="button"
@@ -1575,12 +1953,22 @@ export function BorrowingFormView({
               <div className="bf-modal-body">
                 <div className="bf-confirm-summary">
                   <div className="bf-confirm-row"><strong>Cardholder:</strong> {firstname} {lastname}</div>
-                  <div className="bf-confirm-row"><strong>Type:</strong> {tab === "member" ? "Registered Member" : "Walk-In Borrower"}</div>
+                  <div className="bf-confirm-row">
+                    <strong>Type:</strong>{" "}
+                    {activeBorrowRequest
+                      ? `Borrow Request #${activeBorrowRequest.id} (Atomic Approval)`
+                      : tab === "member"
+                        ? "Registered Member"
+                        : "Walk-In Borrower"}
+                  </div>
                   <div className="bf-confirm-row"><strong>Books:</strong> {selectedBooks.length} title{selectedBooks.length !== 1 ? "s" : ""} ({selectedTotalQty} volume{selectedTotalQty !== 1 ? "s" : ""})</div>
-                  <div className="bf-confirm-row"><strong>Date Issued:</strong> {effectiveIssueISO}</div>
-                  <div className="bf-confirm-row"><strong>Due Date:</strong> {expectedDueISO}</div>
+                  <div className="bf-confirm-row"><strong>Date Issued:</strong> {activeBorrowRequest ? todayISO : effectiveIssueISO}</div>
+                  <div className="bf-confirm-row"><strong>Due Date:</strong> {activeBorrowRequest ? requestReturnDate || expectedDueISO : expectedDueISO}</div>
                   <div className="bf-confirm-row"><strong>Card Type:</strong> {cardType === "city_govt" ? "LGU" : "Regular"}</div>
                   <div className="bf-confirm-row"><strong>Valid Until:</strong> {validUntil || "—"}</div>
+                  {activeBorrowRequest && requestAdminNote.trim() && (
+                    <div className="bf-confirm-row"><strong>Approval Note:</strong> {requestAdminNote.trim()}</div>
+                  )}
                 </div>
                 <div className="bf-confirm-books">
                   <strong>Books to Borrow:</strong>

@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Lock,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -174,6 +175,21 @@ export default function PublicBrowsePage() {
               </Button>
             </LibraryTooltip>
           </div>
+        </div>
+
+        {/* Circulation Policy Notice */}
+        <div
+          role="note"
+          className="mb-6 flex items-start gap-2.5 rounded-xl border border-warn/25 bg-warn/8 px-4 py-3 text-xs leading-relaxed text-tl"
+        >
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+          <p>
+            <span className="font-semibold text-white">In-Library Use Only titles:</span> Some
+            reference and archival books are not allowed to be borrowed outside the library or
+            brought home. Items marked{" "}
+            <span className="font-semibold text-warn">In-Library Use Only</span> may only be read
+            inside the library premises.
+          </p>
         </div>
 
         {/* Unified Single-Row Search & Filter Command Bar (No Clipped Horizontal Ribbon) */}

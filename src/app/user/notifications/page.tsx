@@ -1,13 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import {
   AlertTriangle,
   Bell,
+  BookOpen,
+  Calendar,
   CalendarDays,
   Check,
   CheckCheck,
+  Clock,
+  MapPin,
   Megaphone,
   Pin,
   RefreshCw,
@@ -43,6 +48,65 @@ interface NotificationRow {
   is_read: boolean;
 }
 
+type BorrowRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+interface PatronBorrowRequestRow {
+  id: number;
+  user_id: number;
+  book_id: number;
+  copy_id: number | null;
+  quantity: number;
+  requested_return_date: string;
+  notes: string | null;
+  status: BorrowRequestStatus;
+  reviewed_by: number | null;
+  reviewed_at: string | null;
+  admin_note: string | null;
+  library_card_id: number | null;
+  created_at: string;
+  updated_at: string;
+  book: {
+    id: number;
+    catalog_code: string;
+    call_number: string;
+    title: string;
+    author: string;
+    isbn: string;
+    shelf_location: string;
+    available_copies: number;
+    total_copies: number;
+    is_borrowable: boolean;
+    thumbnail_url: string;
+  } | null;
+  assigned_copy: {
+    id: number;
+    accession_number: string;
+    copy_number: number | null;
+  } | null;
+}
+
+const REQUEST_STATUS_META: Record<
+  BorrowRequestStatus,
+  { label: string; className: string }
+> = {
+  pending: {
+    label: "Pending",
+    className: "border-warn/35 bg-warn/12 text-warn",
+  },
+  approved: {
+    label: "Approved",
+    className: "border-accent2/35 bg-accent2/12 text-accent2",
+  },
+  rejected: {
+    label: "Rejected",
+    className: "border-danger/35 bg-danger/12 text-danger",
+  },
+  cancelled: {
+    label: "Cancelled",
+    className: "border-white/15 bg-white/6 text-white/65",
+  },
+};
+
 export default function UserNotificationsPage() {
   const { data, isLoading, mutate } = useSWR<{
     ok?: boolean;
@@ -50,13 +114,26 @@ export default function UserNotificationsPage() {
     unreadCount?: number;
   }>("/api/user/notifications", swrPrivateConfig);
 
+  const {
+    data: requestsData,
+    isLoading: requestsLoading,
+    mutate: mutateRequests,
+  } = useSWR<{
+    ok?: boolean;
+    requests?: PatronBorrowRequestRow[];
+    pending_count?: number;
+  }>("/api/user/borrow-requests", swrPrivateConfig);
+
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
 
   const rows = data?.notifications ?? [];
   const unreadCount = data?.unreadCount ?? 0;
+  const borrowRequests = requestsData?.requests ?? [];
+  const pendingRequestsCount = requestsData?.pending_count ?? 0;
 
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -87,6 +164,26 @@ export default function UserNotificationsPage() {
       setActionError(
         err instanceof Error ? err.message : "Failed to update notification. Please try again."
       );
+    }
+  };
+
+  const handleCancelRequest = async (requestId: number) => {
+    setActionError(null);
+    setCancellingId(requestId);
+    try {
+      await apiMutate(`/api/user/borrow-requests/${requestId}`, {
+        method: "PATCH",
+        body: { action: "cancel" },
+      });
+      await mutateRequests();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Failed to cancel borrow request. Please try again."
+      );
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -125,8 +222,18 @@ export default function UserNotificationsPage() {
               <CheckCheck className="h-3.5 w-3.5" /> Mark All Read
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={() => mutate()}>
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} /> Refresh
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              mutate();
+              mutateRequests();
+            }}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isLoading || requestsLoading ? "animate-spin" : ""}`}
+            />{" "}
+            Refresh
           </Button>
         </div>
       </div>
@@ -151,6 +258,136 @@ export default function UserNotificationsPage() {
           </button>
         </div>
       )}
+
+      {/* My Borrow Requests Section */}
+      <section aria-labelledby="my-borrow-requests-heading" className="mb-8">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <BookOpen className="h-4 w-4 text-accent" />
+            <h2
+              id="my-borrow-requests-heading"
+              className="text-sm font-bold tracking-[-0.01em] text-white"
+            >
+              My Borrow Requests
+            </h2>
+            {pendingRequestsCount > 0 && (
+              <span className="rounded-md border border-warn/35 bg-warn/12 px-2 py-0.5 font-mono text-[0.68rem] font-semibold text-warn">
+                {pendingRequestsCount} Pending
+              </span>
+            )}
+          </div>
+          <Link
+            href="/user/browse"
+            className="text-xs font-semibold text-accent hover:underline"
+          >
+            Browse Catalog
+          </Link>
+        </div>
+
+        {requestsLoading ? (
+          <div className="space-y-2.5">
+            <div className="h-20 animate-pulse rounded-xl bg-white/5" />
+          </div>
+        ) : borrowRequests.length === 0 ? (
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center">
+            <p className="text-xs font-medium text-tl/80">
+              You have not submitted any borrow requests yet. Visit the{" "}
+              <Link href="/user/browse" className="font-semibold text-accent hover:underline">
+                Member Book Catalog
+              </Link>{" "}
+              to request a borrowable title.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {borrowRequests.map((req) => {
+              const statusMeta =
+                REQUEST_STATUS_META[req.status] ?? REQUEST_STATUS_META.pending;
+              const catalogCode =
+                req.book?.catalog_code || req.book?.call_number || `#${req.book_id}`;
+              const isCancelling = cancellingId === req.id;
+
+              return (
+                <article
+                  key={req.id}
+                  className="rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-colors hover:border-white/20"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[0.68rem] font-semibold ${statusMeta.className}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                        <span className="font-mono text-[0.7rem] text-accent/90">
+                          {catalogCode}
+                        </span>
+                        {req.assigned_copy?.accession_number && (
+                          <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[0.66rem] text-tl">
+                            Copy: {req.assigned_copy.accession_number}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-[0.92rem] font-bold leading-snug text-white">
+                        {req.book?.title || `Book #${req.book_id}`}
+                      </h3>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-tl/75">
+                        {req.book?.author && <span>{req.book.author}</span>}
+                        {req.book?.shelf_location && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3 text-accent/65" />
+                            {req.book.shelf_location}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3 text-accent/65" />
+                          Requested return:{" "}
+                          <strong className="font-medium text-white">
+                            {req.requested_return_date}
+                          </strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[0.68rem] text-white/45">
+                          <Clock className="h-3 w-3" />
+                          {formatRelativeTime(req.created_at)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {req.status === "pending" && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={isCancelling}
+                        onClick={() => handleCancelRequest(req.id)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        {isCancelling ? "Cancelling..." : "Cancel Request"}
+                      </Button>
+                    )}
+                  </div>
+
+                  {req.notes && (
+                    <p className="mt-2.5 text-xs text-tl/75">
+                      <span className="font-semibold text-white/80">Your note:</span>{" "}
+                      {req.notes}
+                    </p>
+                  )}
+
+                  {req.admin_note && (
+                    <div className="mt-2.5 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs leading-relaxed text-tl/90">
+                      <span className="font-semibold text-white">Staff Note:</span>{" "}
+                      {req.admin_note}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="group relative flex-1">
           <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-accent/20 via-accent2/10 to-accent/20 opacity-0 blur transition duration-300 group-focus-within:opacity-100" />
