@@ -8,7 +8,9 @@ import {
   BookOpen,
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   CreditCard,
   GraduationCap,
@@ -63,6 +65,246 @@ function formatCopyOptionLabel(cp: StaffBorrowRequestCopy): string {
   if (cp.condition) parts.push(cp.condition);
   if (cp.shelf_location) parts.push(cp.shelf_location);
   return parts.join(" · ");
+}
+
+interface PhysicalCopyComboboxProps {
+  inputId: string;
+  copies: StaffBorrowRequestCopy[];
+  selectedCopy: StaffBorrowRequestCopy | null;
+  onSelect: (copy: StaffBorrowRequestCopy) => void;
+}
+
+function PhysicalCopyCombobox({
+  inputId,
+  copies,
+  selectedCopy,
+  onSelect,
+}: PhysicalCopyComboboxProps) {
+  const selectedLabel = selectedCopy ? formatCopyOptionLabel(selectedCopy) : "";
+  const [open, setOpen] = useState(false);
+  const [inputValue, setInputValue] = useState(selectedLabel);
+  const [isFiltering, setIsFiltering] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = `${inputId}-listbox`;
+
+  useEffect(() => {
+    if (!open) {
+      setInputValue(selectedLabel);
+      setIsFiltering(false);
+    }
+  }, [open, selectedLabel]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+        setInputValue(selectedLabel);
+        setIsFiltering(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [open, selectedLabel]);
+
+  const filteredCopies = useMemo(() => {
+    if (!isFiltering) return copies;
+    const q = inputValue.trim().toLowerCase();
+    if (!q) return copies;
+    return copies.filter((cp) => {
+      const acc = cp.accession_number?.toLowerCase() ?? "";
+      const copyNum = cp.copy_number ? String(cp.copy_number).toLowerCase() : "";
+      const cond = cp.condition?.toLowerCase() ?? "";
+      const shelf = cp.shelf_location?.toLowerCase() ?? "";
+      const label = formatCopyOptionLabel(cp).toLowerCase();
+      return (
+        acc.includes(q) ||
+        copyNum.includes(q) ||
+        cond.includes(q) ||
+        shelf.includes(q) ||
+        label.includes(q)
+      );
+    });
+  }, [copies, inputValue, isFiltering]);
+
+  useEffect(() => {
+    if (!open) return;
+    const selectedIdx = filteredCopies.findIndex((cp) => cp.id === selectedCopy?.id);
+    setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
+  }, [open, filteredCopies, selectedCopy?.id]);
+
+  const handleSelectCopy = (cp: StaffBorrowRequestCopy) => {
+    onSelect(cp);
+    setInputValue(formatCopyOptionLabel(cp));
+    setIsFiltering(false);
+    setOpen(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      if (filteredCopies.length > 0) {
+        setActiveIndex((prev) => (prev + 1) % filteredCopies.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      if (filteredCopies.length > 0) {
+        setActiveIndex((prev) => (prev - 1 + filteredCopies.length) % filteredCopies.length);
+      }
+    } else if (e.key === "Enter" && open) {
+      e.preventDefault();
+      const chosen = filteredCopies[activeIndex] ?? filteredCopies[0];
+      if (chosen) {
+        handleSelectCopy(chosen);
+      }
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+      setInputValue(selectedLabel);
+      setIsFiltering(false);
+    }
+  };
+
+  const displayValue = open ? inputValue : selectedLabel;
+
+  return (
+    <div ref={containerRef} className="brq-copy-combo">
+      <div className="brq-copy-input-wrap">
+        <Search className="h-3.5 w-3.5 brq-copy-search-icon" aria-hidden="true" />
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={open ? listboxId : undefined}
+          aria-activedescendant={
+            open && filteredCopies[activeIndex]
+              ? `${listboxId}-opt-${filteredCopies[activeIndex].id}`
+              : undefined
+          }
+          className="bf-input brq-copy-input"
+          value={displayValue}
+          placeholder={selectedLabel || "Search accession #, condition, or shelf…"}
+          onFocus={(e) => {
+            setOpen(true);
+            e.currentTarget.select();
+          }}
+          onClick={(e) => {
+            if (!open) {
+              setOpen(true);
+              e.currentTarget.select();
+            }
+          }}
+          onChange={(e) => {
+            setInputValue(e.target.value);
+            setIsFiltering(true);
+            setOpen(true);
+            setActiveIndex(0);
+          }}
+          onKeyDown={handleKeyDown}
+        />
+        <div className="brq-copy-controls">
+          {open && inputValue && (
+            <button
+              type="button"
+              className="brq-copy-clear"
+              aria-label="Clear copy filter"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setInputValue("");
+                setIsFiltering(true);
+                setOpen(true);
+                inputRef.current?.focus();
+              }}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="brq-copy-toggle"
+            aria-label={open ? "Close copy list" : "Show all available copies"}
+            aria-expanded={open}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (open) {
+                setOpen(false);
+                setInputValue(selectedLabel);
+                setIsFiltering(false);
+              } else {
+                setInputValue(selectedLabel);
+                setIsFiltering(false);
+                setOpen(true);
+                inputRef.current?.focus();
+              }
+            }}
+          >
+            <ChevronDown className={`h-4 w-4 ${open ? "is-open" : ""}`} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="Available physical copies"
+          className="brq-copy-menu"
+        >
+          {filteredCopies.length === 0 ? (
+            <div className="brq-copy-empty">
+              <span>No matching physical copies for &ldquo;{inputValue}&rdquo;.</span>
+            </div>
+          ) : (
+            filteredCopies.map((cp, idx) => {
+              const isSelected = cp.id === selectedCopy?.id;
+              const isActive = idx === activeIndex;
+              const copyTitle =
+                cp.accession_number ||
+                (cp.copy_number ? `Copy #${cp.copy_number}` : `Copy ID #${cp.id}`);
+              return (
+                <button
+                  key={cp.id}
+                  id={`${listboxId}-opt-${cp.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  className={`brq-copy-option ${isSelected ? "is-selected" : ""} ${
+                    isActive ? "is-active" : ""
+                  }`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => handleSelectCopy(cp)}
+                >
+                  <div className="brq-copy-option-main">
+                    <span className="brq-copy-option-code">{copyTitle}</span>
+                    <span className="brq-copy-option-meta">
+                      {[cp.condition, cp.shelf_location].filter(Boolean).join(" · ") ||
+                        "Available"}
+                    </span>
+                  </div>
+                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PendingBorrowRequestsPanel({
@@ -436,29 +678,23 @@ export function PendingBorrowRequestsPanel({
                       )}
                     </div>
 
-                    {/* Physical Copy Selector */}
+                    {/* Physical Copy Searchable Dropdown */}
                     {copies.length > 0 ? (
                       <div className="brq-copy-picker">
                         <label htmlFor={`brq-copy-${req.id}`} className="brq-copy-label">
-                          Physical Copy (Accession #)
+                          Physical Copy (Accession #) · {copies.length} available
                         </label>
-                        <select
-                          id={`brq-copy-${req.id}`}
-                          className="bf-input bf-select brq-copy-select"
-                          value={selectedCopy?.id ?? ""}
-                          onChange={(e) =>
+                        <PhysicalCopyCombobox
+                          inputId={`brq-copy-${req.id}`}
+                          copies={copies}
+                          selectedCopy={selectedCopy}
+                          onSelect={(cp) =>
                             setSelectedCopyByReqId((prev) => ({
                               ...prev,
-                              [req.id]: Number(e.target.value),
+                              [req.id]: cp.id,
                             }))
                           }
-                        >
-                          {copies.map((cp) => (
-                            <option key={cp.id} value={cp.id}>
-                              {formatCopyOptionLabel(cp)}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                     ) : (
                       <div className="brq-copy-hint">
