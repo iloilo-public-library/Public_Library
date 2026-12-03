@@ -24,8 +24,9 @@ interface EdgeSystemModeSettings {
 }
 
 const SESSION_REFRESH_THRESHOLD_SEC = 3000;
-const SYSTEM_MODE_CACHE_TTL_MS = 5000;
-const SYSTEM_MODE_FETCH_TIMEOUT_MS = 2000;
+const SYSTEM_MODE_CACHE_TTL_MS = 10_000;
+const SYSTEM_MODE_STALE_GRACE_MS = 30_000;
+const SYSTEM_MODE_FETCH_TIMEOUT_MS = 5000;
 
 const ALWAYS_ALLOWED_PREFIXES = [
   "/maintenance",
@@ -109,10 +110,14 @@ export function verifyCsrfOrigin(request: NextRequest): NextResponse | null {
 let cachedSystemMode: {
   settings: EdgeSystemModeSettings | null;
   expiresAt: number;
+  staleUntil: number;
 } | null = null;
+
+let inFlightSystemModeFetch: Promise<SystemModeFetchResult> | null = null;
 
 export function clearSystemModeCacheEdge(): void {
   cachedSystemMode = null;
+  inFlightSystemModeFetch = null;
 }
 
 type SystemModeFetchResult =
@@ -228,29 +233,11 @@ function isAlwaysAllowedPath(pathname: string): boolean {
   return false;
 }
 
-async function getSystemModeSettingsEdge(): Promise<SystemModeFetchResult> {
-  const now = Date.now();
-  if (cachedSystemMode && cachedSystemMode.expiresAt > now) {
-    return { ok: true, settings: cachedSystemMode.settings };
-  }
-
-  const supabaseUrl = (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    ""
-  )
-    .trim()
-    .replace(/\/+$/, "");
-  const serviceKey = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SECRET_KEY ||
-    ""
-  ).trim();
-
-  if (!supabaseUrl || !serviceKey || serviceKey.startsWith("REPLACE_")) {
-    return { ok: false, reason: "missing_config" };
-  }
-
+async function fetchSystemModeFromSupabaseEdge(
+  supabaseUrl: string,
+  serviceKey: string,
+  previousCache: typeof cachedSystemMode
+): Promise<SystemModeFetchResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SYSTEM_MODE_FETCH_TIMEOUT_MS);
 
@@ -281,17 +268,66 @@ async function getSystemModeSettingsEdge(): Promise<SystemModeFetchResult> {
     const settings =
       rows.length > 0 ? (rows[0] as EdgeSystemModeSettings) : null;
 
+    const fetchedAt = Date.now();
     cachedSystemMode = {
       settings,
-      expiresAt: now + SYSTEM_MODE_CACHE_TTL_MS,
+      expiresAt: fetchedAt + SYSTEM_MODE_CACHE_TTL_MS,
+      staleUntil: fetchedAt + SYSTEM_MODE_STALE_GRACE_MS,
     };
     return { ok: true, settings };
-  } catch {
+  } catch (err) {
+    const isAbortTimeout =
+      controller.signal.aborted ||
+      (err instanceof Error && err.name === "AbortError");
+    if (isAbortTimeout && previousCache && previousCache.staleUntil > Date.now()) {
+      return { ok: true, settings: previousCache.settings };
+    }
     // Fail closed if Supabase is unreachable or offline
     return { ok: false, reason: "network_error" };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function getSystemModeSettingsEdge(): Promise<SystemModeFetchResult> {
+  const now = Date.now();
+  if (cachedSystemMode && cachedSystemMode.expiresAt > now) {
+    return { ok: true, settings: cachedSystemMode.settings };
+  }
+
+  const supabaseUrl = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  const serviceKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ""
+  ).trim();
+
+  if (!supabaseUrl || !serviceKey || serviceKey.startsWith("REPLACE_")) {
+    return { ok: false, reason: "missing_config" };
+  }
+
+  if (inFlightSystemModeFetch) {
+    return inFlightSystemModeFetch;
+  }
+
+  const previousCache = cachedSystemMode;
+  const pending = fetchSystemModeFromSupabaseEdge(
+    supabaseUrl,
+    serviceKey,
+    previousCache
+  ).finally(() => {
+    if (inFlightSystemModeFetch === pending) {
+      inFlightSystemModeFetch = null;
+    }
+  });
+  inFlightSystemModeFetch = pending;
+  return pending;
 }
 
 function serviceUnavailableResponse(request: NextRequest): NextResponse {
@@ -388,6 +424,10 @@ export async function middleware(request: NextRequest) {
 
   if (isAlwaysAllowedPath(pathname)) {
     return createNextResponseWithCsp(request, pathname);
+  }
+
+  if (MUTATION_METHODS.has(request.method.toUpperCase()) && pathname === "/api/admin/data") {
+    clearSystemModeCacheEdge();
   }
 
   const systemModeResult = await getSystemModeSettingsEdge();

@@ -394,6 +394,102 @@ describe("Wave 5 — Final Risk Remediation & Hardening", () => {
       expect(okRes.status).toBe(200);
     });
 
+    it("coalesces concurrent system_settings fetches, serves bounded stale-on-timeout grace, and invalidates on admin mutation", async () => {
+      process.env.SUPABASE_URL = "https://example.supabase.co";
+      process.env.SUPABASE_SECRET_KEY = "sb_secret_wave5_test";
+      clearSystemModeCacheEdge();
+
+      // 1. Concurrent requests share one single in-flight Supabase fetch
+      let resolveFetch!: (res: Response) => void;
+      const fetchMock = vi.fn().mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          })
+      );
+      globalThis.fetch = fetchMock;
+
+      const burst = Promise.all(
+        Array.from({ length: 5 }, (_, i) =>
+          middleware(new NextRequest(`https://library.test/browse?i=${i}`, { method: "GET" }))
+        )
+      );
+      await Promise.resolve();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      resolveFetch(
+        new Response(
+          JSON.stringify([
+            {
+              maintenance_enabled: false,
+              maintenance_message: "",
+              bypass_role: "admin",
+              lockdown_enabled: false,
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+      const burstResponses = await burst;
+      expect(burstResponses.every((r) => r.status === 200)).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // 2. Transient AbortError timeout within stale grace serves verified cached state instead of false 503
+      vi.useFakeTimers();
+      try {
+        vi.advanceTimersByTime(11_000); // past 10s fresh TTL, within 30s stale grace
+        const abortErr = Object.assign(new Error("aborted"), { name: "AbortError" });
+        globalThis.fetch = vi.fn().mockRejectedValue(abortErr);
+
+        const graceRes = await middleware(
+          new NextRequest("https://library.test/browse", { method: "GET" })
+        );
+        expect(graceRes.status).toBe(200);
+
+        // 3. Past 30s stale grace window, timeout MUST fail closed to 503
+        vi.advanceTimersByTime(25_000);
+        const expiredRes = await middleware(
+          new NextRequest("https://library.test/browse", { method: "GET" })
+        );
+        expect(expiredRes.status).toBe(503);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      // 4. PUT /api/admin/data invalidates the cached system_settings so updated state is read immediately
+      clearSystemModeCacheEdge();
+      const seqFetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify([{ maintenance_enabled: false, lockdown_enabled: false }]),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify([{ maintenance_enabled: true, maintenance_message: "Upgrading", lockdown_enabled: false }]),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        );
+      globalThis.fetch = seqFetch;
+
+      const beforeRes = await middleware(
+        new NextRequest("https://library.test/browse", { method: "GET" })
+      );
+      expect(beforeRes.status).toBe(200);
+      expect(seqFetch).toHaveBeenCalledTimes(1);
+
+      await middleware(
+        new NextRequest("https://library.test/api/admin/data", {
+          method: "PUT",
+          headers: { origin: "https://library.test", host: "library.test" },
+        })
+      );
+      expect(seqFetch).toHaveBeenCalledTimes(2);
+    });
+
     it("enforceRateLimit logs warning and applies 50% conservative limit when DB client is missing or errors", async () => {
       const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
