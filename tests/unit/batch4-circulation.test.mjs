@@ -21,6 +21,7 @@ import {
   queryLibraryCards,
 } from "../../src/repositories/library-cards.ts";
 import { getMemberBorrowedBooks, requestMemberCardRenewal } from "../../src/repositories/member.ts";
+import { createAtomicRpcMock } from "./mock-rpc-helpers.mjs";
 
 const ADMIN_SESSION = {
   userId: 1,
@@ -200,7 +201,8 @@ function createCirculationMockDb(initial = {}) {
     return builder;
   }
 
-  return { from, db };
+  const rpc = createAtomicRpcMock(db, () => ++nextId);
+  return { from, rpc, db };
 }
 
 test("1. Atomic borrow race: two simultaneous requests for the same copy -> exactly one succeeds", async () => {

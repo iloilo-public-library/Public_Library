@@ -5,6 +5,7 @@ import { bookMutationPayloadSchema } from "../../src/validators/admin.ts";
 import { mutateBooks, queryBooks } from "../../src/repositories/books.ts";
 import { mutateLibraryCards } from "../../src/repositories/library-cards.ts";
 import { addDaysToIsoDate, getManilaTodayISO } from "../../src/lib/circulation/rules.ts";
+import { createAtomicRpcMock } from "./mock-rpc-helpers.mjs";
 
 const ADMIN_SESSION = {
   userId: 1,
@@ -115,7 +116,8 @@ function createBookIdMockDb(initial = {}) {
     return builder;
   }
 
-  return { from, db };
+  const rpc = createAtomicRpcMock(db, () => ++nextId);
+  return { from, rpc, db };
 }
 
 test("1. Optional ISBN utility normalizes hyphens/spaces and validates ISBN-10/13 checksums", () => {
@@ -159,7 +161,7 @@ test("2. Book with no ISBN & two books with blank ISBN both succeed", async () =
   assert.equal(supabase.db.books[1].isbn, null);
 });
 
-test("3. Duplicate non-empty ISBN returns 409 naming existing book id; bad checksum returns 400", async () => {
+test("3. Shared non-empty ISBN creates a distinct books.id while bad checksum returns 400", async () => {
   assert.equal(
     bookMutationPayloadSchema.safeParse({
       title: "Bad Checksum",
@@ -173,15 +175,14 @@ test("3. Duplicate non-empty ISBN returns 409 naming existing book id; bad check
     books: [{ id: 42, title: "Clean Code", author: "Robert Martin", isbn: "978-0-13-235088-4" }],
   });
 
-  await assert.rejects(
-    () =>
-      mutateBooks(supabase, ADMIN_SESSION, "create", null, {
-        title: "Clean Code Duplicate",
-        author: "Robert Martin",
-        isbn: "9780132350884",
-      }),
-    (err) => err.status === 409 && /Book #42/.test(err.message)
-  );
+  const created = await mutateBooks(supabase, ADMIN_SESSION, "create", null, {
+    title: "Clean Code Second Edition",
+    author: "Robert Martin",
+    isbn: "9780132350884",
+  });
+  assert.equal(created.ok, true);
+  assert.notEqual(created.id, 42);
+  assert.equal(supabase.db.books.length, 2);
 });
 
 test("4. Borrow and return by book_id works for books with no ISBN", async () => {
@@ -236,12 +237,25 @@ test("5. Legacy ISBN lookup and search by ISBN resolve to the same books.id", as
   assert.equal(search.rows.length, 1);
   assert.equal(search.rows[0].id, 88);
 
-  // Legacy borrow using isbn resolves to book_id 88 on the server
+  // Strict schema rejects legacy isbn-only borrow payloads (canonical book_id is required since f9cd807)
+  await assert.rejects(
+    () =>
+      mutateLibraryCards(supabase, ADMIN_SESSION, "create", null, {
+        card_type_category: "borrower",
+        firstname: "Jose",
+        lastname: "Rizal",
+        isbn: "978-0-13-235088-4",
+        date_return: addDaysToIsoDate(today, 7),
+      }),
+    (err) => err.status === 400
+  );
+
+  // Borrowing with canonical book_id resolves to Book #88 cleanly
   const borrowed = await mutateLibraryCards(supabase, ADMIN_SESSION, "create", null, {
     card_type_category: "borrower",
     firstname: "Jose",
     lastname: "Rizal",
-    isbn: "978-0-13-235088-4",
+    book_id: 88,
     date_return: addDaysToIsoDate(today, 7),
   });
   assert.equal(borrowed.ok, true);

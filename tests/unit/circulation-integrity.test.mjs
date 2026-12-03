@@ -14,6 +14,7 @@ import {
   queryLibraryCards,
 } from "../../src/repositories/library-cards.ts";
 import { queryReturns } from "../../src/repositories/returns.ts";
+import { createAtomicRpcMock } from "./mock-rpc-helpers.mjs";
 
 const ADMIN_SESSION = {
   userId: 1,
@@ -189,27 +190,43 @@ function createCirculationMockDb(initial = {}) {
     return builder;
   }
 
+  const defaultRpc = createAtomicRpcMock(db, () => ++nextId);
   return {
     from,
     db,
     rpcCalls,
-    rpc: initial.rpcImpl
-      ? async (name, args) => {
-          rpcCalls.push({ name, args });
-          return initial.rpcImpl(name, args, db);
-        }
-      : undefined,
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args });
+      if (initial.rpcImpl) {
+        return initial.rpcImpl(name, args, db);
+      }
+      return defaultRpc(name, args);
+    },
   };
 }
 
-test("1a. Server-owned dates: create/return/renew ignore client date_issued, return_date, and date_return", async () => {
+test("1a. Server-owned dates: create ignores client date_issued & validates custom date_return; renew/return ignore client dates", async () => {
   const today = getManilaTodayISO();
-  const expectedDue = addDaysToIsoDate(today, CIRCULATION_RULES.DEFAULT_LOAN_DAYS);
   const pastIssued = addDaysToIsoDate(today, -30);
   const clientDue = addDaysToIsoDate(today, 2);
 
   const supabase = createCirculationMockDb();
 
+  // Out-of-range custom date_return past MAX_LOAN_DAYS is rejected (400)
+  await assert.rejects(
+    () =>
+      mutateLibraryCards(supabase, LIBRARIAN_SESSION, "create", null, {
+        card_type_category: "member",
+        user_id: 50,
+        firstname: "Member",
+        lastname: "A",
+        book_id: 10,
+        date_return: addDaysToIsoDate(today, CIRCULATION_RULES.MAX_LOAN_DAYS + 5),
+      }),
+    (err) => err.status === 400
+  );
+
+  // Valid in-range custom date_return is honored while client date_issued is ignored without admin backdate_reason
   const created = await mutateLibraryCards(supabase, LIBRARIAN_SESSION, "create", null, {
     card_type_category: "member",
     user_id: 50,
@@ -222,7 +239,7 @@ test("1a. Server-owned dates: create/return/renew ignore client date_issued, ret
 
   assert.equal(created.ok, true);
   assert.equal(supabase.db.library_cards[0].date_issued, today);
-  assert.equal(supabase.db.library_cards[0].date_return, expectedDue);
+  assert.equal(supabase.db.library_cards[0].date_return, clientDue);
 
   // Renew ignores client date_return and extends strictly by RENEWAL_EXTENSION_DAYS
   const customRenewDue = addDaysToIsoDate(today, 1);
@@ -231,7 +248,7 @@ test("1a. Server-owned dates: create/return/renew ignore client date_issued, ret
   });
   assert.equal(
     renewed.date_return,
-    addDaysToIsoDate(expectedDue, CIRCULATION_RULES.RENEWAL_EXTENSION_DAYS)
+    addDaysToIsoDate(clientDue, CIRCULATION_RULES.RENEWAL_EXTENSION_DAYS)
   );
 
   // Return ignores client backdated return_date without admin backdate_reason

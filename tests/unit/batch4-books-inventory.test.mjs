@@ -9,6 +9,7 @@ import {
 } from "../../src/validators/admin.ts";
 import { mutateBooks, queryBooks } from "../../src/repositories/books.ts";
 import { mutateInventory, queryInventory } from "../../src/repositories/inventory.ts";
+import { createAtomicRpcMock } from "./mock-rpc-helpers.mjs";
 
 const ADMIN_SESSION = {
   userId: 1,
@@ -177,7 +178,8 @@ function createMockSupabase(initial) {
     return builder;
   }
 
-  return { from, db };
+  const rpc = createAtomicRpcMock(db, () => ++nextId);
+  return { from, rpc, db };
 }
 
 test("Strict validators reject unknown fields and invalid copy conditions", () => {
@@ -226,20 +228,19 @@ test("Strict validators reject unknown fields and invalid copy conditions", () =
   );
 });
 
-test("Books: duplicate ISBN is rejected with 409", async () => {
+test("Books: shared valid ISBN is allowed across distinct books.id records (022_allow_shared_isbn)", async () => {
   const supabase = createMockSupabase({
     books: [{ id: 10, title: "Existing", author: "A", isbn: "9780132350884" }],
   });
 
-  await assert.rejects(
-    () =>
-      mutateBooks(supabase, ADMIN_SESSION, "create", null, {
-        title: "New Book",
-        author: "B",
-        isbn: "978-0-13-235088-4",
-      }),
-    (err) => err.status === 409 && /ISBN/i.test(err.message) && /#10/.test(err.message)
-  );
+  const created = await mutateBooks(supabase, ADMIN_SESSION, "create", null, {
+    title: "New Book",
+    author: "B",
+    isbn: "978-0-13-235088-4",
+  });
+  assert.equal(created.ok, true);
+  assert.notEqual(created.id, 10);
+  assert.equal(supabase.db.books.length, 2);
 });
 
 test("Books: deleting a book with borrowed copies is refused with 409", async () => {

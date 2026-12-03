@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
 
 const PORT = Number(process.env.VERIFY_PORT || 3099);
 const SESSION_COOKIE_NAME = "icpl_session";
@@ -36,12 +37,17 @@ function getSigningSecret() {
   );
 }
 
-function makeSignedSessionCookie(role, userId = 999, email = "test@iloilolibrary.gov.ph") {
+function makeSignedSessionCookie(
+  role,
+  userId = 999,
+  email = "test@iloilolibrary.gov.ph",
+  sessionToken = crypto.randomBytes(16).toString("hex")
+) {
   const payload = {
     userId,
     role,
     email,
-    sessionToken: crypto.randomBytes(16).toString("hex"),
+    sessionToken,
     exp: Math.floor(Date.now() / 1000) + 3600,
   };
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -52,11 +58,23 @@ function makeSignedSessionCookie(role, userId = 999, email = "test@iloilolibrary
   return `${SESSION_COOKIE_NAME}=${data}.${sig}`;
 }
 
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
 function request(method, path, body = null, cookie = "", rawContentType = "", extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const isRaw = Boolean(rawContentType && typeof body === "string");
     const data = body ? (isRaw ? body : JSON.stringify(body)) : null;
-    const headers = { ...extraHeaders };
+    const { _omitOrigin, ...restHeaders } = extraHeaders || {};
+    const headers = { ...restHeaders };
+    const lowerKeys = new Set(Object.keys(headers).map((k) => k.toLowerCase()));
+    if (
+      MUTATION_METHODS.has(String(method).toUpperCase()) &&
+      !_omitOrigin &&
+      !lowerKeys.has("origin") &&
+      !lowerKeys.has("referer")
+    ) {
+      headers["Origin"] = `http://127.0.0.1:${PORT}`;
+    }
     if (data) {
       headers["Content-Type"] = isRaw ? rawContentType : "application/json";
       headers["Content-Length"] = Buffer.byteLength(data);
@@ -141,9 +159,100 @@ const PROTECTED_PAGES = [
   "/user/about",
 ];
 
-const userCookie = makeSignedSessionCookie("user", 73, "juan.delacruz@example.com");
-const librarianCookie = makeSignedSessionCookie("librarian", 76, "keiru.tuerto@iloilolibrary.gov.ph");
-const adminCookie = makeSignedSessionCookie("admin", 999, "admin@iloilolibrary.gov.ph");
+const ROLE_COOKIE_USER = "__VERIFY_COOKIE_USER__";
+const ROLE_COOKIE_LIBRARIAN = "__VERIFY_COOKIE_LIBRARIAN__";
+const ROLE_COOKIE_ADMIN = "__VERIFY_COOKIE_ADMIN__";
+const userCookie = ROLE_COOKIE_USER;
+const librarianCookie = ROLE_COOKIE_LIBRARIAN;
+const adminCookie = ROLE_COOKIE_ADMIN;
+
+async function provisionVerifySessions() {
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "").trim();
+  if (!supabaseUrl || !serviceKey) {
+    throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY are required for DB-backed verify-routes sessions.");
+  }
+
+  const supabase = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const runTag = `vr-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+  const nowIso = new Date().toISOString();
+  const createdUserIds = [];
+  const createdSessionTokens = [];
+
+  async function seedRoleSession(role, first, last) {
+    const username = `${runTag}-${role}`;
+    const email = `${username}@verify.local`;
+    const { data: userRow, error: userErr } = await supabase
+      .from("users")
+      .insert({
+        username,
+        password: "$2a$10$verifyroutesplaceholderhash00000000000000000000000000",
+        firstname: first,
+        lastname: last,
+        email_display: email,
+        role,
+        is_active: true,
+        is_approved: true,
+      })
+      .select("id")
+      .single();
+    if (userErr || !userRow) {
+      throw new Error(`Failed to seed ephemeral ${role} user: ${userErr?.message || "unknown"}`);
+    }
+    createdUserIds.push(userRow.id);
+
+    const sessionToken = crypto.randomBytes(16).toString("hex");
+    const { error: sessErr } = await supabase.from("login_sessions").insert({
+      user_id: userRow.id,
+      session_token: sessionToken,
+      login_at: nowIso,
+      last_active_at: nowIso,
+    });
+    if (sessErr) {
+      throw new Error(`Failed to seed login_sessions for ${role}: ${sessErr.message}`);
+    }
+    createdSessionTokens.push(sessionToken);
+
+    return makeSignedSessionCookie(role, userRow.id, email, sessionToken);
+  }
+
+  try {
+    const [liveUserCookie, liveLibrarianCookie, liveAdminCookie] = await Promise.all([
+      seedRoleSession("user", "Verify", "Member"),
+      seedRoleSession("librarian", "Verify", "Librarian"),
+      seedRoleSession("admin", "Verify", "Admin"),
+    ]);
+
+    const cookieMap = {
+      [ROLE_COOKIE_USER]: liveUserCookie,
+      [ROLE_COOKIE_LIBRARIAN]: liveLibrarianCookie,
+      [ROLE_COOKIE_ADMIN]: liveAdminCookie,
+    };
+
+    const cleanup = async () => {
+      if (createdSessionTokens.length > 0) {
+        await supabase.from("login_sessions").delete().in("session_token", createdSessionTokens);
+      }
+      if (createdUserIds.length > 0) {
+        await supabase.from("audit_logs").delete().in("actor_id", createdUserIds);
+        await supabase.from("users").delete().in("id", createdUserIds);
+      }
+    };
+
+    return { cookieMap, cleanup };
+  } catch (err) {
+    if (createdSessionTokens.length > 0) {
+      await supabase.from("login_sessions").delete().in("session_token", createdSessionTokens);
+    }
+    if (createdUserIds.length > 0) {
+      await supabase.from("users").delete().in("id", createdUserIds);
+    }
+    throw err;
+  }
+}
 
 const MULTIPART_BOUNDARY = "----ICPLVerifyBoundary7MA4YWxkTrZu0gW";
 const MEMBER_EVENT_BANNER_FORM = [
@@ -312,6 +421,7 @@ const API_CHECKS = [
       email: "staff@example.com",
       password: "StrongPassword@1",
       role: "admin",
+      privacy_consent: true,
     },
     expect: 401,
   },
@@ -325,6 +435,7 @@ const API_CHECKS = [
       email: "staff@example.com",
       password: "StrongPassword@1",
       role: "admin",
+      privacy_consent: true,
     },
     expect: 403,
   },
@@ -1655,6 +1766,7 @@ const API_CHECKS = [
       email: "public.admin@example.com",
       password: "Password@123",
       role: "admin",
+      privacy_consent: true,
     },
     expect: 401,
   },
@@ -1668,6 +1780,7 @@ const API_CHECKS = [
       email: "member.admin@example.com",
       password: "Password@123",
       role: "librarian",
+      privacy_consent: true,
     },
     expect: 403,
   },
@@ -1757,6 +1870,7 @@ const API_CHECKS = [
       email: "lib.escalation@example.com",
       password: "Password@123",
       role: "admin",
+      privacy_consent: true,
     },
     expect: 403,
   },
@@ -1836,6 +1950,8 @@ async function main() {
 
   let passed = 0;
   let failed = 0;
+  const { cookieMap, cleanup } = await provisionVerifySessions();
+  const resolveCookie = (raw) => (raw && cookieMap[raw] ? cookieMap[raw] : raw || "");
 
   try {
     for (const p of PUBLIC_PAGES) {
@@ -1862,7 +1978,7 @@ async function main() {
 
     // Also verify page RBAC in middleware: signed-in member accessing /dashboard or /admin-settings redirects to /user/home
     // and signed-in librarian accessing admin-only /admin-settings redirects to /librarian/dashboard
-    const memberOnAdminDash = await request("GET", "/dashboard", null, userCookie);
+    const memberOnAdminDash = await request("GET", "/dashboard", null, resolveCookie(userCookie));
     if (memberOnAdminDash.status === 307 && memberOnAdminDash.location.endsWith("/user/home")) {
       passed++;
     } else {
@@ -1872,7 +1988,7 @@ async function main() {
       );
     }
 
-    const libOnAdminSettings = await request("GET", "/admin-settings", null, librarianCookie);
+    const libOnAdminSettings = await request("GET", "/admin-settings", null, resolveCookie(librarianCookie));
     if (
       libOnAdminSettings.status === 307 &&
       libOnAdminSettings.location.endsWith("/librarian/dashboard")
@@ -1885,7 +2001,7 @@ async function main() {
       );
     }
 
-    const libOnAdminDash = await request("GET", "/dashboard", null, librarianCookie);
+    const libOnAdminDash = await request("GET", "/dashboard", null, resolveCookie(librarianCookie));
     if (
       libOnAdminDash.status === 307 &&
       libOnAdminDash.location.endsWith("/librarian/dashboard")
@@ -1903,7 +2019,7 @@ async function main() {
         check.method,
         check.path,
         check.body,
-        check.cookie || "",
+        resolveCookie(check.cookie),
         check.contentType || "",
         check.headers || {}
       );
@@ -2002,6 +2118,47 @@ async function main() {
       }
     }
 
+    // Negative CSRF checks: missing Origin/Referer and cross-origin Origin must be rejected 403
+    const missingOriginRes = await request(
+      "POST",
+      "/api/admin/data",
+      { resource: "books", action: "create" },
+      resolveCookie(adminCookie),
+      "",
+      { _omitOrigin: true }
+    );
+    if (missingOriginRes.status === 403) {
+      passed++;
+    } else {
+      failed++;
+      console.error(`FAIL CSRF missing Origin: expected 403, got ${missingOriginRes.status}`);
+    }
+
+    const crossOriginRes = await request(
+      "POST",
+      "/api/admin/data",
+      { resource: "books", action: "create" },
+      resolveCookie(adminCookie),
+      "",
+      { Origin: "https://evil.example" }
+    );
+    if (crossOriginRes.status === 403) {
+      passed++;
+    } else {
+      failed++;
+      console.error(`FAIL CSRF cross-origin: expected 403, got ${crossOriginRes.status}`);
+    }
+
+    // Negative DB-session check: signed cookie without an active login_sessions row must be rejected 401
+    const revokedCookie = makeSignedSessionCookie("admin", 999999, "revoked@verify.local");
+    const revokedRes = await request("GET", "/api/dashboard/stats", null, revokedCookie);
+    if (revokedRes.status === 401) {
+      passed++;
+    } else {
+      failed++;
+      console.error(`FAIL DB SESSION revoked cookie: expected 401, got ${revokedRes.status}`);
+    }
+
     for (const noStorePath of ["/api/auth/session", "/logout"]) {
       const res = await request("GET", noStorePath);
       const cc = String(res.headers?.["cache-control"] || "");
@@ -2016,6 +2173,7 @@ async function main() {
     }
   } finally {
     srv.kill("SIGTERM");
+    await cleanup().catch((err) => console.error("Cleanup error:", err));
   }
 
   console.log(`Verification complete: ${passed} passed, ${failed} failed.`);

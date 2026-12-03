@@ -6,6 +6,7 @@ import {
   computeOverdueDays,
   computeOverdueFine,
   getManilaTodayISO,
+  getMaxOverdueFineCapPhp,
 } from "../../src/lib/circulation/rules.ts";
 import { mutateAccountRequests } from "../../src/repositories/account-requests.ts";
 import { mutateLibraryCards, queryLibraryCards } from "../../src/repositories/library-cards.ts";
@@ -15,6 +16,7 @@ import {
   requestMemberCardRenewal,
 } from "../../src/repositories/member.ts";
 import { mutateReturns } from "../../src/repositories/returns.ts";
+import { createAtomicRpcMock } from "./mock-rpc-helpers.mjs";
 
 const ADMIN_SESSION = { userId: 1, email: "admin@library.local", role: "admin", name: "Admin" };
 const LIBRARIAN_SESSION = { userId: 2, email: "lib@library.local", role: "librarian", name: "Lib" };
@@ -153,7 +155,11 @@ function createMockDb(initial = {}) {
     return builder;
   }
 
-  return { from, db };
+  const rpc = createAtomicRpcMock(db, () => ++nextId, {
+    failUpdateTable: initial.failUpdateTable,
+    failUpdateError: initial.failUpdateError,
+  });
+  return { from, rpc, db };
 }
 
 test("1a. Member renew approval re-checks eligibility and advances date_return capped at MAX_LOAN_DAYS", async () => {
@@ -317,9 +323,9 @@ test("2. Unified fine formula (qty match, uncapped), damaged return replacement_
   const expectedDays = computeOverdueDays(fourDaysAgo, today);
   const expectedOverdue2 = computeOverdueFine(expectedDays, 2);
 
-  // Uncapped fine & quantity multiplier (PHP 10/day)
+  // Quantity multiplier (PHP 10/day) capped at getMaxOverdueFineCapPhp() (default PHP 500)
   assert.equal(computeOverdueFine(4, 3), 120);
-  assert.equal(computeOverdueFine(200, 3), 6000);
+  assert.equal(computeOverdueFine(200, 3), getMaxOverdueFineCapPhp());
   assert.equal(computeOverdueDays("2026-11-23", "2026-11-27"), 4);
 
   // Active overdue display matches return fine for multi-qty loan (2 books * working days * PHP 10)
