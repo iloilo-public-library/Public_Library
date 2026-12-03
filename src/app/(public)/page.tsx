@@ -18,8 +18,15 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-on-accent focus:outline-2 focus:outline-offset-2 focus:outline-white"
+      >
+        Skip to main content
+      </a>
       <PublicTopbar onOpenMemberModal={() => setMemberModalOpen(true)} activePath="/" />
 
+      <main id="main-content" tabIndex={-1}>
       <BookHero
         eyebrow="Iloilo City Public Library"
         headlineTop="Welcome to the"
@@ -37,6 +44,7 @@ export default function HomePage() {
       <FeaturesSection mode="public" onOpenMemberModal={() => setMemberModalOpen(true)} />
       <VisionMissionSection />
       <ServicesSection />
+      </main>
 
       <PublicFooter onOpenLegal={setLegalModal} />
 

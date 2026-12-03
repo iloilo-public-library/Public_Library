@@ -58,9 +58,9 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
       <div className="border-t border-accent/12 bg-gradient-to-r from-accent/10 via-accent2/6 to-transparent px-6 py-10 lg:px-10">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-6">
           <div className="max-w-[520px]">
-            <h3 className="mb-1.5 text-[1.25rem] font-bold tracking-[-0.02em] text-white">
+            <h2 className="mb-1.5 text-[1.25rem] font-bold tracking-[-0.02em] text-white">
               Manage the Library System
-            </h3>
+            </h2>
             <p className="text-[0.84rem] leading-relaxed text-tl/80">
               Access the full admin dashboard — manage books, members, borrowing records,
               inventory, and system settings all from one place.
@@ -104,7 +104,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
                   </span>
                 </div>
               </div>
-              <p className="mb-5 max-w-[260px] text-[0.8rem] leading-[1.75] text-white/45">
+              <p className="mb-5 max-w-[260px] text-[0.8rem] leading-[1.75] text-white/70">
                 Empowering the Iloilo community through access to knowledge, cultural heritage,
                 and lifelong learning.
               </p>
@@ -132,7 +132,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
 
             {/* Quick Links */}
             <div>
-              <div className="mb-4 border-b border-white/6 pb-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/35">
+              <div className="mb-4 border-b border-white/6 pb-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/70">
                 Quick Links
               </div>
               <ul className="space-y-1 text-[0.82rem]">
@@ -152,7 +152,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
 
             {/* Management */}
             <div>
-              <div className="mb-4 border-b border-white/6 pb-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/35">
+              <div className="mb-4 border-b border-white/6 pb-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/70">
                 Management
               </div>
               <ul className="space-y-1 text-[0.82rem]">
@@ -172,14 +172,14 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
 
             {/* Contact */}
             <div>
-              <div className="mb-4 border-b border-white/6 pb-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/35">
+              <div className="mb-4 border-b border-white/6 pb-2.5 text-[0.66rem] font-bold uppercase tracking-[0.14em] text-white/70">
                 Get in Touch
               </div>
               <div className="space-y-2.5 text-[0.78rem]">
                 <div className="flex items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.03] px-3 py-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent/75" />
                   <div>
-                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/30">
+                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/70">
                       Address
                     </span>
                     <span className="text-white/70">
@@ -193,7 +193,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
                 <div className="flex items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.03] px-3 py-2.5">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent/75" />
                   <div>
-                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/30">
+                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/70">
                       Telephone
                     </span>
                     <a href="tel:+6333354078" className="text-white/70 transition hover:text-accent">
@@ -205,7 +205,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
                 <div className="flex items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.03] px-3 py-2.5">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent/75" />
                   <div>
-                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/30">
+                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/70">
                       Email
                     </span>
                     <a
@@ -220,13 +220,13 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
                 <div className="flex items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.03] px-3 py-2.5">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent/75" />
                   <div>
-                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/30">
+                    <span className="block text-[0.6rem] font-bold uppercase tracking-[0.07em] text-white/70">
                       Library Hours
                     </span>
                     <span className="text-white/70">
                       Mon – Sat &nbsp;·&nbsp; 8:00 AM – 8:00 PM
                       <br />
-                      <span className="text-[0.72rem] text-white/35">
+                      <span className="text-[0.72rem] text-white/70">
                         Closed on Sundays &amp; public holidays
                       </span>
                     </span>
@@ -238,7 +238,7 @@ export function AdminFooter({ collapsed }: AdminFooterProps) {
 
           {/* Partners Belt */}
           <div className="flex flex-wrap items-center gap-5 border-b border-white/6 py-6">
-            <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-white/25">
+            <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-white/65">
               In partnership with
             </span>
             <div className="h-6 w-px bg-white/10" />

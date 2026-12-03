@@ -1122,6 +1122,8 @@ export function BorrowingFormView({
               <div className="bf-search-input-wrapper">
                 <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent)" }} aria-hidden="true" />
                 <input
+                  id="bf-member-search"
+                  name="member_search"
                   type="text"
                   role="combobox"
                   aria-expanded={memberDropOpen && trimmedMemberQ.length > 0}
@@ -1315,10 +1317,12 @@ export function BorrowingFormView({
           </div>
         )}
 
-        <form
+        <div
           id="bf-form-panel"
           role="tabpanel"
           aria-labelledby={tab === "member" ? "bf-tab-member" : "bf-tab-borrower"}
+        >
+        <form
           onSubmit={handleOpenConfirm}
           className="no-print"
         >
@@ -1328,7 +1332,7 @@ export function BorrowingFormView({
               <div className="bf-sidebar-card">
                 <div className="bf-sidebar-card-header">
                   <User className="h-4 w-4" aria-hidden="true" />
-                  <h3>Personal Information</h3>
+                  <h2>Personal Information</h2>
                 </div>
                 <div className="bf-sidebar-card-body">
                   <div className="bf-field-group">
@@ -1391,11 +1395,13 @@ export function BorrowingFormView({
               <div className="bf-sidebar-card">
                 <div className="bf-sidebar-card-header">
                   <ImageIcon className="h-4 w-4" aria-hidden="true" />
-                  <h3>1×1 Card Photo</h3>
+                  <h2>1×1 Card Photo</h2>
                 </div>
                 <div className="bf-sidebar-card-body">
                   <input
                     ref={photoInputRef}
+                    id="bf-card-photo"
+                    name="card_photo"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     onChange={handlePhotoChange}
@@ -1474,6 +1480,8 @@ export function BorrowingFormView({
                       <Search className="h-4 w-4 shrink-0" style={{ color: "var(--circ-accent2)" }} aria-hidden="true" />
                       <input
                         ref={bookInputRef}
+                        id="bf-book-search"
+                        name="book_search"
                         type="text"
                         role="combobox"
                         aria-expanded={bookDropOpen && trimmedBookQ.length > 0}
@@ -1871,6 +1879,8 @@ export function BorrowingFormView({
                   <div className="bf-admin-backdate">
                     <label className="bf-checkbox-label">
                       <input
+                        id="bf-admin-backdate"
+                        name="admin_backdate"
                         type="checkbox"
                         checked={adminBackdate}
                         onChange={(e) => setAdminBackdate(e.target.checked)}
@@ -1960,6 +1970,7 @@ export function BorrowingFormView({
             </button>
           </div>
         </form>
+        </div>
           </>
         )}
 

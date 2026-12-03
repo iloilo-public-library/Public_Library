@@ -36,9 +36,9 @@ export function PublicFooter({
         <div className="border-t border-accent/12 bg-gradient-to-r from-bg1/90 via-bg2/90 to-bg1/90 px-6 py-12 lg:px-14">
           <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div className="max-w-[600px]">
-              <h3 className="mb-2 text-[1.4rem] font-bold tracking-[-0.02em] text-white">
+              <h2 className="mb-2 text-[1.4rem] font-bold tracking-[-0.02em] text-white">
                 Ready to Start Exploring?
-              </h3>
+              </h2>
               <p className="text-[0.86rem] leading-[1.7] text-tl">
                 Become a library member today and unlock access to thousands of books, historical
                 archives, events, and free study spaces — open to everyone in the Iloilo community.
@@ -55,7 +55,7 @@ export function PublicFooter({
                 href="/no_user_about"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/6 px-5 py-3 text-[0.86rem] font-semibold text-white transition hover:border-white/40 hover:bg-white/12"
               >
-                <Info className="h-4 w-4" /> Learn More
+                <Info className="h-4 w-4" aria-hidden="true" /> About the Library
               </Link>
             </div>
           </div>

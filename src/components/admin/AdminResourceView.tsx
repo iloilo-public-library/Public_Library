@@ -144,6 +144,7 @@ export function AdminResourceView({
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastModalTriggerRef = useRef<HTMLElement | null>(null);
   const conditionMenuRef = useRef<HTMLDivElement>(null);
   const categoryMenuRef = useRef<HTMLDivElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
@@ -206,8 +207,25 @@ export function AdminResourceView({
     swrPrivateConfig
   );
 
+  const openModal = useCallback((next: AdminModalState, trigger?: HTMLElement | null) => {
+    const activeEl =
+      trigger ??
+      (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
+    lastModalTriggerRef.current = activeEl;
+    setModal(next);
+  }, []);
+
   const handleCloseModal = useCallback(() => {
     setModal({ type: "none" });
+    requestAnimationFrame(() => {
+      const target = lastModalTriggerRef.current;
+      lastModalTriggerRef.current = null;
+      if (target && target.isConnected) {
+        target.focus();
+      }
+    });
   }, []);
 
   const handleModalCompleted = useCallback(() => {
@@ -696,7 +714,7 @@ export function AdminResourceView({
               {createLabel && (
                 <button
                   type="button"
-                  onClick={() => setModal({ type: "create" })}
+                  onClick={(e) => openModal({ type: "create" }, e.currentTarget)}
                   className="adm-btn adm-btn--primary adm-btn--sm"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
@@ -789,6 +807,8 @@ export function AdminResourceView({
               <Search className="adm-search-icon h-4 w-4" aria-hidden="true" />
               <input
                 ref={searchInputRef}
+                id={`admin-search-${resource}`}
+                name="search"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1251,7 +1271,7 @@ export function AdminResourceView({
             </div>
           </div>
         ) : isLoading ? (
-          <div className="adm-card space-y-2.5">
+          <div className="adm-card min-h-[420px] space-y-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
@@ -1279,7 +1299,10 @@ export function AdminResourceView({
         ) : (
           <div className="adm-table-card">
             <div className="adm-table-wrap">
-              <table className="adm-table">
+              <table className="adm-table" aria-label={`${title} ${accentWord} records`}>
+                <caption className="sr-only">
+                  {title} {accentWord} records
+                </caption>
                 <thead>
                   <tr>
                     {columns.map((col) => {
@@ -1323,6 +1346,9 @@ export function AdminResourceView({
                 <tbody>
                   {filtered.map((row, idx) => {
                     const rowId = Number(row.id);
+                    const rowLabel = String(
+                      row.book_title || row.title || row.fullname || row.username || `Record #${rowId}`
+                    );
                     return (
                       <tr key={String(row.id ?? idx)}>
                         {columns.map((col) => (
@@ -1340,7 +1366,8 @@ export function AdminResourceView({
                             <LibraryTooltip label="Inspect Details & Physical Copies">
                               <button
                                 type="button"
-                                onClick={() => setModal({ type: "inspect", row })}
+                                aria-label={`Inspect ${rowLabel}`}
+                                onClick={(e) => openModal({ type: "inspect", row }, e.currentTarget)}
                                 className="adm-btn adm-btn--secondary adm-btn--sm"
                               >
                                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1354,8 +1381,9 @@ export function AdminResourceView({
                                 <LibraryTooltip label="Approve Request">
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setModal({ type: "review", row, decision: "approve" })
+                                    aria-label={`Approve ${rowLabel}`}
+                                    onClick={(e) =>
+                                      openModal({ type: "review", row, decision: "approve" }, e.currentTarget)
                                     }
                                     className="adm-btn adm-btn--success adm-btn--sm"
                                   >
@@ -1366,8 +1394,9 @@ export function AdminResourceView({
                                 <LibraryTooltip label="Reject Request">
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setModal({ type: "review", row, decision: "reject" })
+                                    aria-label={`Reject ${rowLabel}`}
+                                    onClick={(e) =>
+                                      openModal({ type: "review", row, decision: "reject" }, e.currentTarget)
                                     }
                                     className="adm-btn adm-btn--danger adm-btn--sm"
                                   >
@@ -1382,7 +1411,7 @@ export function AdminResourceView({
                                 <button
                                   type="button"
                                   aria-label="Delete Processed Request"
-                                  onClick={() => setModal({ type: "delete", row })}
+                                  onClick={(e) => openModal({ type: "delete", row }, e.currentTarget)}
                                   className="adm-btn adm-btn--danger adm-btn--icon"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1468,7 +1497,7 @@ export function AdminResourceView({
                                     <button
                                       type="button"
                                       aria-label="Reset Password"
-                                      onClick={() => setModal({ type: "reset_password", row })}
+                                      onClick={(e) => openModal({ type: "reset_password", row }, e.currentTarget)}
                                       className="adm-btn adm-btn--secondary adm-btn--icon"
                                     >
                                       <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1478,7 +1507,7 @@ export function AdminResourceView({
                                     <button
                                       type="button"
                                       aria-label="Delete Account"
-                                      onClick={() => setModal({ type: "delete", row })}
+                                      onClick={(e) => openModal({ type: "delete", row }, e.currentTarget)}
                                       className="adm-btn adm-btn--danger adm-btn--icon"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1496,7 +1525,8 @@ export function AdminResourceView({
                               <LibraryTooltip label="Edit Record & Copy Conditions">
                                 <button
                                   type="button"
-                                  onClick={() => setModal({ type: "edit", row })}
+                                  aria-label={`Edit ${rowLabel}`}
+                                  onClick={(e) => openModal({ type: "edit", row }, e.currentTarget)}
                                   className="adm-btn adm-btn--outline adm-btn--sm"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1551,8 +1581,8 @@ export function AdminResourceView({
                               <LibraryTooltip label="Delete Record">
                                 <button
                                   type="button"
-                                  aria-label="Delete Record"
-                                  onClick={() => setModal({ type: "delete", row })}
+                                  aria-label={`Delete ${rowLabel}`}
+                                  onClick={(e) => openModal({ type: "delete", row }, e.currentTarget)}
                                   className="adm-btn adm-btn--danger adm-btn--icon"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

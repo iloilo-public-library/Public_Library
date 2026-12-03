@@ -406,6 +406,8 @@ export function StaffSidebar({
             <div className="relative flex items-center">
               <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-white/45" aria-hidden="true" />
               <input
+                id={isMobile ? "staff-nav-search-mobile" : "staff-nav-search"}
+                name="staff_nav_search"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

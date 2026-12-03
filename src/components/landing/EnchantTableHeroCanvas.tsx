@@ -15,7 +15,7 @@ export function EnchantTableHeroCanvas({
   onSpreadChange,
 }: EnchantTableHeroCanvasProps) {
   return (
-    <div className="h-[46vh] min-h-[300px] w-full md:absolute md:inset-0 md:h-full">
+    <div aria-hidden="true" className="h-[46vh] min-h-[300px] w-full md:absolute md:inset-0 md:h-full">
       <Canvas
         shadows
         dpr={[1, 1.75]}

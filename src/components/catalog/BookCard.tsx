@@ -24,8 +24,7 @@ export function BookCard({ book, onSelect, hasPendingRequest = false }: BookCard
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18 }}
-      onClick={() => onSelect(book)}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-card-glass backdrop-blur-sm transition-colors hover:border-accent/35 hover:bg-card-glass-hover"
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 bg-card-glass backdrop-blur-sm transition-colors hover:border-accent/35 hover:bg-card-glass-hover focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
     >
       {/* Cover */}
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-bg1/80">
@@ -80,9 +79,15 @@ export function BookCard({ book, onSelect, hasPendingRequest = false }: BookCard
       {/* Body */}
       <div className="flex flex-1 flex-col p-3.5">
         <LibraryTooltip label={book.title}>
-          <h3 className="mb-1 line-clamp-2 text-[0.86rem] font-bold leading-snug text-white group-hover:text-accent">
-            {book.title || "Untitled"}
-          </h3>
+          <h2 className="mb-1 line-clamp-2 text-[0.86rem] font-bold leading-snug text-white group-hover:text-accent">
+            <button
+              type="button"
+              onClick={() => onSelect(book)}
+              className="cursor-pointer text-left focus-visible:outline-none after:absolute after:inset-0 after:content-['']"
+            >
+              {book.title || "Untitled"}
+            </button>
+          </h2>
         </LibraryTooltip>
         <p className="mb-2 line-clamp-1 text-[0.76rem] text-tl/75">
           {book.author || "Unknown Author"}
@@ -99,7 +104,7 @@ export function BookCard({ book, onSelect, hasPendingRequest = false }: BookCard
             {book.category || book.genre || "General"}
           </span>
           {book.call_number && (
-            <span className="shrink-0 font-mono text-white/45">{book.call_number}</span>
+            <span className="shrink-0 font-mono text-white/70">{book.call_number}</span>
           )}
         </div>
       </div>

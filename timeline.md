@@ -151,6 +151,9 @@
 - Raised the active borrow limit from 2 to 5 books in `CIRCULATION_POLICY`, made `Card & Dates` directly editable in `BorrowingFormView` with server-validated custom due dates, and matched `PrintLibraryCardModal` to the legacy Flask A4 Portrait `ICPL Form 2 - 11/04` layout. (`afd25ba`, `e2d5104`)
 - Upgraded GitHub Actions CI (`security.yml`) to Node.js 22 LTS for Vitest 5 compatibility, serialized Playwright E2E workers (`workers: 1`), created `025_fix_borrow_rpc_and_constraints.sql`, resolved WCAG 2.1 AA contrast and `/login` `inert` accessibility issues, and updated E2E assertions so the full CI gate passed green. (`467c939`, `c7a43ae`)
 
+#### December 3, 2026
+- Resolved WCAG 2.1 AA form labeling, modal focus restoration, keyboard navigation, contrast, heading order, search toolbar wrapping, and route metadata findings across public and admin pages while verifying zero application memory leaks across 10 SPA modal and navigation cycles. (uncommitted)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |

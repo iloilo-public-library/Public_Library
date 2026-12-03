@@ -107,6 +107,7 @@ interface RecordActionsMenuProps {
   setWaiveCard: (card: LibraryCardRow) => void;
   setPrintCard: (card: LibraryCardRow) => void;
   setDeleteCard: (card: LibraryCardRow) => void;
+  onCaptureTrigger: (el: HTMLElement | null) => void;
 }
 
 const MENU_ITEM_CLASS =
@@ -132,12 +133,14 @@ function RecordActionsMenu({
   setWaiveCard,
   setPrintCard,
   setDeleteCard,
+  onCaptureTrigger,
 }: RecordActionsMenuProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const openingModalRef = useRef(false);
 
   const runModalAction = (openModal: () => void) => {
     openingModalRef.current = true;
+    onCaptureTrigger(triggerRef.current);
     triggerRef.current?.focus();
     openModal();
   };
@@ -334,6 +337,34 @@ export function BorrowHistoryView({
   const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<CirculationToast | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastModalTriggerRef = useRef<HTMLElement | null>(null);
+  const hadOpenModalRef = useRef(false);
+
+  const hasOpenModal = Boolean(
+    viewCard ||
+      returnCard ||
+      editCard ||
+      renewCard ||
+      incidentCard ||
+      waiveCard ||
+      paymentCard ||
+      deleteCard ||
+      printCard ||
+      deleteReturnItem
+  );
+
+  useEffect(() => {
+    if (hadOpenModalRef.current && !hasOpenModal) {
+      requestAnimationFrame(() => {
+        const target = lastModalTriggerRef.current;
+        lastModalTriggerRef.current = null;
+        if (target && target.isConnected) {
+          target.focus();
+        }
+      });
+    }
+    hadOpenModalRef.current = hasOpenModal;
+  }, [hasOpenModal]);
 
   const cardsQueryUrl = useMemo(() => {
     const params = new URLSearchParams({
@@ -956,12 +987,14 @@ export function BorrowHistoryView({
 
           {/* Search & Server Filters Toolbar */}
           <div className="border-b border-[var(--circ-border)] p-4 space-y-2.5">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-              <div className="relative flex-1">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+              <div className="relative min-w-[260px] flex-1">
                 <div className="relative flex h-[46px] items-center rounded-xl border border-[var(--circ-border)] bg-[var(--circ-input-bg)] px-3.5 transition-colors duration-150 focus-within:border-[var(--circ-accent)]">
                   <Search className="h-4 w-4 shrink-0 text-[var(--circ-accent)]" aria-hidden="true" />
                   <input
                     ref={searchInputRef}
+                    id="bh-search-records"
+                    name="search_records"
                     type="text"
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
@@ -1031,6 +1064,8 @@ export function BorrowHistoryView({
 
                 <div className="flex items-center gap-1.5">
                   <input
+                    id="bh-date-from"
+                    name="date_from"
                     type="date"
                     value={dateFrom}
                     onChange={(e) => {
@@ -1042,6 +1077,8 @@ export function BorrowHistoryView({
                   />
                   <span className="text-xs text-[var(--circ-muted)]">to</span>
                   <input
+                    id="bh-date-to"
+                    name="date_to"
                     type="date"
                     value={dateTo}
                     onChange={(e) => {
@@ -1077,7 +1114,7 @@ export function BorrowHistoryView({
               </button>
             </div>
           ) : activeLoading ? (
-            <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ padding: 20, minHeight: 260, display: "flex", flexDirection: "column", gap: 10 }}>
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} style={{ height: 48, borderRadius: 10, background: "rgba(159, 193, 225, 0.1)" }} />
               ))}
@@ -1090,7 +1127,8 @@ export function BorrowHistoryView({
             <>
               {/* Desktop Table */}
               <div className="circ-table-wrap circ-desktop-table">
-                <table className="circ-table">
+                <table className="circ-table" aria-label="Borrowing records">
+                  <caption className="sr-only">Borrowing records</caption>
                   <thead>
                     <tr>
                       <th scope="col">Name</th>
@@ -1238,6 +1276,7 @@ export function BorrowHistoryView({
                               setWaiveCard={setWaiveCard}
                               setPrintCard={setPrintCard}
                               setDeleteCard={setDeleteCard}
+                              onCaptureTrigger={(el) => { lastModalTriggerRef.current = el; }}
                             />
                           </td>
                         </tr>
@@ -1318,6 +1357,7 @@ export function BorrowHistoryView({
                           setWaiveCard={setWaiveCard}
                           setPrintCard={setPrintCard}
                           setDeleteCard={setDeleteCard}
+                          onCaptureTrigger={(el) => { lastModalTriggerRef.current = el; }}
                         />
                       </div>
                     </div>
@@ -1329,7 +1369,8 @@ export function BorrowHistoryView({
             <>
               {/* Return History Table */}
               <div className="circ-table-wrap circ-desktop-table">
-                <table className="circ-table">
+                <table className="circ-table" aria-label="Return history records">
+                  <caption className="sr-only">Return history records</caption>
                   <thead>
                     <tr>
                       <th scope="col">Borrower</th>
