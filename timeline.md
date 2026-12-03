@@ -152,7 +152,9 @@
 - Upgraded GitHub Actions CI (`security.yml`) to Node.js 22 LTS for Vitest 5 compatibility, serialized Playwright E2E workers (`workers: 1`), created `025_fix_borrow_rpc_and_constraints.sql`, resolved WCAG 2.1 AA contrast and `/login` `inert` accessibility issues, and updated E2E assertions so the full CI gate passed green. (`467c939`, `c7a43ae`)
 
 #### December 3, 2026
-- Resolved WCAG 2.1 AA form labeling, modal focus restoration, keyboard navigation, contrast, heading order, search toolbar wrapping, and route metadata findings across public and admin pages while verifying zero application memory leaks across 10 SPA modal and navigation cycles. (uncommitted)
+- Resolved WCAG 2.1 AA form labeling, modal focus restoration, keyboard navigation, contrast, heading order, search toolbar wrapping, and route metadata findings across public and admin pages while verifying zero application memory leaks across 10 SPA modal and navigation cycles. (`51859ad`)
+- Hardened `src/middleware.ts` system-mode checks with in-flight request coalescing, a 5000ms fetch timeout, a 10s post-fetch TTL, bounded 30s timeout-only stale grace, and admin mutation cache invalidation, and prevented `/api/public/books` from emitting unservable `/cover/` URLs when Dropbox is unconfigured. (uncommitted)
+- Added Nodemailer SMTP email transport with Resend fallback in `src/lib/email/index.ts`, wired non-blocking backup failure and optional completion email alerts to `ALERT_RECIPIENT` in `src/lib/jobs/backup.ts`, documented the SMTP variables in `src/config/env.ts` and `.env.example`, and verified live Gmail SMTP delivery and regression tests. (uncommitted)
 
 ### Git Commit History
 
@@ -176,6 +178,7 @@
 | 2026-12-02 | 11:00 | `e2d5104` | `feat(circulation): add patron borrow requests, editable card dates, legacy A4 print cards, 5-book limit, and in-library-only labels` |
 | 2026-12-02 | 11:35 | `467c939` | `feat(circulation): add patron borrow requests, editable card dates, legacy A4 print cards, 5-book limit, and Node 22 CI` |
 | 2026-12-02 | 13:15 | `c7a43ae` | `feat(circulation): add patron borrow requests, editable dates, legacy A4 print card, 5-book limit, and E2E/WCAG fixes` |
+| 2026-12-03 | 12:11 | `51859ad` | `fix(a11y): achieve 100 Lighthouse accessibility and restore modal focus across public and admin routes` |
 
 
 
