@@ -10,7 +10,7 @@ function cleanCatalogField(val: string | null | undefined, fallback = ""): strin
   return dec;
 }
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 interface InventoryRow {
   volumes: number | null;
@@ -159,6 +159,14 @@ export async function GET(request?: Request) {
       }
     );
   } catch (err) {
+    if (
+      err &&
+      typeof err === "object" &&
+      "digest" in err &&
+      (err as { digest?: unknown }).digest === "DYNAMIC_SERVER_USAGE"
+    ) {
+      throw err;
+    }
     console.error("[public/books] unexpected error:", err);
     return NextResponse.json({ books: [], error: "Failed to load books" }, { status: 500 });
   }

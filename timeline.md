@@ -156,6 +156,8 @@
 - Hardened `src/middleware.ts` system-mode checks with in-flight request coalescing, a 5000ms fetch timeout, a 10s post-fetch TTL, bounded 30s timeout-only stale grace, and admin mutation cache invalidation, and prevented `/api/public/books` from emitting unservable `/cover/` URLs when Dropbox is unconfigured. (`2631ddc`)
 - Added Nodemailer SMTP email transport with Resend fallback in `src/lib/email/index.ts`, wired non-blocking backup failure and optional completion email alerts to `ALERT_RECIPIENT` in `src/lib/jobs/backup.ts`, documented the SMTP variables in `src/config/env.ts` and `.env.example`, and verified live Gmail SMTP delivery and regression tests. (`7b94823`)
 - Modernized 8 stale Node unit test files (`tests/unit/mock-rpc-helpers.mjs` for atomic RPC migrations 017–019, shared ISBN policy, 500 PHP fine cap, DB rate-limit mock, valid 1x1 JPEG EXIF fixture) and `tests/integration/verify-routes.mjs` (same-origin CSRF headers, ephemeral DB-backed `login_sessions` with cleanup, negative CSRF/session checks, and signup `privacy_consent`) to achieve 100% pass across all 25 unit files (158/158) and 287 route checks. (`f92c9ad`)
+- Fixed WCAG 2.1 AA contrast, heading hierarchy, form labeling, document title sync, CLS skeleton heights, and keyboard focus restoration across librarian and remaining admin UI components, lifting all 11 librarian routes to 100 Lighthouse Accessibility. (uncommitted)
+- Replaced static `revalidate = 60` with `dynamic = "force-dynamic"` and `DYNAMIC_SERVER_USAGE` rethrow in `src/app/api/public/books/route.ts` with regression test coverage while preserving public CDN `Cache-Control` headers so production builds emit zero static prerender errors. (uncommitted)
 
 ### Git Commit History
 
@@ -183,6 +185,7 @@
 | 2026-12-03 | 12:51 | `2631ddc` | `fix(middleware): coalesce system-mode lookups and guard unconfigured cover proxies` |
 | 2026-12-03 | 12:51 | `7b94823` | `feat(email): add Gmail SMTP transport with Resend fallback and backup alerts` |
 | 2026-12-03 | 13:17 | `f92c9ad` | `test: modernize unit RPC mocks, verify-routes CSRF and sessions, and backfill timeline` |
+| 2026-12-03 | 13:19 | `b05927d` | `docs: record f92c9ad in timeline.md` |
 
 
 
