@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   AlertCircle,
   Barcode,
@@ -49,6 +49,7 @@ interface AdminActionModalsProps {
   modal: AdminModalState;
   onClose: () => void;
   onCompleted: () => void;
+  triggerRef?: RefObject<HTMLElement | null>;
 }
 
 const FIELD_LABEL =
@@ -483,6 +484,7 @@ export function AdminActionModals({
   modal,
   onClose,
   onCompleted,
+  triggerRef,
 }: AdminActionModalsProps) {
   const [saving, setSaving] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
@@ -504,6 +506,7 @@ export function AdminActionModals({
   }, [modal, resource]);
 
   const prevIdentityRef = useRef<string>("none");
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (modalIdentity === prevIdentityRef.current) return;
@@ -782,6 +785,23 @@ export function AdminActionModals({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        onOpenAutoFocus={() => {
+          if (
+            typeof document !== "undefined" &&
+            document.activeElement instanceof HTMLElement
+          ) {
+            prevFocusedRef.current = document.activeElement;
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const target = triggerRef?.current ?? prevFocusedRef.current;
+          if (triggerRef) triggerRef.current = null;
+          prevFocusedRef.current = null;
+          if (target && target.isConnected) {
+            target.focus();
+          }
+        }}
         className={`flex max-h-[90vh] flex-col p-0 ${
           modal.type === "create" && resource === "books"
             ? "max-w-[740px]"

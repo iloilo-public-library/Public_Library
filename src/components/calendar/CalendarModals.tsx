@@ -562,10 +562,12 @@ export function EventFormModal({
 
                 {canUploadCover && (
                 <div className="cal-fg">
-                  <label>Cover Image (optional · max 2 MB)</label>
+                  <label htmlFor="evCoverFile">Cover Image (optional · max 2 MB)</label>
                   <input
+                    id="evCoverFile"
                     ref={fileInputRef}
                     type="file"
+                    aria-label="Upload event cover image"
                     accept="image/jpeg,image/png,image/webp"
                     style={{ display: "none" }}
                     onChange={(e) => handleCoverFile(e.target.files?.[0] ?? null)}

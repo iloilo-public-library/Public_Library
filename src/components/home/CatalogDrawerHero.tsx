@@ -499,10 +499,9 @@ export function CatalogDrawerHero({ role }: CatalogDrawerHeroProps) {
                     href={tile.href}
                     className="cdh-card"
                     style={{ animationDelay: `calc(${index} * var(--stagger-step))` }}
-                    aria-label={`${tile.label}: ${displayValue}${showStamp ? `, ${tile.stampText}` : ""}`}
                   >
                     <div className="cdh-card-top">
-                      <span className="cdh-card-tab">{tile.callNo}</span>
+                      <span className="cdh-card-tab" aria-hidden="true">{tile.callNo}</span>
                       <ArrowRight className="cdh-card-arrow h-3.5 w-3.5" aria-hidden="true" />
                     </div>
 

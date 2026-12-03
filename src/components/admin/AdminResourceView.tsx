@@ -219,13 +219,6 @@ export function AdminResourceView({
 
   const handleCloseModal = useCallback(() => {
     setModal({ type: "none" });
-    requestAnimationFrame(() => {
-      const target = lastModalTriggerRef.current;
-      lastModalTriggerRef.current = null;
-      if (target && target.isConnected) {
-        target.focus();
-      }
-    });
   }, []);
 
   const handleModalCompleted = useCallback(() => {
@@ -850,10 +843,11 @@ export function AdminResourceView({
 
             <div className="flex flex-wrap items-center gap-2">
               {/* Collection Popover (for books & inventory) */}
-              {(resource === "books" || resource === "inventory") && categories.length > 1 && (
+              {(resource === "books" || resource === "inventory") && (isLoading || categories.length > 1) && (
                 <div ref={categoryMenuRef} className="relative">
                   <button
                     type="button"
+                    disabled={isLoading || categories.length <= 1}
                     onClick={() => {
                       setCategoryMenuOpen((v) => !v);
                       setConditionMenuOpen(false);
@@ -1271,11 +1265,11 @@ export function AdminResourceView({
             </div>
           </div>
         ) : isLoading ? (
-          <div className="adm-card min-h-[420px] space-y-2.5">
-            {Array.from({ length: 6 }).map((_, i) => (
+          <div className="adm-card min-h-[640px] space-y-2.5">
+            {Array.from({ length: 10 }).map((_, i) => (
               <div
                 key={i}
-                className="h-9 animate-pulse rounded-lg"
+                className="h-11 animate-pulse rounded-lg"
                 style={{ backgroundColor: "var(--adm-surface-subtle)" }}
               />
             ))}
@@ -1564,7 +1558,8 @@ export function AdminResourceView({
                               <LibraryTooltip label="Process Book Return">
                                 <button
                                   type="button"
-                                  onClick={() => setModal({ type: "return_card", row })}
+                                  aria-label={`Return ${rowLabel}`}
+                                  onClick={(e) => openModal({ type: "return_card", row }, e.currentTarget)}
                                   className="adm-btn adm-btn--success adm-btn--sm"
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1605,6 +1600,7 @@ export function AdminResourceView({
           modal={modal}
           onClose={handleCloseModal}
           onCompleted={handleModalCompleted}
+          triggerRef={lastModalTriggerRef}
         />
       </div>
     </StaffShell>

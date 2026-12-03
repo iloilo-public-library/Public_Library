@@ -127,9 +127,10 @@ export function AnnouncementModal({
   const stateRef = useRef({ dropdownOpen, submitting, onClose });
   stateRef.current = { dropdownOpen, submitting, onClose };
 
-  // Focus trap & Escape handling (runs only when `open` transitions to true)
+  // Focus trap, Escape handling & trigger focus restoration (runs only when `open` transitions to true)
   useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
     titleInputRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -159,7 +160,12 @@ export function AnnouncementModal({
     };
 
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (prevFocused && document.contains(prevFocused)) {
+        prevFocused.focus();
+      }
+    };
   }, [open]);
 
   if (!open) return null;

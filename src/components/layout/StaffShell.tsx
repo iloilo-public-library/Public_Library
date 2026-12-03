@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { StaffSidebar } from "@/components/layout/StaffSidebar";
 import { AdminFooter } from "@/components/layout/AdminFooter";
@@ -14,10 +14,17 @@ interface StaffShellProps {
   children: ReactNode;
 }
 
-export function StaffShell({ role = "admin", children }: StaffShellProps) {
+export function StaffShell({ title, role = "admin", children }: StaffShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const isAdmin = role === "admin";
+
+  useEffect(() => {
+    const clean = title.trim();
+    if (clean) {
+      document.title = `${clean} | Iloilo City Public Library`;
+    }
+  }, [title]);
 
   return (
     <div className="adm-shell flex min-h-[100dvh] flex-col overflow-x-clip">
