@@ -7,6 +7,13 @@ const publicEnvSchema = z.object({
 
 const serverEnvSchema = publicEnvSchema.extend({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DB_DRIVER: z.enum(["supabase", "mysql"]).default("supabase"),
+  DB_HOST: z.string().min(1).optional(),
+  DB_PORT: z.string().min(1).optional(),
+  DB_USER: z.string().min(1).optional(),
+  DB_PASSWORD: z.string().optional(),
+  DB_NAME: z.string().min(1).optional(),
+  DB_SSL: z.string().min(1).optional(),
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
@@ -49,6 +56,13 @@ export function getPublicEnv(): PublicEnv {
 export function getServerEnv(): ServerEnv {
   return serverEnvSchema.parse({
     NODE_ENV: process.env.NODE_ENV,
+    DB_DRIVER: process.env.DB_DRIVER || undefined,
+    DB_HOST: process.env.DB_HOST || undefined,
+    DB_PORT: process.env.DB_PORT || undefined,
+    DB_USER: process.env.DB_USER || undefined,
+    DB_PASSWORD: process.env.DB_PASSWORD,
+    DB_NAME: process.env.DB_NAME || undefined,
+    DB_SSL: process.env.DB_SSL || undefined,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || undefined,

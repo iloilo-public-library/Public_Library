@@ -7,6 +7,7 @@ import {
   USER_ROUTE_PREFIXES,
   type UserRole,
 } from "@/config/constants";
+import { checkDdosRate, isTrustedIp, normalizeClientIp } from "@/lib/security/detector";
 
 interface EdgeSessionPayload {
   userId: number;
@@ -290,6 +291,10 @@ async function fetchSystemModeFromSupabaseEdge(
 }
 
 async function getSystemModeSettingsEdge(): Promise<SystemModeFetchResult> {
+  if (process.env.DB_DRIVER?.trim().toLowerCase() === "mysql") {
+    return { ok: true, settings: null };
+  }
+
   const now = Date.now();
   if (cachedSystemMode && cachedSystemMode.expiresAt > now) {
     return { ok: true, settings: cachedSystemMode.settings };
@@ -382,6 +387,35 @@ function setSessionCookie(response: NextResponse, signedToken: string): void {
   });
 }
 
+function getEdgeClientIp(request: NextRequest): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return normalizeClientIp(cfIp);
+
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.trim();
+  if (vercelIp) {
+    const first = vercelIp.split(",")[0]?.trim();
+    if (first) return normalizeClientIp(first);
+  }
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return normalizeClientIp(realIp);
+
+  const xff = request.headers.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return normalizeClientIp(rightmost);
+  }
+  return "unknown";
+}
+
+function applySecurityHeaders(response: NextResponse): NextResponse {
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  return response;
+}
+
 function createNextResponseWithCsp(request: NextRequest, pathname: string): NextResponse {
   const isPageRequest =
     !pathname.startsWith("/api/") &&
@@ -409,18 +443,38 @@ function createNextResponseWithCsp(request: NextRequest, pathname: string): Next
       },
     });
     response.headers.set("Content-Security-Policy", cspHeaderValue);
-    return response;
+    return applySecurityHeaders(response);
   }
-  return NextResponse.next();
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (
+    pathname.startsWith("/api/") &&
+    !pathname.startsWith("/api/admin/security-alerts") &&
+    !pathname.startsWith("/api/cron/") &&
+    pathname !== "/api/public/books" &&
+    pathname !== "/api/auth/login" &&
+    pathname !== "/api/auth/verify-pin"
+  ) {
+    const clientIp = getEdgeClientIp(request);
+    if (!isTrustedIp(clientIp)) {
+      const rate = checkDdosRate(clientIp);
+      if (rate.exceeded) {
+        return NextResponse.json(
+          { ok: false, error: "Too many requests — rate limit exceeded." },
+          { status: 429, headers: { "Retry-After": "60" } }
+        );
+      }
+    }
+  }
+
   const csrfBlocked = verifyCsrfOrigin(request);
   if (csrfBlocked) {
     return csrfBlocked;
   }
-
-  const { pathname } = request.nextUrl;
 
   if (isAlwaysAllowedPath(pathname)) {
     return createNextResponseWithCsp(request, pathname);

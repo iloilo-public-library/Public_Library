@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldAlert,
   UserCheck,
   Users,
   X,
@@ -85,6 +86,7 @@ const ADMIN_MANAGEMENT_BOOK: AdminNavLink[] = [
 const ADMIN_MANAGEMENT_LOWER: AdminNavLink[] = [
   { href: "/admin/calendar", label: "Event Calendar", icon: CalendarDays },
   { href: "/admin/account-requests", label: "Account Requests", icon: UserCheck },
+  { href: "/admin/security-alerts", label: "Security Alerts", icon: ShieldAlert },
   { href: "/admin/error-logs", label: "Error & Security Logs", icon: AlertTriangle },
 ];
 
@@ -101,6 +103,7 @@ const ADMIN_SEARCH_INDEX: { label: string; href: string; parent: string | null }
   { label: "Inventory & Conditions", href: "/admin/inventory", parent: "Management" },
   { label: "Event Calendar", href: "/admin/calendar", parent: "Management" },
   { label: "Account Requests", href: "/admin/account-requests", parent: "Management" },
+  { label: "Security Alerts", href: "/admin/security-alerts", parent: "Management" },
   { label: "Error & Security Logs", href: "/admin/error-logs", parent: "Management" },
   { label: "System Settings", href: "/system-settings", parent: null },
   { label: "Account settings", href: "/admin-settings", parent: "Admin" },
@@ -231,6 +234,16 @@ export function StaffSidebar({
     isAdmin ? "/api/dashboard/stats" : null,
     swrPrivateConfig
   );
+  const { data: securityStatsRes } = useSWR<{
+    ok: boolean;
+    stats?: { unresolved_critical_high?: number };
+  }>(isAdmin ? "/api/admin/security-alerts/stats" : null, {
+    ...swrPrivateConfig,
+    refreshInterval: 30_000,
+  });
+  const criticalAlertCount = isAdmin
+    ? securityStatsRes?.stats?.unresolved_critical_high ?? 0
+    : 0;
   const { data: librarianRequestsRes } = useSWR<AccountRequestsResponse>(
     !isAdmin ? "/api/admin/data?resource=account_requests" : null,
     swrPrivateConfig
@@ -294,8 +307,15 @@ export function StaffSidebar({
     );
     const isAccountRequests =
       item.href === "/admin/account-requests" || item.href === "/librarian/account-requests";
-    const showBadge = isAccountRequests && pendingReqCount > 0;
-    const tooltipLabel = showBadge ? `${item.label} (${pendingBadgeText})` : item.label;
+    const isSecurityAlerts = isAdmin && item.href === "/admin/security-alerts";
+    const badgeCount = isAccountRequests
+      ? pendingReqCount
+      : isSecurityAlerts
+        ? criticalAlertCount
+        : 0;
+    const badgeText = badgeCount > 9 ? "9+" : String(badgeCount);
+    const showBadge = badgeCount > 0;
+    const tooltipLabel = showBadge ? `${item.label} (${badgeText})` : item.label;
 
     const linkEl = (
       <Link
@@ -316,7 +336,7 @@ export function StaffSidebar({
         {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
         {!isCompact && showBadge && (
           <span className="rounded bg-danger px-1.5 py-0.5 text-[0.6rem] font-bold text-white">
-            {pendingBadgeText}
+            {badgeText}
           </span>
         )}
         {isCompact && showBadge && (
@@ -324,7 +344,7 @@ export function StaffSidebar({
             className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[0.55rem] font-bold leading-none text-white"
             aria-hidden="true"
           >
-            {pendingBadgeText}
+            {badgeText}
           </span>
         )}
       </Link>

@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   CloudUpload,
+  Download,
   Info,
   Loader2,
   Lock,
@@ -53,7 +54,18 @@ interface SystemSettingsResponse {
   errorCount?: number;
 }
 
-type SettingsTab = "maintenance" | "lockdown" | "backup";
+interface SecurityBackupStatsResponse {
+  ok: boolean;
+  stats?: {
+    total: number;
+    by_severity: { low: number; medium: number; high: number; critical: number };
+    by_status: { new: number; reviewed: number; resolved: number; false_positive: number };
+    unresolved_critical_high: number;
+    blocked_ips_count: number;
+  };
+}
+
+type SettingsTab = "maintenance" | "lockdown" | "backup" | "security-backup";
 
 const DEFAULT_MAINTENANCE_MSG =
   "The library system is currently under scheduled maintenance. We'll be back shortly. Thank you for your patience.";
@@ -70,6 +82,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: "maintenance", label: "Maintenance" },
   { id: "lockdown", label: "Emergency" },
   { id: "backup", label: "Backup" },
+  { id: "security-backup", label: "Security Alert Backup" },
 ];
 
 // Placeholder policy schedule until backend retention/purge endpoints are implemented
@@ -117,6 +130,11 @@ export default function SystemSettingsPage() {
     "/api/admin/data?resource=system_settings",
     swrPrivateConfig
   );
+  const { data: securityStatsData, mutate: mutateSecurityStats } =
+    useSWR<SecurityBackupStatsResponse>(
+      "/api/admin/security-alerts/stats",
+      swrPrivateConfig
+    );
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("maintenance");
   const [maintenanceEnabled, setMaintenanceEnabled] = useState(false);
@@ -125,6 +143,9 @@ export default function SystemSettingsPage() {
   const [backupFrequency, setBackupFrequency] = useState("weekly");
   const [maintenanceMessage, setMaintenanceMessage] = useState(DEFAULT_MAINTENANCE_MSG);
   const [bkpDatabase, setBkpDatabase] = useState(true);
+  const [secBkpAlerts, setSecBkpAlerts] = useState(true);
+  const [secBkpBlockedIps, setSecBkpBlockedIps] = useState(true);
+  const [exportingSecurityBackup, setExportingSecurityBackup] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
@@ -293,6 +314,156 @@ export default function SystemSettingsPage() {
     }
   };
 
+  const handleExportSecurityBackup = async (format: "json" | "csv") => {
+    if (!secBkpAlerts && !secBkpBlockedIps) {
+      setFeedback({
+        ok: false,
+        msg: "Select at least Security Alerts or Blocked IPs before exporting.",
+      });
+      return;
+    }
+    setExportingSecurityBackup(true);
+    setFeedback(null);
+    try {
+      const [alertsPayload, blockedPayload] = await Promise.all([
+        secBkpAlerts
+          ? fetch("/api/admin/security-alerts?page=1&limit=100", {
+              credentials: "include",
+              headers: { Accept: "application/json" },
+            }).then(async (r) => {
+              if (!r.ok) throw new Error(`Failed to fetch security alerts (${r.status}).`);
+              return r.json() as Promise<{ rows?: Record<string, unknown>[]; total?: number }>;
+            })
+          : Promise.resolve({ rows: [] as Record<string, unknown>[], total: 0 }),
+        secBkpBlockedIps
+          ? fetch("/api/admin/security-alerts/blocked-ips", {
+              credentials: "include",
+              headers: { Accept: "application/json" },
+            }).then(async (r) => {
+              if (!r.ok) throw new Error(`Failed to fetch blocked IPs (${r.status}).`);
+              return r.json() as Promise<{ rows?: Record<string, unknown>[] }>;
+            })
+          : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
+      ]);
+
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      let content = "";
+      let mime = "application/json;charset=utf-8";
+      let ext = "json";
+
+      if (format === "json") {
+        content = JSON.stringify(
+          {
+            exported_at: new Date().toISOString(),
+            timezone: "Asia/Manila",
+            security_alerts_total: alertsPayload.total ?? alertsPayload.rows?.length ?? 0,
+            security_alerts: alertsPayload.rows ?? [],
+            blocked_ips: blockedPayload.rows ?? [],
+          },
+          null,
+          2
+        );
+      } else {
+        mime = "text/csv;charset=utf-8";
+        ext = "csv";
+        const escapeCsv = (val: unknown) => {
+          const str = val === null || val === undefined ? "" : String(val);
+          return `"${str.replaceAll('"', '""')}"`;
+        };
+        const lines: string[] = [];
+        if (secBkpAlerts) {
+          lines.push(
+            [
+              "record_type",
+              "id_or_ip",
+              "severity",
+              "alert_type",
+              "source_ip",
+              "endpoint",
+              "method",
+              "occurrence_count",
+              "status",
+              "notified",
+              "details_or_reason",
+              "created_at",
+              "last_seen_or_expires_at",
+            ].join(",")
+          );
+          for (const row of alertsPayload.rows ?? []) {
+            lines.push(
+              [
+                "security_alert",
+                row.id,
+                row.severity,
+                row.alert_type,
+                row.source_ip,
+                row.endpoint,
+                row.method,
+                row.occurrence_count,
+                row.status,
+                row.notified,
+                row.details,
+                row.created_at,
+                row.last_seen_at,
+              ]
+                .map(escapeCsv)
+                .join(",")
+            );
+          }
+        }
+        if (secBkpBlockedIps) {
+          if (!secBkpAlerts) {
+            lines.push(
+              ["record_type", "ip", "reason", "blocked_by", "created_at", "expires_at"].join(",")
+            );
+          }
+          for (const row of blockedPayload.rows ?? []) {
+            lines.push(
+              [
+                "blocked_ip",
+                row.ip,
+                "",
+                "",
+                row.ip,
+                "",
+                "",
+                "",
+                "blocked",
+                "",
+                row.reason,
+                row.created_at,
+                row.expires_at ?? "permanent",
+              ]
+                .map(escapeCsv)
+                .join(",")
+            );
+          }
+        }
+        content = lines.join("\n");
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `icpl-security-alerts-backup-${stamp}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      await mutateSecurityStats();
+      setFeedback({
+        ok: true,
+        msg: `Security alert log backup downloaded (${ext.toUpperCase()}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        msg: err instanceof Error ? err.message : "Failed to export security alert backup.",
+      });
+    } finally {
+      setExportingSecurityBackup(false);
+    }
+  };
+
   const logs = data?.backupLogs ?? [];
   const activeScheduleLabel =
     SCHEDULE_OPTIONS.find((o) => o.value === backupFrequency)?.label || "Weekly";
@@ -455,6 +626,22 @@ export default function SystemSettingsPage() {
           >
             <Archive className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Backup &amp; Retention</span>
+          </button>
+
+          <button
+            id="ss-tab-security-backup"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "security-backup"}
+            aria-controls="ss-panel-security-backup"
+            tabIndex={activeTab === "security-backup" ? 0 : -1}
+            onClick={() => setActiveTab("security-backup")}
+            className={`adm-tab flex-1 justify-center min-h-[44px] min-w-[160px] ${
+              activeTab === "security-backup" ? "is-active" : ""
+            }`}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Security Alert Backup</span>
           </button>
         </div>
 
@@ -1456,6 +1643,251 @@ export default function SystemSettingsPage() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "security-backup" && (
+          <div
+            id="ss-panel-security-backup"
+            role="tabpanel"
+            aria-labelledby="ss-tab-security-backup"
+            className="space-y-5"
+          >
+            {/* Security Alert Log Backup Card */}
+            <div className="adm-card adm-card--flush overflow-hidden">
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
+                style={{
+                  borderBottom: "1px solid var(--adm-border)",
+                  backgroundColor: "var(--adm-surface-subtle)",
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-10 w-10 items-center justify-center rounded-[10px]"
+                    style={{
+                      backgroundColor: "var(--adm-accent-tint)",
+                      color: "var(--adm-accent)",
+                    }}
+                  >
+                    <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="adm-card-title">Security Alert Log Backup</h2>
+                    <p className="adm-card-subtitle">
+                      Export security alerts and blocked IP logs for City Hall audit archiving.
+                    </p>
+                  </div>
+                </div>
+                <span className="adm-badge adm-badge--neutral uppercase tracking-wider">
+                  {exportingSecurityBackup ? "Exporting" : "Ready"}
+                </span>
+              </div>
+
+              <div className="space-y-4 p-6">
+                <div className="font-mono text-[0.7rem] font-bold uppercase tracking-wider text-[var(--adm-accent)]">
+                  Backup Scope
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label
+                    className="flex cursor-pointer items-center gap-3 rounded-[10px] p-3.5 transition"
+                    style={{
+                      backgroundColor: "var(--adm-surface-subtle)",
+                      border: "1px solid var(--adm-border)",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={secBkpAlerts}
+                      onChange={(e) => setSecBkpAlerts(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--adm-text)]">
+                        <span>Security Alerts</span>
+                        <span className="adm-badge adm-badge--accent font-mono text-[0.65rem]">
+                          {securityStatsData?.stats?.total ?? 0} rows
+                        </span>
+                      </div>
+                      <div className="text-[0.74rem] text-[var(--adm-text-muted)]">
+                        Brute force, SQLi, XSS, and DDoS incident logs
+                      </div>
+                    </div>
+                  </label>
+
+                  <label
+                    className="flex cursor-pointer items-center gap-3 rounded-[10px] p-3.5 transition"
+                    style={{
+                      backgroundColor: "var(--adm-surface-subtle)",
+                      border: "1px solid var(--adm-border)",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={secBkpBlockedIps}
+                      onChange={(e) => setSecBkpBlockedIps(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--adm-text)]">
+                        <span>Blocked IPs</span>
+                        <span className="adm-badge adm-badge--danger font-mono text-[0.65rem]">
+                          {securityStatsData?.stats?.blocked_ips_count ?? 0} active
+                        </span>
+                      </div>
+                      <div className="text-[0.74rem] text-[var(--adm-text-muted)]">
+                        Blocked IP addresses, reasons, and expiration timestamps
+                      </div>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <Button
+                    type="button"
+                    variant="accent"
+                    size="sm"
+                    disabled={exportingSecurityBackup}
+                    onClick={() => void handleExportSecurityBackup("json")}
+                  >
+                    {exportingSecurityBackup ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Export JSON Backup
+                  </Button>
+
+                  <button
+                    type="button"
+                    disabled={exportingSecurityBackup}
+                    onClick={() => void handleExportSecurityBackup("csv")}
+                    className="adm-btn adm-btn--secondary adm-btn--sm"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Export CSV Backup
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title="Dedicated Dropbox snapshot upload for security alerts is not available yet"
+                    className="adm-btn adm-btn--secondary adm-btn--sm cursor-not-allowed opacity-60"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
+                    Upload Snapshot to Dropbox (Not available yet)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Retention & Summary Policy Card */}
+            <div className="adm-card adm-card--flush overflow-hidden">
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
+                style={{
+                  borderBottom: "1px solid var(--adm-border)",
+                  backgroundColor: "var(--adm-surface-subtle)",
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-10 w-10 items-center justify-center rounded-[10px]"
+                    style={{
+                      backgroundColor: "var(--adm-accent-tint)",
+                      color: "var(--adm-accent)",
+                    }}
+                  >
+                    <Clock className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="adm-card-title">Security Alert Retention &amp; Summary</h2>
+                    <p className="adm-card-subtitle">
+                      Automated 90-day retention schedule and current security log volume.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/admin/security-alerts"
+                  className="adm-btn adm-btn--secondary adm-btn--sm"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                  Open Security Alerts
+                </Link>
+              </div>
+
+              <div className="space-y-4 p-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div
+                    className="rounded-[10px] p-3.5"
+                    style={{
+                      backgroundColor: "var(--adm-surface-subtle)",
+                      border: "1px solid var(--adm-border)",
+                    }}
+                  >
+                    <div className="text-[0.68rem] font-bold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                      Total Alerts
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-semibold text-[var(--adm-text)]">
+                      {securityStatsData?.stats?.total ?? 0}
+                    </div>
+                  </div>
+                  <div
+                    className="rounded-[10px] p-3.5"
+                    style={{
+                      backgroundColor: "var(--adm-surface-subtle)",
+                      border: "1px solid var(--adm-border)",
+                    }}
+                  >
+                    <div className="text-[0.68rem] font-bold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                      Critical &amp; High
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-semibold text-[var(--adm-text)]">
+                      {(securityStatsData?.stats?.by_severity.critical ?? 0) +
+                        (securityStatsData?.stats?.by_severity.high ?? 0)}
+                    </div>
+                  </div>
+                  <div
+                    className="rounded-[10px] p-3.5"
+                    style={{
+                      backgroundColor: "var(--adm-surface-subtle)",
+                      border: "1px solid var(--adm-border)",
+                    }}
+                  >
+                    <div className="text-[0.68rem] font-bold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                      Unresolved (New)
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-semibold text-[var(--adm-text)]">
+                      {securityStatsData?.stats?.by_status.new ?? 0}
+                    </div>
+                  </div>
+                  <div
+                    className="rounded-[10px] p-3.5"
+                    style={{
+                      backgroundColor: "var(--adm-surface-subtle)",
+                      border: "1px solid var(--adm-border)",
+                    }}
+                  >
+                    <div className="text-[0.68rem] font-bold uppercase tracking-wider text-[var(--adm-text-muted)]">
+                      Retention Window
+                    </div>
+                    <div className="mt-1 font-mono text-lg font-semibold text-[var(--adm-text)]">
+                      90 Days
+                    </div>
+                  </div>
+                </div>
+
+                <div className="adm-alert adm-alert--accent items-center">
+                  <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Automated retention cleanup runs daily at 03:00 UTC via{" "}
+                    <code className="font-mono">/api/cron/security-alerts-retention</code>. Export
+                    a JSON or CSV backup above before old alerts age past 90 days.
+                  </span>
+                </div>
               </div>
             </div>
           </div>

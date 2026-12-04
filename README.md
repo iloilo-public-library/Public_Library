@@ -69,3 +69,15 @@ We structured the application around the CIA Triad to balance smooth library ope
 4. **Interact with the System:**
    Open `http://localhost:3000` in your browser.
 
+## Security Alerts & Threat Detection
+
+The Admin Panel includes a real-time **Security Alerts** console (`/admin/security-alerts`) backed by `src/lib/security/`:
+
+- **Brute Force (`brute_force`)**: Tracks sliding 15-minute failed login and PIN verification attempts per IP and account (`SECURITY_BF_MEDIUM=5`, `SECURITY_BF_HIGH=15`, `SECURITY_BF_CRITICAL=40`).
+- **SQL Injection (`sql_injection`)**: Inspects query parameters and JSON payloads for SQLi signatures (`UNION SELECT`, `' OR 1=1`, `;DROP`, `SLEEP()`, `information_schema`, etc.) while redacting sensitive fields (`password`, `token`, `pin`, `secret`).
+- **XSS (`xss`)**: Detects `<script`, inline event handlers (`onerror=`, `onload=`), `javascript:` URIs, and URL/HTML-encoded variants (`%3Cscript`, `&lt;script`).
+- **DDoS / Rate Abuse (`ddos`)**: Tracks per-IP requests per minute (`SECURITY_DDOS_RPM=120`) and returns `429 Too Many Requests` when exceeded.
+- **Deduplication & IP Blocking**: Identical `(source_ip, alert_type, endpoint)` alerts within 10 minutes increment `occurrence_count` and `last_seen_at`. Admins can block/unblock offending IPs (enforced with `403` via cached `blocked_ips`), and `SECURITY_TRUSTED_IPS` can whitelist internal IPs.
+- **High/Critical Notifications & Retention**: `high`/`critical` alerts dispatch email alerts to `SECURITY_ALERT_RECIPIENT` (or `ALERT_RECIPIENT`) with retry tracking (`notified`: `sent` / `failed`). `/api/cron/security-alerts-retention` archives alerts older than `SECURITY_ALERT_RETENTION_DAYS` (default `90`).
+- **Safe Local Demo**: Run `npm run simulate-attacks` (localhost-only) while `npm run dev` is running to generate sample alerts for each category.
+

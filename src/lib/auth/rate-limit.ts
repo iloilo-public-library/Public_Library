@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RateLimitError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { normalizeClientIp } from "@/lib/security/detector";
 
 export interface RateLimitOptions {
   scope: string;
@@ -30,8 +31,17 @@ function getMemLimiter(): Map<string, RateLimitMemEntry> {
 }
 
 export function getClientIp(request: Request): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return normalizeClientIp(cfIp);
+
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.trim();
+  if (vercelIp) {
+    const first = vercelIp.split(",")[0]?.trim();
+    if (first) return normalizeClientIp(first);
+  }
+
   const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp.slice(0, 64);
+  if (realIp) return normalizeClientIp(realIp);
 
   const xff = request.headers.get("x-forwarded-for");
   if (xff) {
@@ -40,7 +50,7 @@ export function getClientIp(request: Request): string {
       .map((entry) => entry.trim())
       .filter(Boolean);
     const rightmost = parts[parts.length - 1];
-    if (rightmost) return rightmost.slice(0, 64);
+    if (rightmost) return normalizeClientIp(rightmost);
   }
 
   return "unknown";

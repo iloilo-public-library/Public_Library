@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { safeDecryptData } from "@/lib/crypto/fernet";
 import { isbnMatches } from "@/lib/books/isbn";
+import { inspectRequestSecurity } from "@/lib/security/monitor";
 import { isDropboxConfigured } from "@/lib/storage/dropbox";
 
 function cleanCatalogField(val: string | null | undefined, fallback = ""): string {
@@ -49,6 +50,10 @@ interface BookRow {
 
 export async function GET(request?: Request) {
   try {
+    if (request) {
+      const securityBlocked = await inspectRequestSecurity(request);
+      if (securityBlocked) return securityBlocked;
+    }
     const searchParams = request ? new URL(request.url).searchParams : null;
     const rawId = searchParams?.get("id")?.trim() || "";
     const rawIsbn = searchParams?.get("isbn")?.trim() || "";

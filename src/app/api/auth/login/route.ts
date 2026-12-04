@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/session";
 import { getClientIp } from "@/lib/auth/rate-limit";
 import { recordErrorLog } from "@/lib/audit/error-logger";
+import { inspectRequestSecurity, recordFailedAuthAttempt } from "@/lib/security/monitor";
 import { AppError, LockedError, RateLimitError, ValidationError, toErrorResponse } from "@/lib/errors";
 import { assertSafeRedirectQueryParams, authenticateUserLogin } from "@/services/auth.service";
 import { loginSchema } from "@/validators/auth";
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
   }
 
   try {
+    const securityBlocked = await inspectRequestSecurity(request, { body: rawBody });
+    if (securityBlocked) return securityBlocked;
+
     assertSafeRedirectQueryParams(request.url);
     const parsed = loginSchema.parse(rawBody);
     const nextPath = new URL(request.url).searchParams.get("next");
@@ -84,6 +88,17 @@ export async function POST(request: Request) {
     return response;
   } catch (err) {
     const supabaseForLog = getSupabaseSecretKey() ? createSupabaseServerClient(true) : undefined;
+    if (
+      err instanceof AppError &&
+      (err.status === 400 || err.status === 401 || err.status === 423 || err.status === 429)
+    ) {
+      void recordFailedAuthAttempt(supabaseForLog, {
+        ip: getClientIp(request),
+        endpoint: "/api/auth/login",
+        userAgent: request.headers.get("user-agent"),
+        kind: "login",
+      });
+    }
     if (err instanceof LockedError && err.message.startsWith("Account temporarily locked")) {
       await recordErrorLog(
         {
