@@ -87,7 +87,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-4 py-12">
+    <main className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-4 py-12">
       <div className="rounded-2xl border border-white/10 bg-modal/90 p-6 shadow-2xl backdrop-blur-md sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent/25 bg-accent/15 text-accent">
@@ -137,7 +137,7 @@ function ResetPasswordForm() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 8 chars + upper/lower/num/symbol"
-                  className="w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -158,7 +158,7 @@ function ResetPasswordForm() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter your new password"
-                  className="w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -183,7 +183,7 @@ function ResetPasswordForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -195,19 +195,22 @@ function ResetPasswordForm() {
           </form>
         )}
 
-        <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-4 text-xs">
+        <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-2 text-xs">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-white/65 transition hover:text-accent"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-white/65 transition hover:text-accent"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Login
           </Link>
-          <Link href="/reset-pin" className="text-tl/70 transition hover:text-accent">
+          <Link
+            href="/reset-pin"
+            className="inline-flex min-h-[44px] items-center text-tl/70 transition hover:text-accent"
+          >
             Reset PIN instead
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

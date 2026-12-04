@@ -93,7 +93,7 @@ export function PublicFooter({
                   target="_blank"
                   rel="noreferrer"
                   aria-label="Facebook"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/65 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/65 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent"
                 >
                   <span className="text-xs font-bold">f</span>
                 </a>
@@ -102,7 +102,7 @@ export function PublicFooter({
                 <a
                   href="mailto:iloilocitypubliclibrary@gmail.com"
                   aria-label="Email Us"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/65 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/65 transition hover:border-accent/30 hover:bg-accent/15 hover:text-accent"
                 >
                   <Mail className="h-4 w-4" />
                 </a>
@@ -115,7 +115,7 @@ export function PublicFooter({
             <div className="mb-4 text-[0.75rem] font-bold uppercase tracking-[0.08em] text-accent">
               Quick Links
             </div>
-            <ul className="space-y-1.5 text-[0.825rem]">
+            <ul className="space-y-0.5 text-[0.825rem]">
               {[
                 { href: "/", label: "Home", icon: Home },
                 { href: "/browse", label: "Browse Catalog", icon: Search },
@@ -127,7 +127,7 @@ export function PublicFooter({
                 <li key={href}>
                   <Link
                     href={href}
-                    className="flex items-center gap-2 py-1 font-medium text-white/75 transition hover:text-accent"
+                    className="flex min-h-[44px] items-center gap-2 py-2 font-medium text-white/75 transition hover:text-accent"
                   >
                     <Icon className="h-3.5 w-3.5 text-accent/45" />
                     {label}
@@ -186,7 +186,7 @@ export function PublicFooter({
                   <span className="block text-[0.68rem] font-bold uppercase tracking-[0.05em] text-white/70">
                     Telephone
                   </span>
-                  <a href="tel:+6333354078" className="text-white/65 transition hover:text-accent">
+                  <a href="tel:+6333354078" className="inline-flex min-h-[44px] items-center text-white/65 transition hover:text-accent">
                     (033) 335-4078
                   </a>
                 </div>
@@ -199,7 +199,7 @@ export function PublicFooter({
                   </span>
                   <a
                     href="mailto:iloilocitypubliclibrary@gmail.com"
-                    className="text-white/65 transition hover:text-accent"
+                    className="inline-flex min-h-[44px] items-center text-white/65 transition hover:text-accent"
                   >
                     iloilocitypubliclibrary@gmail.com
                   </a>
@@ -235,7 +235,7 @@ export function PublicFooter({
             <button
               type="button"
               onClick={() => onOpenLegal("privacy")}
-              className="transition hover:text-accent cursor-pointer"
+              className="inline-flex min-h-[44px] items-center px-1 transition hover:text-accent cursor-pointer"
             >
               Privacy Policy
             </button>
@@ -243,12 +243,12 @@ export function PublicFooter({
             <button
               type="button"
               onClick={() => onOpenLegal("terms")}
-              className="transition hover:text-accent cursor-pointer"
+              className="inline-flex min-h-[44px] items-center px-1 transition hover:text-accent cursor-pointer"
             >
               Terms of Use
             </button>
             <span className="h-3 w-px bg-white/15" />
-            <Link href="/no_user_about" className="transition hover:text-accent">
+            <Link href="/no_user_about" className="inline-flex min-h-[44px] items-center px-1 transition hover:text-accent">
               About
             </Link>
             <span className="h-3 w-px bg-white/15" />

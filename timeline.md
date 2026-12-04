@@ -164,6 +164,10 @@
 - Replaced static `revalidate = 60` with `dynamic = "force-dynamic"` and `DYNAMIC_SERVER_USAGE` rethrow in `src/app/api/public/books/route.ts` with regression test coverage while preserving public CDN `Cache-Control` headers so production builds emit zero static prerender errors. (`ef03245`)
 - Fixed WCAG 2.1 AA contrast, heading hierarchy, form labeling, document title sync, CLS skeleton heights, and keyboard focus restoration across librarian and remaining admin UI components, lifting all 11 librarian routes to 100 Lighthouse Accessibility. (`5800852`)
 
+#### December 4, 2026
+- Merged `tony@dev` ERD and timeline documentation updates into `Neil`. (`8c5a44f`)
+- Added Google Maps `frame-src` CSP support in `next.config.ts`, removed the hero `Reveal` opacity delay and added a skip link on `/no_user_about` (cutting LCP from 2,178 ms to 1,400 ms), added `<main>` landmarks on `/reset-password` and `/reset-pin`, added 5 public route `layout.tsx` metadata files with `noindex` utility rules, raised public interactive touch targets to 44 px minimum, and published `docs/QA_AND_HARDENING_REPORT.md`. (uncommitted)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -193,6 +197,8 @@
 | 2026-12-03 | 13:19 | `b05927d` | `docs: record f92c9ad in timeline.md` |
 | 2026-12-03 | 14:54 | `ef03245` | `fix(api): mark /api/public/books force-dynamic and rethrow DYNAMIC_SERVER_USAGE` |
 | 2026-12-03 | 14:59 | `5800852` | `fix(a11y): achieve 100 accessibility and deterministic focus restoration across librarian and admin UI` |
+| 2026-12-03 | 15:00 | `e8e7240` | `docs: record ef03245 and 5800852 in timeline.md` |
+| 2026-12-04 | 08:25 | `8c5a44f` | `Merge branch 'tony@dev' of https://github.com/iloilo-public-library/Public_Library into Neil` |
 
 
 

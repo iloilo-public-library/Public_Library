@@ -356,7 +356,7 @@ function ScanQrContent() {
             </Button>
           )}
 
-          <Button variant="secondary" size="md" className="w-full" asChild>
+          <Button variant="secondary" size="md" className="min-h-[44px] w-full" asChild>
             <Link href={confirmFeedback?.needsLogin ? loginHref : "/login"}>
               <ArrowLeft className="h-4 w-4" />
               {confirmFeedback?.needsLogin ? "Sign In First" : "Back to Login"}
@@ -396,7 +396,7 @@ function ScanQrContent() {
             role="tab"
             aria-selected={mode === "display"}
             onClick={() => setMode("display")}
-            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${
               mode === "display"
                 ? "bg-accent text-on-accent shadow-xs"
                 : "text-tl/80 hover:text-white"
@@ -410,7 +410,7 @@ function ScanQrContent() {
             role="tab"
             aria-selected={mode === "scanner"}
             onClick={() => setMode("scanner")}
-            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition cursor-pointer ${
               mode === "scanner"
                 ? "bg-accent text-on-accent shadow-xs"
                 : "text-tl/80 hover:text-white"
@@ -511,9 +511,9 @@ function ScanQrContent() {
                     if (manualError) setManualError(null);
                   }}
                   placeholder="Paste QR URL or token"
-                  className="min-h-[40px] flex-1 rounded-xl border border-white/15 bg-bg1/80 px-3 text-xs text-white placeholder:text-tl/45 focus:border-accent/60 focus:outline-none"
+                  className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-bg1/80 px-3 text-xs text-white placeholder:text-tl/45 focus:border-accent/60 focus:outline-none"
                 />
-                <Button type="submit" variant="accent" size="sm">
+                <Button type="submit" variant="accent" size="sm" className="min-h-[44px]">
                   Continue
                 </Button>
               </div>
@@ -526,7 +526,7 @@ function ScanQrContent() {
           </div>
         )}
 
-        <Button variant="accent" size="md" className="w-full" asChild>
+        <Button variant="accent" size="md" className="min-h-[44px] w-full" asChild>
           <Link href="/login">
             <ArrowLeft className="h-4 w-4" /> Back to Login
           </Link>

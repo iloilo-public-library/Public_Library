@@ -264,7 +264,7 @@ export function AboutUsContent() {
         </div>
 
         <div className="mx-auto max-w-[1060px] text-center">
-          <Reveal direction="up">
+          <div>
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 py-1.5 font-mono text-[0.68rem] font-semibold tracking-[0.16em] text-gold uppercase backdrop-blur-md">
               <Building2 className="h-3.5 w-3.5" />
               Republic of the Philippines &middot; City Government of Iloilo
@@ -278,7 +278,7 @@ export function AboutUsContent() {
               Dr. Graciano Lopez Jaena Learning Resource Center and Museum — where civic heritage,
               knowledge, and community learning thrive in the heart of Iloilo City.
             </p>
-          </Reveal>
+          </div>
 
           {/* 4-Item Glass Key Facts Strip */}
           <StaggerGroup className="mx-auto mt-10 grid max-w-[960px] grid-cols-2 gap-3.5 md:grid-cols-4">
@@ -307,7 +307,7 @@ export function AboutUsContent() {
                 <a
                   key={item.href}
                   href={item.href}
-                  className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-[0.78rem] font-medium text-tl/85 backdrop-blur-md transition duration-200 hover:border-gold/40 hover:bg-gold/12 hover:text-gold"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[0.78rem] font-medium text-tl/85 backdrop-blur-md transition duration-200 hover:border-gold/40 hover:bg-gold/12 hover:text-gold"
                 >
                   {item.label}
                 </a>
