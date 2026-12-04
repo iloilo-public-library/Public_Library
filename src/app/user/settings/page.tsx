@@ -522,8 +522,10 @@ export default function UserSettingsPage() {
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">First Name *</label>
+                  <label htmlFor="member-firstname" className="mb-1 block text-xs font-semibold text-tl">First Name *</label>
                   <input
+                    id="member-firstname"
+                    name="firstname"
                     required
                     value={firstname}
                     onChange={(e) => setFirstname(e.target.value)}
@@ -531,8 +533,10 @@ export default function UserSettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">Last Name *</label>
+                  <label htmlFor="member-lastname" className="mb-1 block text-xs font-semibold text-tl">Last Name *</label>
                   <input
+                    id="member-lastname"
+                    name="lastname"
                     required
                     value={lastname}
                     onChange={(e) => setLastname(e.target.value)}
@@ -540,8 +544,10 @@ export default function UserSettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">Gender</label>
+                  <label htmlFor="member-gender" className="mb-1 block text-xs font-semibold text-tl">Gender</label>
                   <select
+                    id="member-gender"
+                    name="gender"
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
                     className={INPUT_CLS}
@@ -553,8 +559,10 @@ export default function UserSettingsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">Phone Number</label>
+                  <label htmlFor="member-phone" className="mb-1 block text-xs font-semibold text-tl">Phone Number</label>
                   <input
+                    id="member-phone"
+                    name="phone"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="09XXXXXXXXX"
@@ -562,32 +570,40 @@ export default function UserSettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">City</label>
+                  <label htmlFor="member-city" className="mb-1 block text-xs font-semibold text-tl">City</label>
                   <input
+                    id="member-city"
+                    name="city"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className={INPUT_CLS}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">Province</label>
+                  <label htmlFor="member-province" className="mb-1 block text-xs font-semibold text-tl">Province</label>
                   <input
+                    id="member-province"
+                    name="province"
                     value={province}
                     onChange={(e) => setProvince(e.target.value)}
                     className={INPUT_CLS}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">School</label>
+                  <label htmlFor="member-school" className="mb-1 block text-xs font-semibold text-tl">School</label>
                   <input
+                    id="member-school"
+                    name="school"
                     value={school}
                     onChange={(e) => setSchool(e.target.value)}
                     className={INPUT_CLS}
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">Occupation</label>
+                  <label htmlFor="member-occupation" className="mb-1 block text-xs font-semibold text-tl">Occupation</label>
                   <input
+                    id="member-occupation"
+                    name="occupation"
                     value={occupation}
                     onChange={(e) => setOccupation(e.target.value)}
                     className={INPUT_CLS}
@@ -618,6 +634,9 @@ export default function UserSettingsPage() {
                       </div>
                     </div>
                     <input
+                      id="member-otp-enabled"
+                      name="otp_enabled"
+                      aria-label="Enable Email OTP Verification"
                       type="checkbox"
                       checked={Boolean(p?.otp_enabled)}
                       onChange={(e) =>
@@ -643,6 +662,9 @@ export default function UserSettingsPage() {
                       </div>
                     </div>
                     <input
+                      id="member-pin-enabled"
+                      name="pin_enabled"
+                      aria-label="Enable 6-Digit Security PIN"
                       type="checkbox"
                       checked={Boolean(p?.pin_enabled)}
                       onChange={(e) =>
@@ -684,10 +706,12 @@ export default function UserSettingsPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-tl">
+                  <label htmlFor="member-current-password" className="mb-1 block text-xs font-semibold text-tl">
                     Current Password
                   </label>
                   <input
+                    id="member-current-password"
+                    name="current_password"
                     type="password"
                     required
                     value={currentPassword}
@@ -697,8 +721,10 @@ export default function UserSettingsPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-tl">New Password</label>
+                    <label htmlFor="member-new-password" className="mb-1 block text-xs font-semibold text-tl">New Password</label>
                     <input
+                      id="member-new-password"
+                      name="new_password"
                       type="password"
                       required
                       value={newPassword}
@@ -708,10 +734,12 @@ export default function UserSettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-tl">
+                    <label htmlFor="member-confirm-password" className="mb-1 block text-xs font-semibold text-tl">
                       Confirm New Password
                     </label>
                     <input
+                      id="member-confirm-password"
+                      name="confirm_password"
                       type="password"
                       required
                       value={confirmPassword}
@@ -785,6 +813,9 @@ export default function UserSettingsPage() {
                   )}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <select
+                      id="member-account-request-type"
+                      name="request_type"
+                      aria-label="Account request type"
                       value={requestType}
                       onChange={(e) => setRequestType(e.target.value as "deactivate" | "delete")}
                       className={INPUT_CLS}
@@ -797,6 +828,9 @@ export default function UserSettingsPage() {
                       </option>
                     </select>
                     <input
+                      id="member-account-request-reason"
+                      name="request_reason"
+                      aria-label="Reason for account request"
                       required
                       minLength={5}
                       value={requestReason}
@@ -842,10 +876,10 @@ export default function UserSettingsPage() {
 
               {/* Portal Theme */}
               <div className="space-y-2.5">
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <Palette className="h-3.5 w-3.5 text-gold" />
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <Palette className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                   Portal Theme
-                </label>
+                </h3>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {(
                     [
@@ -920,10 +954,10 @@ export default function UserSettingsPage() {
 
               {/* Interface Language */}
               <div className="space-y-2 border-t border-white/8 pt-4">
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                  <Globe className="h-3.5 w-3.5 text-accent" />
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <Globe className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                   Display Language
-                </label>
+                </h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {(
                     [
@@ -987,6 +1021,8 @@ export default function UserSettingsPage() {
                       <div className="text-[0.7rem] text-tl/65">{item.desc}</div>
                     </div>
                     <input
+                      id={`member-pref-${item.key}`}
+                      name={item.key}
                       type="checkbox"
                       checked={prefs[item.key]}
                       onChange={(e) =>

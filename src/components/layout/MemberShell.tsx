@@ -57,6 +57,18 @@ const MEMBER_NAV = [
   { href: "/user/about", label: "About Us" },
 ];
 
+const MEMBER_PAGE_TITLES: Record<string, string> = {
+  "/user/home": "Home",
+  "/user/browse": "Browse Catalog",
+  "/user/borrowed": "Borrowed Books",
+  "/user/borrow-history": "Borrow History",
+  "/user/event": "Library Events",
+  "/user/notifications": "Notifications",
+  "/user/about": "About Us",
+  "/user/edit_profile": "Edit Profile",
+  "/user/settings": "Account & Settings",
+};
+
 function useDrawerFocusTrap(
   open: boolean,
   drawerRef: React.RefObject<HTMLElement | null>,
@@ -158,6 +170,13 @@ export function MemberShell({
       );
     }
   };
+
+  useEffect(() => {
+    const pageTitle = MEMBER_PAGE_TITLES[pathname];
+    if (pageTitle) {
+      document.title = `${pageTitle} | Iloilo City Public Library`;
+    }
+  }, [pathname]);
 
   useEffect(() => {
     const updateScroll = () => setIsScrolled(window.scrollY > 24);
@@ -276,9 +295,9 @@ export function MemberShell({
           <LibraryTooltip label="Account & Settings">
             <Link
               href="/user/settings"
-              aria-label="Account & Settings"
               className="flex h-11 w-11 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
+              <span className="sr-only">Account &amp; Settings</span>
               <InitialsAvatar
                 firstname={settingsData?.profile?.firstname}
                 lastname={settingsData?.profile?.lastname}

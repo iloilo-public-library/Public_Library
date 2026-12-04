@@ -133,7 +133,7 @@ export function PublicTopbar({
           )}
         />
 
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-white no-underline">
+        <Link href="/" className="flex min-h-[44px] shrink-0 items-center gap-2.5 text-white no-underline">
           <img
             src="/images/logo.png"
             alt="Iloilo City Public Library Logo"
@@ -156,7 +156,7 @@ export function PublicTopbar({
                 href={resolvedHref}
                 onClick={() => handleNavClick(href)}
                 className={cn(
-                  "relative z-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.875rem] font-medium transition-colors duration-200",
+                  "relative z-0 inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-3.5 py-2 text-[0.875rem] font-medium transition-colors duration-200",
                   isActive ? "text-accent" : "text-white/70 hover:text-white"
                 )}
               >
@@ -180,7 +180,7 @@ export function PublicTopbar({
               <a
                 href="/download/apk"
                 download="IloiloPublicLibrary.APK"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-accent2 px-3.5 py-1.5 text-[0.83rem] font-bold text-on-accent transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#5dd4a0]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-accent2 px-3.5 py-2 text-[0.83rem] font-bold text-on-accent transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#5dd4a0]"
               >
                 <Smartphone className="h-4 w-4" />
                 Download
@@ -190,7 +190,7 @@ export function PublicTopbar({
 
           <Link
             href="/login"
-            className="hidden items-center justify-center rounded-full border border-accent/30 bg-accent/90 px-5 py-1.5 text-[0.85rem] font-semibold text-on-accent shadow-[0_4px_16px_rgba(159,193,225,0.25)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:shadow-[0_6px_22px_rgba(159,193,225,0.35)] lg:inline-flex"
+            className="hidden min-h-[44px] items-center justify-center rounded-full border border-accent/30 bg-accent/90 px-5 py-2 text-[0.85rem] font-semibold text-on-accent shadow-[0_4px_16px_rgba(159,193,225,0.25)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:shadow-[0_6px_22px_rgba(159,193,225,0.35)] lg:inline-flex"
           >
             Login
           </Link>
@@ -199,7 +199,7 @@ export function PublicTopbar({
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
-            className="flex items-center justify-center rounded-lg border border-white/10 bg-white/5 p-1.5 text-white transition-colors duration-200 hover:bg-white/12 lg:hidden cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white transition-colors duration-200 hover:bg-white/12 lg:hidden cursor-pointer"
           >
             <Menu className="h-6 w-6" />
           </button>
@@ -233,7 +233,7 @@ export function PublicTopbar({
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close menu"
-                  className="flex h-[34px] w-[34px] items-center justify-center rounded-[9px] border border-white/10 bg-white/7 text-white/70 transition-colors duration-200 hover:bg-white/14 hover:text-white cursor-pointer"
+                  className="flex h-11 w-11 items-center justify-center rounded-[9px] border border-white/10 bg-white/7 text-white/70 transition-colors duration-200 hover:bg-white/14 hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>

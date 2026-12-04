@@ -13,12 +13,18 @@ export default function AboutUsPage() {
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-xl focus:bg-accent focus:px-4 focus:text-sm focus:font-semibold focus:text-on-accent focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <PublicTopbar
         onOpenMemberModal={() => setMemberModalOpen(true)}
         activePath="/no_user_about"
       />
 
-      <main className="pt-[88px]">
+      <main id="main-content" tabIndex={-1} className="pt-[88px]">
         <AboutUsContent />
       </main>
 

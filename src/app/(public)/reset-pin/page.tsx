@@ -86,7 +86,7 @@ function ResetPinForm() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-4 py-12">
+    <main className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col justify-center px-4 py-12">
       <div className="rounded-2xl border border-white/10 bg-modal/90 p-6 shadow-2xl backdrop-blur-md sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent2/25 bg-accent2/15 text-accent2">
@@ -137,7 +137,7 @@ function ResetPinForm() {
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="6 digits"
-                className="w-full rounded-xl border border-white/12 bg-bg1/80 px-4 py-2.5 font-mono text-sm tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-white/40 focus:border-accent focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-white/12 bg-bg1/80 px-4 py-2.5 font-mono text-sm tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-white/40 focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -155,7 +155,7 @@ function ResetPinForm() {
                 value={confirmPin}
                 onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="Re-enter 6 digits"
-                className="w-full rounded-xl border border-white/12 bg-bg1/80 px-4 py-2.5 font-mono text-sm tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-white/40 focus:border-accent focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-white/12 bg-bg1/80 px-4 py-2.5 font-mono text-sm tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-white/40 focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -179,7 +179,7 @@ function ResetPinForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-white/12 bg-bg1/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -191,19 +191,22 @@ function ResetPinForm() {
           </form>
         )}
 
-        <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-4 text-xs">
+        <div className="mt-6 flex items-center justify-between border-t border-white/8 pt-2 text-xs">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-white/65 transition hover:text-accent"
+            className="inline-flex min-h-[44px] items-center gap-1.5 text-white/65 transition hover:text-accent"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Login
           </Link>
-          <Link href="/reset-password" className="text-tl/70 transition hover:text-accent">
+          <Link
+            href="/reset-password"
+            className="inline-flex min-h-[44px] items-center text-tl/70 transition hover:text-accent"
+          >
             Reset password instead
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

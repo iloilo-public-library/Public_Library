@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle, BookOpen, Calendar, MapPin, Send, X } from "lucide-react";
 import {
   Dialog,
@@ -44,6 +44,7 @@ export function BorrowRequestModal({
   const [returnDate, setReturnDate] = useState(defaultDate);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -96,7 +97,22 @@ export function BorrowRequestModal({
 
   return (
     <Dialog open={open && book !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="flex max-h-[88vh] max-w-[480px] flex-col p-0">
+      <DialogContent
+        onOpenAutoFocus={() => {
+          if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+            prevFocusedRef.current = document.activeElement;
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const target = prevFocusedRef.current;
+          prevFocusedRef.current = null;
+          if (target && target.isConnected) {
+            target.focus();
+          }
+        }}
+        className="flex max-h-[88vh] max-w-[480px] flex-col p-0"
+      >
         {book && (
           <form onSubmit={handleSubmit} className="flex flex-col">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
