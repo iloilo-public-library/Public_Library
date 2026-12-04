@@ -145,7 +145,7 @@ export function FeaturesSection({ mode, onOpenMemberModal }: FeaturesSectionProp
                       </span>
                     </LibraryTooltip>
                   ) : (
-                    <span className="inline-flex items-center rounded-full border border-accent2/30 bg-accent2/12 px-2.5 py-0.5 font-mono text-[0.64rem] font-bold tracking-[0.08em] text-accent2 uppercase">
+                    <span className="inline-flex items-center rounded-full border border-accent2/35 bg-bg1/85 px-2.5 py-0.5 font-mono text-[0.64rem] font-bold tracking-[0.08em] text-accent2 uppercase">
                       {tag}
                     </span>
                   )}

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDropboxConfigured, uploadToDropbox } from "@/lib/storage/dropbox";
 import { toManilaDateKey } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { sendBackupAlertEmail, type BackupAlertEmailInput } from "@/lib/email";
 
 export const BACKUP_TABLES = [
   "users",
@@ -35,6 +36,8 @@ const TABLE_ROW_CAP = 50000;
 export interface BackupRunOptions {
   backupType: "manual" | "scheduled";
   scope?: string;
+  notifyOnSuccess?: boolean;
+  sendAlertFn?: (input: BackupAlertEmailInput) => Promise<boolean>;
 }
 
 export interface BackupRunResult {
@@ -93,6 +96,37 @@ function sanitizeBackupLogOutput(row: Record<string, unknown> | null): Record<st
     error_message: row.error_message ?? "",
     created_at: row.created_at,
   };
+}
+
+export function shouldSendBackupAlert(
+  status: "success" | "failed",
+  options: Pick<BackupRunOptions, "backupType" | "notifyOnSuccess">
+): boolean {
+  if (status === "failed") return true;
+  if (typeof options.notifyOnSuccess === "boolean") {
+    return options.notifyOnSuccess;
+  }
+  const envFlag = process.env.BACKUP_ALERT_ON_SUCCESS?.trim().toLowerCase();
+  if (envFlag === "true") return true;
+  if (envFlag === "false") return false;
+  return options.backupType === "manual";
+}
+
+async function dispatchBackupAlertSafely(
+  input: BackupAlertEmailInput,
+  options: BackupRunOptions
+): Promise<void> {
+  if (!shouldSendBackupAlert(input.status, options)) return;
+  const alertFn = options.sendAlertFn ?? sendBackupAlertEmail;
+  try {
+    await alertFn(input);
+  } catch (alertErr) {
+    logger.error("Backup alert email dispatch threw unexpectedly", {
+      status: input.status,
+      backupType: input.backupType,
+      error: alertErr instanceof Error ? alertErr.message : String(alertErr),
+    });
+  }
 }
 
 export async function runSupabaseBackup(
@@ -180,6 +214,21 @@ export async function runSupabaseBackup(
       logger.error("Failed to insert backup_logs row", { error: logErr.message });
     }
 
+    await dispatchBackupAlertSafely(
+      {
+        status,
+        backupType: options.backupType,
+        scope,
+        fileName,
+        fileSizeBytes: byteSize,
+        tableCounts,
+        ...(errorMessage ? { errorMessage } : {}),
+        occurredAt:
+          typeof logRow?.created_at === "string" ? logRow.created_at : new Date().toISOString(),
+      },
+      options
+    );
+
     return {
       ok: status === "success",
       log: sanitizeBackupLogOutput((logRow as Record<string, unknown> | null) ?? null),
@@ -204,6 +253,21 @@ export async function runSupabaseBackup(
       })
       .select("*")
       .single();
+
+    await dispatchBackupAlertSafely(
+      {
+        status: "failed",
+        backupType: options.backupType,
+        scope,
+        fileName,
+        fileSizeBytes: 0,
+        tableCounts,
+        errorMessage: message,
+        occurredAt:
+          typeof logRow?.created_at === "string" ? logRow.created_at : new Date().toISOString(),
+      },
+      options
+    );
 
     return {
       ok: false,

@@ -140,8 +140,8 @@ export function CollectionConditionCard({
                 <div
                   key={r.label}
                   title={`${r.label}: ${r.count.toLocaleString()} (${r.pct}%)`}
-                  className="flex h-full items-center justify-center overflow-hidden whitespace-nowrap text-[0.7rem] font-bold text-white/90 transition-[width] duration-700"
-                  style={{ width: `${r.pct}%`, backgroundColor: r.color }}
+                  className="flex h-full items-center justify-center overflow-hidden whitespace-nowrap text-[0.7rem] font-bold transition-[width] duration-700"
+                  style={{ width: `${r.pct}%`, backgroundColor: r.color, color: "var(--adm-on-accent, #0b1622)" }}
                 >
                   {r.pct >= 8 ? `${r.pct}%` : ""}
                 </div>

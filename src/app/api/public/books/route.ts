@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { safeDecryptData } from "@/lib/crypto/fernet";
 import { isbnMatches } from "@/lib/books/isbn";
+import { isDropboxConfigured } from "@/lib/storage/dropbox";
 
 function cleanCatalogField(val: string | null | undefined, fallback = ""): string {
   const dec = safeDecryptData(val ?? "");
@@ -9,7 +10,7 @@ function cleanCatalogField(val: string | null | undefined, fallback = ""): strin
   return dec;
 }
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 interface InventoryRow {
   volumes: number | null;
@@ -84,6 +85,7 @@ export async function GET(request?: Request) {
       return NextResponse.json({ books: [], error: "Failed to load books" }, { status: 500 });
     }
 
+    const dropboxReady = isDropboxConfigured();
     let books = ((data ?? []) as BookRow[]).map((b) => {
       const inv = Array.isArray(b.book_inventory)
         ? b.book_inventory
@@ -127,7 +129,10 @@ export async function GET(request?: Request) {
         published_date: b.published_date ?? "",
         description: (b.description ?? "").replace(/\r|\n/g, " ").trim(),
         language: (b.language ?? "en").trim(),
-        thumbnail_url: b.thumbnail_url ?? "",
+        thumbnail_url:
+          !dropboxReady && (b.thumbnail_url ?? "").trim().startsWith("/cover/")
+            ? ""
+            : (b.thumbnail_url ?? ""),
         api_source: b.api_source ?? "",
         is_borrowable: Boolean(b.is_borrowable),
         created_at: b.created_at,
@@ -154,6 +159,14 @@ export async function GET(request?: Request) {
       }
     );
   } catch (err) {
+    if (
+      err &&
+      typeof err === "object" &&
+      "digest" in err &&
+      (err as { digest?: unknown }).digest === "DYNAMIC_SERVER_USAGE"
+    ) {
+      throw err;
+    }
     console.error("[public/books] unexpected error:", err);
     return NextResponse.json({ books: [], error: "Failed to load books" }, { status: 500 });
   }

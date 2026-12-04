@@ -202,6 +202,9 @@ export default function PublicBrowsePage() {
                 <Search className="h-4.5 w-4.5 shrink-0 text-accent/80 transition-transform duration-200 group-focus-within:scale-110" />
                 <input
                   ref={searchInputRef}
+                  id="public-catalog-search"
+                  name="q"
+                  aria-label="Search library catalog"
                   type="text"
                   value={query}
                   onChange={(e) => {
@@ -226,7 +229,7 @@ export default function PublicBrowsePage() {
                     <X className="h-3.5 w-3.5" />
                   </button>
                 ) : (
-                  <kbd className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[0.68rem] font-medium text-white/45 sm:inline-flex">
+                  <kbd className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-[0.68rem] font-medium text-white/70 sm:inline-flex">
                     <span>⌘K</span>
                   </kbd>
                 )}
@@ -251,7 +254,7 @@ export default function PublicBrowsePage() {
                   }`}
                 >
                   <Layers className="h-4 w-4 text-accent/80" />
-                  <span className="text-white/45">Collection:</span>
+                  <span className="text-white/70">Collection:</span>
                   <span className="max-w-[160px] truncate text-white">
                     {selectedCategory === "All" ? "All Subjects" : selectedCategory}
                   </span>
@@ -364,7 +367,7 @@ export default function PublicBrowsePage() {
                   className="inline-flex h-[48px] cursor-pointer items-center gap-2 rounded-2xl border border-white/12 bg-bg1/85 px-4 text-xs font-semibold text-white/80 transition hover:border-white/22 hover:bg-white/8 hover:text-white"
                 >
                   <ArrowUpDown className="h-3.5 w-3.5 text-accent/80" />
-                  <span className="text-white/45">Sort:</span>
+                  <span className="text-white/70">Sort:</span>
                   <span className="text-white">
                     {sortBy === "title"
                       ? "Title (A–Z)"

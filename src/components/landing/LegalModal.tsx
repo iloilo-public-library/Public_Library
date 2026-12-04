@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { Check, FileText, ShieldCheck, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -13,10 +14,27 @@ export function LegalModal({
   onClose: () => void;
 }) {
   const isPrivacy = type === "privacy";
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   return (
     <Dialog open={type !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[85vh] max-w-[640px] flex-col p-0">
+      <DialogContent
+        className="flex max-h-[85vh] max-w-[640px] flex-col p-0"
+        onOpenAutoFocus={() => {
+          const active = document.activeElement as HTMLElement | null;
+          if (active && active !== document.body) {
+            prevFocusedRef.current = active;
+          }
+        }}
+        onCloseAutoFocus={(e) => {
+          const prev = prevFocusedRef.current;
+          if (prev && document.contains(prev)) {
+            e.preventDefault();
+            prev.focus();
+          }
+          prevFocusedRef.current = null;
+        }}
+      >
         <div className="flex shrink-0 items-center justify-between border-b border-white/7 px-6 pb-4 pt-5">
           <DialogTitle className="flex items-center gap-2 text-[0.92rem] font-bold uppercase tracking-[0.06em] text-accent">
             {isPrivacy ? (
@@ -44,20 +62,20 @@ export function LegalModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 text-[0.84rem] leading-[1.8] text-white/58 space-y-3">
+        <div className="flex-1 overflow-y-auto px-6 py-5 text-[0.84rem] leading-[1.8] text-white/75 space-y-3">
           {isPrivacy ? (
             <>
-              <h5 className="text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 1. Introduction
-              </h5>
+              </h3>
               <p>
                 The Iloilo City Public Library is committed to protecting the privacy and personal
                 information of all library members and visitors.
               </p>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 2. Information We Collect
-              </h5>
+              </h3>
               <ul className="list-disc space-y-1 pl-5">
                 <li>Full name, address, and contact details</li>
                 <li>Membership and borrowing records</li>
@@ -65,9 +83,9 @@ export function LegalModal({
                 <li>Event registrations and program participation records</li>
               </ul>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 3. How We Use Your Information
-              </h5>
+              </h3>
               <ul className="list-disc space-y-1 pl-5">
                 <li>Managing your library membership account</li>
                 <li>Processing book loans, renewals, and returns</li>
@@ -75,26 +93,26 @@ export function LegalModal({
                 <li>Improving library services and programs for the community</li>
               </ul>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 4. Data Sharing
-              </h5>
+              </h3>
               <p>
                 The library does not sell, trade, or share your personal information with third
                 parties, except as required by law or authorized government agencies in compliance
                 with the Data Privacy Act of 2012 (RA 10173).
               </p>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 5. Data Security
-              </h5>
+              </h3>
               <p>
                 We implement appropriate technical and organizational measures to protect your
                 personal data from unauthorized access, disclosure, alteration, or destruction.
               </p>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 6. Your Rights
-              </h5>
+              </h3>
               <p>
                 As a data subject under the Data Privacy Act of 2012, you have the right to access,
                 correct, and request deletion of your personal data held by the library.
@@ -102,17 +120,17 @@ export function LegalModal({
             </>
           ) : (
             <>
-              <h5 className="text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 1. Acceptance of Terms
-              </h5>
+              </h3>
               <p>
                 By accessing and using the Iloilo City Public Library&apos;s facilities, services,
                 and online systems, you agree to comply with and be bound by these Terms of Use.
               </p>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 2. Library Membership
-              </h5>
+              </h3>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
                   Membership is open to all residents and stakeholders of Iloilo City and Province.
@@ -127,9 +145,9 @@ export function LegalModal({
                 </li>
               </ul>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 3. Borrowing Policies
-              </h5>
+              </h3>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
                   Members may borrow materials for designated loan periods as set by library staff.
@@ -141,9 +159,9 @@ export function LegalModal({
                 </li>
               </ul>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 4. Library Premises and Conduct
-              </h5>
+              </h3>
               <ul className="list-disc space-y-1 pl-5">
                 <li>All patrons are expected to maintain a quiet and respectful environment.</li>
                 <li>Food and beverages are not permitted in designated reading areas.</li>
@@ -153,9 +171,9 @@ export function LegalModal({
                 </li>
               </ul>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 5. Online System Use
-              </h5>
+              </h3>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
                   The library&apos;s online catalog and member portal are provided for authorized
@@ -164,16 +182,16 @@ export function LegalModal({
                 <li>Unauthorized access or misuse of the system is strictly prohibited.</li>
               </ul>
 
-              <h5 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
+              <h3 className="pt-2 text-[0.82rem] font-bold tracking-[0.03em] text-white/85">
                 6. Free WiFi and Computers
-              </h5>
+              </h3>
               <p>
                 Free WiFi and computer access are provided for educational and informational
                 purposes only.
               </p>
             </>
           )}
-          <p className="pt-3 text-[0.77rem] text-white/30">
+          <p className="pt-3 text-[0.77rem] text-white/65">
             Last updated: 2025 &nbsp;·&nbsp; Iloilo City Public Library
           </p>
         </div>

@@ -21,7 +21,7 @@ export const libraryButtonStyles = cva(
         secondary:
           "bg-white/6 text-white/75 border border-white/12 hover:bg-white/10 hover:border-white/25 hover:text-white rounded-xl font-semibold",
         ghost:
-          "bg-transparent text-white/40 hover:text-white/75 rounded-xl font-semibold",
+          "bg-transparent text-white/70 hover:text-white rounded-xl font-semibold",
         danger:
           "bg-danger/10 text-danger/85 border border-danger/20 hover:bg-danger/20 hover:text-danger rounded-xl font-semibold",
       },

@@ -260,7 +260,7 @@ export function BookHero({
               aria-label="Previous page"
               disabled={spread === 0}
               onClick={() => setSpread(spread - 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/6 text-white/75 transition hover:border-accent/45 hover:text-white disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-white/6 text-white/75 transition hover:border-accent/45 hover:text-white disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -269,7 +269,7 @@ export function BookHero({
               aria-label="Next page"
               disabled={spread === ITEMS.length - 1}
               onClick={() => setSpread(spread + 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/6 text-white/75 transition hover:border-accent/45 hover:text-white disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-white/6 text-white/75 transition hover:border-accent/45 hover:text-white disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

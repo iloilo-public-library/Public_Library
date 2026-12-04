@@ -68,7 +68,7 @@ export function AuthCard({
                 <Link
                   href="/"
                   aria-label="Back to Home"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-[#c2d4e7] transition hover:border-[#f5cf7a]/45 hover:bg-[#f5cf7a]/15 hover:text-[#f5cf7a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5cf7a]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-[#c2d4e7] transition hover:border-[#f5cf7a]/45 hover:bg-[#f5cf7a]/15 hover:text-[#f5cf7a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5cf7a]"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </Link>

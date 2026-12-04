@@ -1,3 +1,9 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Book Management",
+};
+
 import { AdminResourceView } from "@/components/admin/AdminResourceView";
 
 export default function AdminBooksPage() {

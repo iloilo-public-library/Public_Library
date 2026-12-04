@@ -11,6 +11,7 @@ import {
   computeOverdueDays,
   computeOverdueFine,
   getManilaTodayISO,
+  getMaxOverdueFineCapPhp,
   isLibraryClosedDay,
   isReferenceSectionBook,
   resolveEffectiveDueDate,
@@ -32,6 +33,7 @@ import {
   requestMemberCardRenewal,
 } from "../../src/repositories/member.ts";
 import { libraryCardResolveReplacementSchema } from "../../src/validators/admin.ts";
+import { createAtomicRpcMock } from "./mock-rpc-helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const policyFilePath = path.resolve(__dirname, "../../src/lib/circulation/policy.ts");
@@ -230,7 +232,8 @@ function createPolicyMockDb(initial = {}) {
     return builder;
   }
 
-  return { from, db };
+  const rpc = createAtomicRpcMock(db, () => ++nextId);
+  return { from, rpc, db };
 }
 
 test("1. Official circulation policy constants, sync across modules, and zero imports in policy.ts", () => {
@@ -285,9 +288,9 @@ test("2. Working-day fines: Mon-Sat open, Sunday/holiday exclusions, closed due-
   assert.equal(getManilaTodayISO(new Date("2026-11-25T15:59:59Z")), "2026-11-25");
   assert.equal(getManilaTodayISO(new Date("2026-11-25T16:00:00Z")), "2026-11-26");
 
-  // No fine cap
-  assert.equal(computeOverdueFine(100, 2), 2000);
-  assert.equal(computeOverdueFine(200, 1), 2000);
+  // Default overdue fine cap (PHP 500 via getMaxOverdueFineCapPhp)
+  assert.equal(computeOverdueFine(100, 2), getMaxOverdueFineCapPhp());
+  assert.equal(computeOverdueFine(200, 1), getMaxOverdueFineCapPhp());
 });
 
 test("3. library_holidays admin-only CRUD, RBAC (403 librarian), unique date 409, and missing-table fallback", async () => {

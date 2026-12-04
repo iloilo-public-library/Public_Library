@@ -276,28 +276,57 @@ test("4. Session signing, tamper rejection, and RBAC role guards work determinis
   }
 });
 
-test("5. Abuse rate limiter blocks after maxAttempts and reports retryAfterSec", async () => {
+test("5. Abuse rate limiter blocks after maxAttempts (DB-backed) and uses 50% conservative in-memory fallback", async () => {
   clearRateLimitMemory();
 
-  for (let i = 0; i < 3; i++) {
-    await enforceRateLimit({
-      scope: "test:login",
-      identifier: "127.0.0.1:test@example.com",
-      maxAttempts: 3,
-      windowSeconds: 60,
-      blockSeconds: 120,
-    });
-  }
+  // DB-backed rate limiter honors exact maxAttempts=3 and blocks on the 4th attempt
+  const rateRows = new Map();
+  const mockRateDb = {
+    from() {
+      let lookupKey = "";
+      const chain = {
+        select() { return chain; },
+        eq(col, val) {
+          if (col === "key") lookupKey = String(val);
+          return chain;
+        },
+        async maybeSingle() {
+          return { data: rateRows.get(lookupKey) ?? null, error: null };
+        },
+        async upsert(row) {
+          rateRows.set(String(row.key), { ...row });
+          return { data: [row], error: null };
+        },
+      };
+      return chain;
+    },
+  };
 
-  await assert.rejects(
-    async () => {
-      await enforceRateLimit({
+  for (let i = 0; i < 3; i++) {
+    await enforceRateLimit(
+      {
         scope: "test:login",
         identifier: "127.0.0.1:test@example.com",
         maxAttempts: 3,
         windowSeconds: 60,
         blockSeconds: 120,
-      });
+      },
+      mockRateDb
+    );
+  }
+
+  await assert.rejects(
+    async () => {
+      await enforceRateLimit(
+        {
+          scope: "test:login",
+          identifier: "127.0.0.1:test@example.com",
+          maxAttempts: 3,
+          windowSeconds: 60,
+          blockSeconds: 120,
+        },
+        mockRateDb
+      );
     },
     (err) => {
       assert.ok(err instanceof RateLimitError);
@@ -305,6 +334,30 @@ test("5. Abuse rate limiter blocks after maxAttempts and reports retryAfterSec",
       assert.ok(err.retryAfterSec > 0 && err.retryAfterSec <= 120);
       return true;
     }
+  );
+
+  // Without a DB client, conservative 50% in-memory fallback allows floor(4/2)=2 attempts and blocks on 3rd
+  clearRateLimitMemory();
+  for (let i = 0; i < 2; i++) {
+    await enforceRateLimit({
+      scope: "test:login:mem",
+      identifier: "127.0.0.1:fallback@example.com",
+      maxAttempts: 4,
+      windowSeconds: 60,
+      blockSeconds: 120,
+    });
+  }
+  await assert.rejects(
+    async () => {
+      await enforceRateLimit({
+        scope: "test:login:mem",
+        identifier: "127.0.0.1:fallback@example.com",
+        maxAttempts: 4,
+        windowSeconds: 60,
+        blockSeconds: 120,
+      });
+    },
+    (err) => err instanceof RateLimitError && err.status === 429
   );
 
   clearRateLimitMemory();

@@ -145,7 +145,7 @@ export function PublicTopbar({
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map(({ href, label }) => {
             const isActive = activeHref === href;
             const resolvedHref =

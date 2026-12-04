@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import {
@@ -40,6 +40,7 @@ export default function AdminErrorLogsPage() {
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [inspectRow, setInspectRow] = useState<ErrorLogRow | null>(null);
+  const inspectTriggerRef = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -489,7 +490,23 @@ export default function AdminErrorLogsPage() {
 
         {/* Inspect Stack / Details Dialog */}
         <Dialog open={inspectRow !== null} onOpenChange={(o) => !o && setInspectRow(null)}>
-          <DialogContent className="max-w-[620px] rounded-[12px] border-[rgba(var(--fg-rgb),0.18)] bg-[var(--modal-bg)] p-0">
+          <DialogContent
+            className="max-w-[620px] rounded-[12px] border-[rgba(var(--fg-rgb),0.18)] bg-[var(--modal-bg)] p-0"
+            onOpenAutoFocus={() => {
+              const active = document.activeElement as HTMLElement | null;
+              if (active && active !== document.body) {
+                inspectTriggerRef.current = active;
+              }
+            }}
+            onCloseAutoFocus={(e) => {
+              const prev = inspectTriggerRef.current;
+              if (prev && document.contains(prev)) {
+                e.preventDefault();
+                prev.focus();
+              }
+              inspectTriggerRef.current = null;
+            }}
+          >
             <div
               className="flex items-center justify-between px-6 py-4"
               style={{ borderBottom: "1px solid var(--adm-border)" }}

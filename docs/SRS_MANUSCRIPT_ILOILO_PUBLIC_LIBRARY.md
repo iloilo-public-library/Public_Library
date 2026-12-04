@@ -35,7 +35,7 @@ This Software Requirements Specification (SRS) explains how the **Iloilo City Pu
 
 Previously, the project began as the PHINMA University of Iloilo Cybersecurity-Enhanced Library Management System (CELMS) capstone prototype running on a **single local office computer** using Python Flask and a local XAMPP MySQL database (`127.0.0.1:5000`, with 14 initial tables). Files were stored only on that computer's hard drive, public book fields were locked with local encryption keys that prevented normal search, and backups stopped if that computer turned off.
 
-Version 3.0 upgrades and hardens that foundation into an **always-online, 28-table cloud-ready web portal** built on **Next.js 16 (TypeScript) and Supabase PostgreSQL**, preserving core security features such as the Iloilo City trivia CAPTCHA, email OTP, RBAC, and encryption:
+Version 3.0 upgrades and hardens that foundation into an **always-online, 29-table cloud-ready web portal** built on **Next.js 16 (TypeScript) and Supabase PostgreSQL**, preserving core security features such as the Iloilo City trivia CAPTCHA, email OTP, RBAC, and encryption:
 - **Public Book Search & Info:** Anyone can search the library catalog online (`/browse`), check real-time shelf availability, see upcoming library events, and read library announcements.
 - **Flexible, Protected Sign-In:** Patrons and staff can sign in with a password, a quick QR code scan, an optional email One-Time Passcode (OTP), or a 6-digit security PIN, and reset forgotten passwords or PINs by email.
 - **3-Step Online Membership Sign-Up:** Citizens apply online in three guided steps, upload a Valid ID photo, and explicitly check the mandatory Philippine Data Privacy Act (RA 10173) consent box.
@@ -72,7 +72,7 @@ Version 3.0 upgrades and hardens that foundation into an **always-online, 28-tab
 - **Section 4 (MVP and Future Direction):** What is ready for launch today and the step-by-step plan for the future DASMO MySQL handover.
 - **Section 5 (System Flowchart):** Visual step-by-step diagrams for Sign-In Safety Checks and Book Borrowing/Return Workflows.
 - **Section 6 (Use Case Diagram):** Actor overview diagram plus 10 step-by-step guides (`UC-01`–`UC-10`) showing normal actions and error handling.
-- **Section 7 (ERD and Data Dictionary):** Plain-language table guide plus complete technical diagram and column reference for all 28 database tables (`001`–`021`).
+- **Section 7 (ERD and Data Dictionary):** Plain-language table guide plus complete technical diagram and column reference for all 29 database tables (`001`–`025`).
 - **Section 8 (Technical Documentation):** Software versions, folder guide, environment setup, and terminal commands for IT staff.
 
 ---
@@ -108,14 +108,14 @@ Behind the scenes, all safety rules—such as verifying who is signed in, checki
 - **Requires Internet Connection:** Because all staff terminals share live inventory counts to prevent double-lending, an active internet connection is required.
 - **Standard Browser Printing:** Physical library cards and borrowing slips print through standard browser print dialogs (`window.print()`) rather than specialized thermal receipt hardware drivers.
 - **Retention Cleanup Safeguard:** The System Settings page displays official retention periods and locks destructive cleanup buttons under Legal Hold until automated server purge jobs are enabled in Phase 3.
-- **Database Procedures Use PostgreSQL Today:** All-or-nothing borrow, return, and book-creation routines currently run as PostgreSQL stored procedures (`001`–`021`) and will be translated into MySQL transactions during the DASMO handover.
+- **Database Procedures Use PostgreSQL Today:** All-or-nothing borrow, return, and book-creation routines currently run as PostgreSQL stored procedures (`001`–`025`) and will be translated into MySQL transactions during the DASMO handover.
 
 ### 2.5 Assumptions and Dependencies
 
 - Users have a current web browser (Chrome, Edge, Firefox, or Safari) with JavaScript and cookies enabled.
 - Production servers run Node.js 20 or newer over encrypted HTTPS connections.
 - The system connects to four external services:
-  - **Supabase PostgreSQL:** Stores all library records (`001` through `021` database updates applied).
+  - **Supabase PostgreSQL:** Stores all library records (`001` through `025` database updates applied).
   - **Dropbox:** Safely stores uploaded book covers, event banners, Valid ID images, card photos, and compressed backup archives.
   - **Resend Email Service:** Sends login OTP codes, password/PIN reset links, and optional event reminder emails.
   - **Open Library & Google Books:** Looks up book details and cover images when staff enter an ISBN (with built-in URL safety checks blocking private network addresses).
@@ -178,7 +178,7 @@ Behind the scenes, all safety rules—such as verifying who is signed in, checki
 #### FR-07 — Safe Book Checkout & Borrowing Limit Enforcement
 - **Who Uses It:** Librarians, Administrators
 - **What the System Does:** Checks patron eligibility and completes checkouts all-or-nothing so two front-desk clerks can never lend the exact same copy at the exact same moment.
-- **How We Verify It Works:** If two staff click Checkout on the last available copy simultaneously, one succeeds and the second is safely blocked. Borrowing is also blocked if a patron is inactive, has an expired card, has a pending lost-book replacement, owes ₱1.00 or more in unpaid fines, already holds 2 books, or selects a *Reference / Reading Room Only* book.
+- **How We Verify It Works:** If two staff click Checkout on the last available copy simultaneously, one succeeds and the second is safely blocked. Borrowing is also blocked if a patron is inactive, has an expired card, has a pending lost-book replacement, owes ₱1.00 or more in unpaid fines, already holds 5 books, or selects a *Reference / Reading Room Only* book. Registered patrons can also submit borrow requests from the catalog (`borrow_requests`), which staff can approve with one-click Borrowing Form auto-fill.
 - *IT Reference:* `borrow_book_copy_atomic` / `borrow_card_books_atomic` RPCs (`503` fail-closed, `400`/`403`/`409`).
 
 #### FR-08 — Book Returns & Automatic Working-Day Fine Calculation
@@ -258,7 +258,7 @@ Behind the scenes, all safety rules—such as verifying who is signed in, checki
 
 | ID | Library Policy Rule | Plain-Language Explanation | Enforcing Modules |
 | :--- | :--- | :--- | :--- |
-| **BR-01** | **2-Book Borrow Limit** | A patron may hold at most **2 active borrowed books** at a time (`MAX_ACTIVE_BORROWS = 2`). | `policy.ts`, `017_replacement_status.sql` |
+| **BR-01** | **5-Book Borrow Limit** | A patron may hold at most **5 active borrowed books** at a time (`MAX_ACTIVE_BORROWS = 5`). | `policy.ts`, `017_replacement_status.sql` |
 | **BR-02** | **Loan Duration** | Standard borrowing period is **3 days** (`DEFAULT_LOAN_DAYS = 3`), with a hard limit of **14 days** (`MAX_LOAN_DAYS = 14`). | `policy.ts`, `rules.ts` |
 | **BR-03** | **Maximum 2 Renewals** | Loans may be renewed up to **2 times**, adding **7 days** each time, never exceeding 14 days from issue/today. | `policy.ts`, `library-cards.ts` |
 | **BR-04** | **₱10/Working-Day Fine** | Late books accrue **₱10.00 per working day per returned book**, automatically skipping **Sundays** and **registered library holidays**. Due dates falling on closed days shift to the next open day. | `policy.ts`, `rules.ts`, `016`, `019` |
@@ -510,7 +510,7 @@ flowchart LR
 
 ## 7. Entity Relationship Diagram (ERD) and Data Dictionary
 
-> **Note for Non-Technical Readers:** This section shows how the library's digital filing cabinets (database tables) organize every book, card, loan, event, and security record. Subsection **7.1** summarizes all 28 filing cabinets in everyday terms; subsections **7.2** and **7.3** provide the full technical blueprint for the IT team.
+> **Note for Non-Technical Readers:** This section shows how the library's digital filing cabinets (database tables) organize every book, card, loan, event, and security record. Subsection **7.1** summarizes all 29 filing cabinets in everyday terms; subsections **7.2** and **7.3** provide the full technical blueprint for the IT team.
 
 ### 7.1 Plain-Language Map of Library Records
 
@@ -518,7 +518,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **People & Sign-In Safety** | Patron and staff accounts, active sign-in sessions, temporary QR login codes, and login rate-limit counters. | `users`, `login_sessions`, `qr_login_tokens`, `auth_rate_limits` |
 | **Books & Physical Copies** | Master book details, live shelf stock summaries, and individual physical volume barcode/condition records. | `books`, `book_inventory`, `book_copies` |
-| **Cards, Borrowing & Fines** | Issued library cards, borrowed book line items, return receipts, returned volume conditions, cash fine payments, and holiday closures. | `library_cards`, `library_card_books`, `book_returns`, `book_return_items`, `fine_payments`, `library_holidays` |
+| **Cards, Borrowing & Fines** | Issued library cards, patron borrow requests, borrowed book line items, return receipts, returned volume conditions, cash fine payments, and holiday closures. | `library_cards`, `borrow_requests`, `library_card_books`, `book_returns`, `book_return_items`, `fine_payments`, `library_holidays` |
 | **Approvals & Notices** | Membership/renewal/deactivation requests, library announcements, and which notices each member has read. | `account_requests`, `announcements`, `notification_reads` |
 | **Member Preferences & Events** | Theme/language choices, saved favorites, search history, calendar events, recurring rule exceptions, and email reminder logs. | `staff_appearance`, `user_appearance`, `user_favorites`, `user_search_history`, `events`, `event_categories`, `event_exceptions`, `event_reminders`, `event_reminder_log` |
 | **System Health & Backups** | Cloud backup history, maintenance/lockdown toggles, and chronological audit/security/error logs. | `backup_logs`, `system_settings`, `error_logs` |
@@ -530,6 +530,7 @@ erDiagram
     users ||--o{ login_sessions : "has active/past"
     users ||--o{ qr_login_tokens : "authorizes"
     users ||--o{ library_cards : "holds member card"
+    users ||--o{ borrow_requests : "submits/reviews"
     users ||--o{ account_requests : "submits/reviews"
     users ||--o{ notification_reads : "tracks reads"
     users ||--o| staff_appearance : "configures"
@@ -541,14 +542,17 @@ erDiagram
 
     books ||--|| book_inventory : "summarizes"
     books ||--o{ book_copies : "tracks physical"
+    books ||--o{ borrow_requests : "requested in"
     books ||--o{ library_card_books : "referenced by"
     books ||--o{ book_return_items : "returned in"
     books ||--o{ user_favorites : "favorited in"
 
     book_copies ||--o{ library_card_books : "claimed by"
+    book_copies ||--o{ borrow_requests : "assigned to"
     book_copies ||--o{ book_return_items : "returned as"
 
     library_cards ||--o{ library_card_books : "contains loans"
+    library_cards ||--o{ borrow_requests : "fulfilled by"
     library_cards ||--o{ book_returns : "has returns"
     library_cards ||--o{ fine_payments : "receives payments"
     library_cards ||--o{ account_requests : "renew target"
@@ -566,7 +570,7 @@ erDiagram
 
 ### 7.3 Data Dictionary / Column Definitions
 
-All column definitions below reflect the complete schema across database updates `001` through `021`.
+All column definitions below reflect the complete schema across database updates `001` through `025`.
 
 #### Table: `users`
 | Column Name | Data Type | Key | Description |
@@ -828,6 +832,24 @@ All column definitions below reflect the complete schema across database updates
 | `renewal2_checked` | `BOOLEAN` | None | Snapshot/target flag for 2nd renewal. |
 | `renewal2_date` | `DATE` | None | Snapshot/target date for 2nd renewal. |
 
+#### Table: `borrow_requests`
+| Column Name | Data Type | Key | Description |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT` | Primary Key | Auto-generated borrow request ID (`024`). |
+| `user_id` | `BIGINT` | Foreign Key (`users.id`) | Requesting registered patron account (`ON DELETE CASCADE`). |
+| `book_id` | `BIGINT` | Foreign Key (`books.id`) | Requested catalog book (`ON DELETE CASCADE`). |
+| `copy_id` | `BIGINT` | Foreign Key (`book_copies.id`) | Optional/assigned physical copy (`ON DELETE SET NULL`). |
+| `quantity` | `INTEGER` | None | Requested copy count (`DEFAULT 1`, `CHECK (quantity = 1)`). |
+| `requested_return_date` | `DATE` | None | Patron's requested return date. |
+| `notes` | `TEXT` | None | Optional patron note. |
+| `status` | `TEXT` | None | Workflow status (`pending`, `approved`, `rejected`, `cancelled`). |
+| `reviewed_by` | `BIGINT` | Foreign Key (`users.id`) | Staff reviewer account (`ON DELETE SET NULL`). |
+| `reviewed_at` | `TIMESTAMPTZ` | None | Timestamp when staff approved or rejected. |
+| `admin_note` | `TEXT` | None | Staff approval or rejection note. |
+| `library_card_id` | `BIGINT` | Foreign Key (`library_cards.id`) | Linked library card created or reused on approval (`ON DELETE SET NULL`). |
+| `created_at` | `TIMESTAMPTZ` | None | Request submission timestamp. |
+| `updated_at` | `TIMESTAMPTZ` | None | Last modification timestamp. |
+
 #### Table: `announcements`
 | Column Name | Data Type | Key | Description |
 | :--- | :--- | :--- | :--- |
@@ -1028,7 +1050,7 @@ All column definitions below reflect the complete schema across database updates
 | `src/validators/` | Strict form and payload rules (`admin.ts`, `auth.ts`, `events.ts`, `user.ts`) matched with `policy.ts`. |
 | `src/lib/` | Shared building blocks: `auth/` (`rbac.ts`, `session.ts`, `rate-limit.ts`, `cron.ts`, `qr.ts`), `circulation/` (`policy.ts`, `rules.ts`), `audit/`, `crypto/`, `email/`, `storage/`, `supabase/`, `errors.ts`, `staff-i18n.ts`. |
 | `src/components/` | Reusable screen widgets for borrowing, cataloging, sign-in/sign-up, navigation bars, charts, and landing views. |
-| `supabase/migrations/` | Ordered database setup and upgrade scripts (`001_initial_schema.sql` through `021_fix_return_and_book_rpcs.sql`, where `021` refines atomic return and book creation procedures). |
+| `supabase/migrations/` | Ordered database setup and upgrade scripts (`001_initial_schema.sql` through `025_fix_borrow_rpc_and_constraints.sql`, where `024`–`025` add borrow requests and refined atomic RPCs). |
 | `tests/` & `test/k6/` | Vitest regression tests (`tests/regression/wave*-*.test.ts`), unit tests (`tests/unit/`), Playwright browser E2E scripts (`tests/e2e/`), and k6 load tests (`test/k6/load.js`). |
 | `.github/workflows/` | Automated GitHub security & test checks (`security.yml`). |
 | `AGENT_CONSTRAINTS.md` | Baseline safety rules preventing future updates from weakening security or portability. |
@@ -1082,7 +1104,7 @@ MAXIMUM_OVERDUE_FINE_CAP_PHP=500
 ```
 
 #### Step 3 — Initialize & Update the Database
-Run every SQL script in `supabase/migrations/` in numerical order from `001_initial_schema.sql` through `021_fix_return_and_book_rpcs.sql` using the Supabase Dashboard SQL Editor or `supabase db push`. Scripts `010` through `021` use safe idempotent guards so re-running them will not break existing tables.
+Run every SQL script in `supabase/migrations/` in numerical order from `001_initial_schema.sql` through `025_fix_borrow_rpc_and_constraints.sql` using the Supabase Dashboard SQL Editor or `supabase db push`. Scripts `010` through `025` use safe idempotent guards so re-running them will not break existing tables.
 
 #### Step 4 — Start, Build & Run Safety Checks
 Run these commands in the terminal from the project folder (all verification commands must finish cleanly with exit code `0`):

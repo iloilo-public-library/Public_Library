@@ -42,7 +42,8 @@ Inspecting the old prototype (`Public_Library_System`) showed **six major limits
 
 ### For Librarians & Front-Desk Staff
 - **All-in-One Desk Workspace:** Catalog books (with optional ISBN auto-fill), issue Member and Walk-In Borrower library cards, print permanent physical ID cards and transaction receipts, handle returns and renewals, collect overdue fines, and report damaged or lost copies.
-- **Built-In Mistake Prevention:** The system stops two staff members from lending the same copy at the exact same moment, blocks borrowing above 2 books or when unpaid fines reach ₱1.00 or more, blocks Reference Section books from leaving the building, and requires an affidavit note for lost books.
+- **Built-In Mistake Prevention:** The system stops two staff members from lending the same copy at the exact same moment, blocks borrowing above 5 books or when unpaid fines reach ₱1.00 or more, blocks Reference Section books from leaving the building, and requires an affidavit note for lost books.
+- **Patron Borrow Requests & Zero-Typing Auto-Fill:** Registered patrons can submit borrow requests directly from the catalog, and staff can review pending requests and auto-fill the Borrowing Form with one click.
 - **Focused Privacy Boundary:** Librarians can do all daily circulation work smoothly without ever exposing private patron phone numbers, home addresses, or Valid ID scans.
 
 ### For Administrators & City IT Operations
@@ -55,7 +56,7 @@ Inspecting the old prototype (`Public_Library_System`) showed **six major limits
 ## 4. Final Steps Before Official Launch
 
 To go live smoothly in production, complete these **three handover steps**:
-1. **Apply All Database Scripts:** Verify migrations `001_initial_schema.sql` through `021_fix_return_and_book_rpcs.sql` are applied in order in the Supabase SQL Editor so copy tracking, fine rules, holiday exclusions, consent timestamps, and atomic checkout/return procedures are active.
+1. **Apply All Database Scripts:** Verify migrations `001_initial_schema.sql` through `025_fix_borrow_rpc_and_constraints.sql` are applied in order in the Supabase SQL Editor so copy tracking, fine rules, holiday exclusions, consent timestamps, borrow requests, and atomic checkout/return procedures are active.
 2. **Confirm Official Production Keys:** Enter the official library email sender (`RESEND_*`), Dropbox backup tokens (`DROPBOX_*`), encryption/signing keys, cron secret (`CRON_SECRET`), and overdue fine cap (`MAXIMUM_OVERDUE_FINE_CAP_PHP=500`) in the hosting environment settings.
 3. **Run Staff Walkthrough & Final Verification:** Complete a brief orientation using the desk workflows in Sections 3, 5, and 6 of [SRS_MANUSCRIPT_ILOILO_PUBLIC_LIBRARY.md](file:///c:/Users/neil/publiclibrary/docs/SRS_MANUSCRIPT_ILOILO_PUBLIC_LIBRARY.md), run the live smoke checks, and open the portal to the public.
 

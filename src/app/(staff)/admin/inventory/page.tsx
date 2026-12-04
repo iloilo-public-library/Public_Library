@@ -1,3 +1,9 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Inventory & Conditions",
+};
+
 import { AdminResourceView } from "@/components/admin/AdminResourceView";
 
 export default function AdminInventoryPage() {

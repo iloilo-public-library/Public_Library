@@ -133,6 +133,8 @@ export default function SystemSettingsPage() {
   const [legalHoldActive, setLegalHoldActive] = useState<boolean>(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const lockModalRef = useRef<HTMLDivElement | null>(null);
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
 
   useEffect(() => {
     if (!confirmLockModal) return;
@@ -142,7 +144,7 @@ export default function SystemSettingsPage() {
     lockModalRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving) {
+      if (e.key === "Escape" && !savingRef.current) {
         e.preventDefault();
         setConfirmLockModal(false);
         setPendingLockState(null);
@@ -177,9 +179,11 @@ export default function SystemSettingsPage() {
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
-      prevFocused?.focus();
+      if (!prevFocused || document.contains(prevFocused)) {
+        prevFocused?.focus();
+      }
     };
-  }, [confirmLockModal, saving]);
+  }, [confirmLockModal]);
 
   useEffect(() => {
     if (!data?.settings) return;

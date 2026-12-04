@@ -1611,6 +1611,7 @@
   color: var(--bf-accent);
 }
 
+.bf-sidebar-card-header h2,
 .bf-sidebar-card-header h3 {
   font-size: 0.875rem;
   font-weight: 600;

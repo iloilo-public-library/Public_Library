@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   AlertCircle,
   Barcode,
@@ -49,6 +49,7 @@ interface AdminActionModalsProps {
   modal: AdminModalState;
   onClose: () => void;
   onCompleted: () => void;
+  triggerRef?: RefObject<HTMLElement | null>;
 }
 
 const FIELD_LABEL =
@@ -483,6 +484,7 @@ export function AdminActionModals({
   modal,
   onClose,
   onCompleted,
+  triggerRef,
 }: AdminActionModalsProps) {
   const [saving, setSaving] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
@@ -504,6 +506,7 @@ export function AdminActionModals({
   }, [modal, resource]);
 
   const prevIdentityRef = useRef<string>("none");
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (modalIdentity === prevIdentityRef.current) return;
@@ -782,6 +785,23 @@ export function AdminActionModals({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        onOpenAutoFocus={() => {
+          if (
+            typeof document !== "undefined" &&
+            document.activeElement instanceof HTMLElement
+          ) {
+            prevFocusedRef.current = document.activeElement;
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const target = triggerRef?.current ?? prevFocusedRef.current;
+          if (triggerRef) triggerRef.current = null;
+          prevFocusedRef.current = null;
+          if (target && target.isConnected) {
+            target.focus();
+          }
+        }}
         className={`flex max-h-[90vh] flex-col p-0 ${
           modal.type === "create" && resource === "books"
             ? "max-w-[740px]"
@@ -813,7 +833,7 @@ export function AdminActionModals({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/6 text-white/60 transition hover:text-white cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/6 text-white/75 transition hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1317,12 +1337,14 @@ export function AdminActionModals({
 
                       <div className="flex gap-2 items-end">
                         <div className="flex-1">
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-isbn" className={FIELD_LABEL}>
                             <span>ISBN-10 / ISBN-13 (Optional)</span>
                           </label>
                           <div className="relative">
-                            <Barcode className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
+                            <Barcode className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" aria-hidden="true" />
                             <input
+                              id="edit-book-isbn"
+                              name="isbn"
                               value={s(form.isbn)}
                               onChange={(e) => setField("isbn", e.target.value)}
                               placeholder="9780140449136 (optional)"
@@ -1349,10 +1371,12 @@ export function AdminActionModals({
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_176px] md:items-start">
                         <div className="space-y-3">
                           <div>
-                            <label className={FIELD_LABEL}>
+                            <label htmlFor="edit-book-title" className={FIELD_LABEL}>
                               <span>Book Title *</span>
                             </label>
                             <input
+                              id="edit-book-title"
+                              name="title"
                               required
                               value={s(form.title)}
                               onChange={(e) => setField("title", e.target.value)}
@@ -1360,10 +1384,12 @@ export function AdminActionModals({
                             />
                           </div>
                           <div>
-                            <label className={FIELD_LABEL}>
+                            <label htmlFor="edit-book-author" className={FIELD_LABEL}>
                               <span>Author(s) *</span>
                             </label>
                             <input
+                              id="edit-book-author"
+                              name="author"
                               required
                               value={s(form.author)}
                               onChange={(e) => setField("author", e.target.value)}
@@ -1372,12 +1398,14 @@ export function AdminActionModals({
                           </div>
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                              <label className={FIELD_LABEL}>
+                              <label htmlFor="edit-book-call-number" className={FIELD_LABEL}>
                                 <span>Call / Catalog Code</span>
                               </label>
                               <div className="relative">
-                                <Hash className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
+                                <Hash className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" aria-hidden="true" />
                                 <input
+                                  id="edit-book-call-number"
+                                  name="call_number"
                                   value={s(form.call_number)}
                                   onChange={(e) => setField("call_number", e.target.value)}
                                   placeholder="QA76.73"
@@ -1386,10 +1414,12 @@ export function AdminActionModals({
                               </div>
                             </div>
                             <div>
-                              <label className={FIELD_LABEL}>
+                              <label htmlFor="edit-book-category" className={FIELD_LABEL}>
                                 <span>Collection Category</span>
                               </label>
                               <input
+                                id="edit-book-category"
+                                name="category"
                                 value={s(form.category)}
                                 onChange={(e) => setField("category", e.target.value)}
                                 className={INPUT_CLS}
@@ -1398,20 +1428,24 @@ export function AdminActionModals({
                           </div>
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                              <label className={FIELD_LABEL}>
+                              <label htmlFor="edit-book-class" className={FIELD_LABEL}>
                                 <span>Class / Genre</span>
                               </label>
                               <input
+                                id="edit-book-class"
+                                name="class"
                                 value={s(form.class)}
                                 onChange={(e) => setField("class", e.target.value)}
                                 className={INPUT_CLS}
                               />
                             </div>
                             <div>
-                              <label className={FIELD_LABEL}>
+                              <label htmlFor="edit-book-published" className={FIELD_LABEL}>
                                 <span>Published Date</span>
                               </label>
                               <input
+                                id="edit-book-published"
+                                name="published_date"
                                 value={s(form.published_date)}
                                 onChange={(e) => setField("published_date", e.target.value)}
                                 className={`${INPUT_CLS} font-mono`}
@@ -1432,20 +1466,24 @@ export function AdminActionModals({
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-publisher" className={FIELD_LABEL}>
                             <span>Publisher</span>
                           </label>
                           <input
+                            id="edit-book-publisher"
+                            name="publisher"
                             value={s(form.publisher)}
                             onChange={(e) => setField("publisher", e.target.value)}
                             className={INPUT_CLS}
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-source-of-fund" className={FIELD_LABEL}>
                             <span>Source of Fund</span>
                           </label>
                           <input
+                            id="edit-book-source-of-fund"
+                            name="source_of_fund"
                             value={s(form.source_of_fund)}
                             onChange={(e) => setField("source_of_fund", e.target.value)}
                             className={INPUT_CLS}
@@ -1470,10 +1508,12 @@ export function AdminActionModals({
 
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-volumes" className={FIELD_LABEL}>
                             <span>Total</span>
                           </label>
                           <input
+                            id="edit-book-volumes"
+                            name="volumes"
                             type="number"
                             min={0}
                             value={s(form.volumes)}
@@ -1482,10 +1522,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-available" className={FIELD_LABEL}>
                             <span>Available</span>
                           </label>
                           <input
+                            id="edit-book-available"
+                            name="available_copies"
                             type="number"
                             min={0}
                             value={s(form.available_copies)}
@@ -1494,10 +1536,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-damaged" className={FIELD_LABEL}>
                             <span>Damaged</span>
                           </label>
                           <input
+                            id="edit-book-damaged"
+                            name="damaged_copies"
                             type="number"
                             min={0}
                             value={s(form.damaged_copies)}
@@ -1506,10 +1550,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-destroyed" className={FIELD_LABEL}>
                             <span>Destroyed</span>
                           </label>
                           <input
+                            id="edit-book-destroyed"
+                            name="destroyed_copies"
                             type="number"
                             min={0}
                             value={s(form.destroyed_copies)}
@@ -1518,10 +1564,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-lost" className={FIELD_LABEL}>
                             <span>Lost</span>
                           </label>
                           <input
+                            id="edit-book-lost"
+                            name="lost_copies"
                             type="number"
                             min={0}
                             value={s(form.lost_copies)}
@@ -1530,10 +1578,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="edit-book-shelf" className={FIELD_LABEL}>
                             <span>Shelf</span>
                           </label>
                           <input
+                            id="edit-book-shelf"
+                            name="shelf_location"
                             value={s(form.shelf_location)}
                             onChange={(e) => setField("shelf_location", e.target.value)}
                             placeholder="A-Row 2"
@@ -1565,6 +1615,9 @@ export function AdminActionModals({
                                   </div>
                                   <div className="sm:col-span-3">
                                     <select
+                                      id={`book-copy-condition-${idx}`}
+                                      name={`book_copy_condition_${idx}`}
+                                      aria-label={`Condition for ${s(cp.accession_number)} Copy #${s(cp.copy_number)}`}
                                       value={cond}
                                       onChange={(e) =>
                                         handleCopyConditionChange(
@@ -1583,6 +1636,9 @@ export function AdminActionModals({
                                   </div>
                                   <div className="sm:col-span-5">
                                     <input
+                                      id={`book-copy-note-${idx}`}
+                                      name={`book_copy_note_${idx}`}
+                                      aria-label={`Condition note for ${s(cp.accession_number)} Copy #${s(cp.copy_number)}`}
                                       value={s(cp.condition_notes)}
                                       onChange={(e) => handleCopyNotesChange(idx, e.target.value)}
                                       placeholder="Condition note (e.g. torn cover, destroyed)"
@@ -1598,6 +1654,8 @@ export function AdminActionModals({
 
                       <label className="flex items-center gap-2.5 pt-1 text-tl cursor-pointer">
                         <input
+                          id="edit-book-borrowable"
+                          name="is_borrowable"
                           type="checkbox"
                           checked={Boolean(form.is_borrowable)}
                           onChange={(e) => setField("is_borrowable", e.target.checked)}
@@ -1644,10 +1702,12 @@ export function AdminActionModals({
                       </div>
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-volumes" className={FIELD_LABEL}>
                             <span>Total Copies</span>
                           </label>
                           <input
+                            id="inv-volumes"
+                            name="volumes"
                             type="number"
                             min={0}
                             value={s(form.volumes)}
@@ -1656,10 +1716,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-available-copies" className={FIELD_LABEL}>
                             <span>Available</span>
                           </label>
                           <input
+                            id="inv-available-copies"
+                            name="available_copies"
                             type="number"
                             min={0}
                             value={s(form.available_copies)}
@@ -1668,10 +1730,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-damaged-copies" className={FIELD_LABEL}>
                             <span>Damaged</span>
                           </label>
                           <input
+                            id="inv-damaged-copies"
+                            name="damaged_copies"
                             type="number"
                             min={0}
                             value={s(form.damaged_copies)}
@@ -1680,10 +1744,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-destroyed-copies" className={FIELD_LABEL}>
                             <span>Destroyed</span>
                           </label>
                           <input
+                            id="inv-destroyed-copies"
+                            name="destroyed_copies"
                             type="number"
                             min={0}
                             value={s(form.destroyed_copies)}
@@ -1692,10 +1758,12 @@ export function AdminActionModals({
                           />
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-lost-copies" className={FIELD_LABEL}>
                             <span>Lost</span>
                           </label>
                           <input
+                            id="inv-lost-copies"
+                            name="lost_copies"
                             type="number"
                             min={0}
                             value={s(form.lost_copies)}
@@ -1707,12 +1775,14 @@ export function AdminActionModals({
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-shelf-location" className={FIELD_LABEL}>
                             <span>Shelf Location</span>
                           </label>
                           <div className="relative">
-                            <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
+                            <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" aria-hidden="true" />
                             <input
+                              id="inv-shelf-location"
+                              name="shelf_location"
                               value={s(form.shelf_location)}
                               onChange={(e) => setField("shelf_location", e.target.value)}
                               placeholder="A-Row 2"
@@ -1721,10 +1791,12 @@ export function AdminActionModals({
                           </div>
                         </div>
                         <div>
-                          <label className={FIELD_LABEL}>
+                          <label htmlFor="inv-circulation-status" className={FIELD_LABEL}>
                             <span>Circulation Status</span>
                           </label>
                           <select
+                            id="inv-circulation-status"
+                            name="status"
                             value={s(form.status) || "Available"}
                             onChange={(e) => setField("status", e.target.value)}
                             className={INPUT_CLS}
@@ -1771,6 +1843,9 @@ export function AdminActionModals({
                                 </div>
                                 <div className="sm:col-span-3">
                                   <select
+                                    id={`inv-copy-condition-${idx}`}
+                                    name={`inv_copy_condition_${idx}`}
+                                    aria-label={`Condition for ${s(cp.accession_number)} Copy #${s(cp.copy_number)}`}
                                     value={cond}
                                     onChange={(e) =>
                                       handleCopyConditionChange(idx, e.target.value as CopyCondition)
@@ -1786,6 +1861,9 @@ export function AdminActionModals({
                                 </div>
                                 <div className="sm:col-span-5">
                                   <input
+                                    id={`inv-copy-note-${idx}`}
+                                    name={`inv_copy_note_${idx}`}
+                                    aria-label={`Condition note for ${s(cp.accession_number)} Copy #${s(cp.copy_number)}`}
                                     value={s(cp.condition_notes)}
                                     onChange={(e) => handleCopyNotesChange(idx, e.target.value)}
                                     placeholder="Condition note (e.g. water damage, destroyed)"

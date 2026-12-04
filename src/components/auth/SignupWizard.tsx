@@ -367,7 +367,7 @@ export function SignupWizard({
                   ? "bg-accent/20 text-accent border border-accent/40 shadow-xs"
                   : isDone
                     ? "bg-accent2/15 text-accent2 hover:bg-accent2/22 cursor-pointer"
-                    : "text-white/38 cursor-default"
+                    : "text-white/70 cursor-default"
               }`}
             >
               {isDone && <Check className="h-3 w-3 shrink-0 stroke-[3]" />}
@@ -390,10 +390,12 @@ export function SignupWizard({
             {/* Row 1: First Name + Last Name */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-firstname" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   First Name *
                 </label>
                 <input
+                  id="signup-firstname"
+                  name="firstname"
                   type="text"
                   value={firstname}
                   onChange={(e) => setFirstname(e.target.value)}
@@ -403,10 +405,12 @@ export function SignupWizard({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-lastname" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Last Name *
                 </label>
                 <input
+                  id="signup-lastname"
+                  name="lastname"
                   type="text"
                   value={lastname}
                   onChange={(e) => setLastname(e.target.value)}
@@ -420,10 +424,12 @@ export function SignupWizard({
             {/* Row 2: Age + Gender + Contact Number (3 columns in one compact line) */}
             <div className="grid grid-cols-12 gap-2.5">
               <div className="col-span-3">
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-age" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Age *
                 </label>
                 <input
+                  id="signup-age"
+                  name="age"
                   type="number"
                   min={7}
                   max={120}
@@ -435,10 +441,12 @@ export function SignupWizard({
                 />
               </div>
               <div className="col-span-4">
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-gender" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Gender *
                 </label>
                 <select
+                  id="signup-gender"
+                  name="gender"
                   value={gender}
                   onChange={(e) => setGender(e.target.value as "" | "Male" | "Female" | "Others")}
                   className={inputCls}
@@ -454,12 +462,14 @@ export function SignupWizard({
                 </select>
               </div>
               <div className="col-span-5">
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-phone" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Mobile / Phone *
                 </label>
                 <div className="relative">
-                  <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent/65" />
+                  <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent/65" aria-hidden="true" />
                   <input
+                    id="signup-phone"
+                    name="phone"
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -474,10 +484,12 @@ export function SignupWizard({
             {/* Row 3: City / Municipality + Province */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-city" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   City / Municipality
                 </label>
                 <input
+                  id="signup-city"
+                  name="city"
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
@@ -487,10 +499,12 @@ export function SignupWizard({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-province" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Province
                 </label>
                 <input
+                  id="signup-province"
+                  name="province"
                   type="text"
                   value={province}
                   onChange={(e) => setProvince(e.target.value)}
@@ -504,10 +518,12 @@ export function SignupWizard({
             {/* Row 4: Education + Occupation + School (3 columns) */}
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-education" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Education
                 </label>
                 <select
+                  id="signup-education"
+                  name="education_level"
                   value={educationLevel}
                   onChange={(e) => setEducationLevel(e.target.value)}
                   className={inputCls}
@@ -523,10 +539,12 @@ export function SignupWizard({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-occupation" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   Occupation
                 </label>
                 <input
+                  id="signup-occupation"
+                  name="occupation"
                   type="text"
                   value={occupation}
                   onChange={(e) => setOccupation(e.target.value)}
@@ -536,10 +554,12 @@ export function SignupWizard({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                <label htmlFor="signup-school" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                   School / Agency
                 </label>
                 <input
+                  id="signup-school"
+                  name="school"
                   type="text"
                   value={school}
                   onChange={(e) => setSchool(e.target.value)}
@@ -551,7 +571,7 @@ export function SignupWizard({
             </div>
 
             <div className="flex items-center justify-between pt-1.5">
-              <span className="font-mono text-[0.68rem] text-white/40">Step 1 of 3</span>
+              <span className="font-mono text-[0.68rem] text-white/70">Step 1 of 3</span>
               <Button type="button" variant="accent" size="sm" onClick={handleNextFromStep1}>
                 Continue to Verification <ArrowRight className="h-3.5 w-3.5" />
               </Button>
@@ -575,11 +595,13 @@ export function SignupWizard({
                   <IdCard className="h-3.5 w-3.5 text-accent" />
                   Valid Government / School ID
                 </span>
-                <span className="font-normal text-white/40">JPG, PNG, WEBP, PDF · max 2 MB</span>
+                <span className="font-normal text-white/70">JPG, PNG, WEBP, PDF · max 2 MB</span>
               </label>
 
               <input
                 ref={fileInputRef}
+                id="signup-valid-id"
+                name="valid_id"
                 type="file"
                 aria-label="Upload Valid Government or School ID"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -666,10 +688,12 @@ export function SignupWizard({
 
               {isGovernment && (
                 <div className="mt-2.5 border-t border-white/8 pt-2.5">
-                  <label className="mb-1 block text-[0.68rem] font-semibold text-tl">
+                  <label htmlFor="signup-office-phone" className="mb-1 block text-[0.68rem] font-semibold text-tl">
                     Agency / Office Telephone (optional)
                   </label>
                   <input
+                    id="signup-office-phone"
+                    name="office_phone"
                     type="tel"
                     value={officePhone}
                     onChange={(e) => setOfficePhone(e.target.value)}
@@ -718,7 +742,7 @@ export function SignupWizard({
           >
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label className="text-[0.68rem] font-semibold text-tl">Email Address *</label>
+                <label htmlFor="signup-email" className="text-[0.68rem] font-semibold text-tl">Email Address *</label>
                 {emailStatus.reason && (
                   <span
                     className={`inline-flex items-center gap-1 text-[0.66rem] font-medium ${
@@ -743,6 +767,8 @@ export function SignupWizard({
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent/65" />
                 <input
+                  id="signup-email"
+                  name="email"
                   type="email"
                   required
                   value={email}
@@ -757,12 +783,14 @@ export function SignupWizard({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
                 <div className="mb-1 flex items-center justify-between text-[0.68rem]">
-                  <label className="font-semibold text-tl">Password *</label>
+                  <label htmlFor="signup-password" className="font-semibold text-tl">Password *</label>
                   <span className="font-mono text-[0.64rem] text-accent">{pwStrengthLabel}</span>
                 </div>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent/65" />
                   <input
+                    id="signup-password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
                     required
                     value={password}
@@ -773,6 +801,7 @@ export function SignupWizard({
                   <LibraryTooltip label={showPassword ? "Hide password" : "Show password"}>
                     <button
                       type="button"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
                       onClick={() => setShowPassword((s) => !s)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
                     >
@@ -788,7 +817,7 @@ export function SignupWizard({
 
               <div>
                 <div className="mb-1 flex items-center justify-between text-[0.68rem]">
-                  <label className="font-semibold text-tl">Confirm Password *</label>
+                  <label htmlFor="signup-confirm-password" className="font-semibold text-tl">Confirm Password *</label>
                   {confirmPassword && (
                     <span
                       className={`text-[0.64rem] font-semibold ${
@@ -802,6 +831,8 @@ export function SignupWizard({
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent/65" />
                   <input
+                    id="signup-confirm-password"
+                    name="confirm_password"
                     type={showConfirm ? "text" : "password"}
                     required
                     value={confirmPassword}
@@ -811,6 +842,7 @@ export function SignupWizard({
                   />
                   <button
                     type="button"
+                    aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
                     onClick={() => setShowConfirm((s) => !s)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
                   >
@@ -855,7 +887,7 @@ export function SignupWizard({
                     className={`rounded border px-1.5 py-0.5 font-mono ${
                       rule.ok
                         ? "border-accent2/35 bg-accent2/12 text-accent2"
-                        : "border-white/10 bg-white/5 text-white/45"
+                        : "border-white/10 bg-white/5 text-white/70"
                     }`}
                   >
                     {rule.ok ? "✓ " : ""}

@@ -594,14 +594,14 @@ export default function LibrarianAnnouncementsPage() {
           <>
             {pinnedList.length > 0 && (
               <section aria-label="Pinned announcements" className="mb-6">
-                <div className="ann-section-label">
+                <h2 className="ann-section-label">
                   <Pin
                     className="h-3.5 w-3.5 shrink-0"
                     style={{ color: "var(--warn)" }}
                     aria-hidden="true"
                   />
                   <span>Pinned</span>
-                </div>
+                </h2>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {pinnedList.map((ann, idx) => (
                     <AnnouncementCard
@@ -620,10 +620,10 @@ export default function LibrarianAnnouncementsPage() {
             )}
 
             <section aria-label="All announcements">
-              <div className="ann-section-label">
+              <h2 className="ann-section-label">
                 <LayoutGrid className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>All Announcements</span>
-              </div>
+              </h2>
 
               {unpinnedList.length > 0 && (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

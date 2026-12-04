@@ -203,7 +203,7 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
 
         {/* ISBN + Lookup */}
         <div>
-          <label className={FIELD_LABEL}>
+          <label htmlFor="add-book-isbn" className={FIELD_LABEL}>
             <span>ISBN-10 / ISBN-13 (Optional)</span>
             <span className="font-mono text-[0.63rem] font-normal lowercase text-accent/80">
               supports barcode scanner
@@ -213,6 +213,8 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
             <div className="relative flex-1">
               <Barcode className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
               <input
+                id="add-book-isbn"
+                name="isbn"
                 value={isbn}
                 onChange={(e) => setIsbn(e.target.value)}
                 placeholder="978-0-14-044913-6 (leave blank if none)"
@@ -241,10 +243,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_176px] md:items-start">
           <div className="space-y-3">
             <div>
-              <label className={FIELD_LABEL}>
+              <label htmlFor="add-book-title" className={FIELD_LABEL}>
                 <span>Book Title *</span>
               </label>
               <input
+                id="add-book-title"
+                name="title"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -254,10 +258,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
             </div>
 
             <div>
-              <label className={FIELD_LABEL}>
+              <label htmlFor="add-book-author" className={FIELD_LABEL}>
                 <span>Primary Author(s) *</span>
               </label>
               <input
+                id="add-book-author"
+                name="author"
                 required
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
@@ -268,10 +274,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className={FIELD_LABEL}>
+                <label htmlFor="add-book-category" className={FIELD_LABEL}>
                   <span>Collection Category</span>
                 </label>
                 <input
+                  id="add-book-category"
+                  name="category"
                   list="icpl-category-presets"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -286,10 +294,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
               </div>
 
               <div>
-                <label className={FIELD_LABEL}>
+                <label htmlFor="add-book-class" className={FIELD_LABEL}>
                   <span>Class / Genre</span>
                 </label>
                 <input
+                  id="add-book-class"
+                  name="class"
                   value={bookClass}
                   onChange={(e) => setBookClass(e.target.value)}
                   placeholder="e.g. Textbook"
@@ -300,10 +310,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className={FIELD_LABEL}>
+                <label htmlFor="add-book-publisher" className={FIELD_LABEL}>
                   <span>Publisher</span>
                 </label>
                 <input
+                  id="add-book-publisher"
+                  name="publisher"
                   value={publisher}
                   onChange={(e) => setPublisher(e.target.value)}
                   placeholder="e.g. Penguin Classics / UP Press"
@@ -312,10 +324,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
               </div>
 
               <div>
-                <label className={FIELD_LABEL}>
+                <label htmlFor="add-book-published" className={FIELD_LABEL}>
                   <span>Published</span>
                 </label>
                 <input
+                  id="add-book-published"
+                  name="published_date"
                   value={publishedDate}
                   onChange={(e) => setPublishedDate(e.target.value)}
                   placeholder="e.g. 2024"
@@ -336,10 +350,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
         </div>
 
         <div>
-          <label className={FIELD_LABEL}>
+          <label htmlFor="add-book-source-of-fund" className={FIELD_LABEL}>
             <span>Source of Fund</span>
           </label>
           <input
+            id="add-book-source-of-fund"
+            name="source_of_fund"
             value={sourceOfFund}
             onChange={(e) => setSourceOfFund(e.target.value)}
             placeholder="e.g. City Government Fund / Donation"
@@ -371,12 +387,14 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <div>
-            <label className={FIELD_LABEL}>
+            <label htmlFor="add-book-call-number" className={FIELD_LABEL}>
               <span>Call / Catalog Code</span>
             </label>
             <div className="relative">
               <Hash className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
               <input
+                id="add-book-call-number"
+                name="call_number"
                 value={callNumber}
                 onChange={(e) => setCallNumber(e.target.value)}
                 placeholder="QA76.73"
@@ -386,10 +404,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
           </div>
 
           <div>
-            <label className={FIELD_LABEL}>
+            <label htmlFor="add-book-accession-prefix" className={FIELD_LABEL}>
               <span>Accession Prefix</span>
             </label>
             <input
+              id="add-book-accession-prefix"
+              name="accession_prefix"
               value={accessionPrefix}
               onChange={(e) => setAccessionPrefix(e.target.value)}
               placeholder={previewPrefix}
@@ -398,7 +418,7 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
           </div>
 
           <div>
-            <label className={FIELD_LABEL}>
+            <label htmlFor="add-book-copies" className={FIELD_LABEL}>
               <span>Copies to Add *</span>
             </label>
             <div className="flex items-center rounded-xl border border-white/12 bg-bg1/85 px-1">
@@ -406,11 +426,14 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
                 type="button"
                 onClick={() => setCopiesToAdd((c) => Math.max(1, c - 1))}
                 aria-label="Decrease copy count"
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-tl/70 transition hover:bg-white/8 hover:text-white cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-tl/70 transition hover:bg-white/8 hover:text-white cursor-pointer"
               >
                 <Minus className="h-3 w-3" />
               </button>
               <input
+                id="add-book-copies"
+                name="copies_to_add"
+                aria-label="Copies to Add"
                 type="number"
                 min={1}
                 max={500}
@@ -425,7 +448,7 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
                 type="button"
                 onClick={() => setCopiesToAdd((c) => Math.min(500, c + 1))}
                 aria-label="Increase copy count"
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-tl/70 transition hover:bg-white/8 hover:text-white cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-tl/70 transition hover:bg-white/8 hover:text-white cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
               </button>
@@ -433,12 +456,14 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
           </div>
 
           <div>
-            <label className={FIELD_LABEL}>
+            <label htmlFor="add-book-shelf-location" className={FIELD_LABEL}>
               <span>Shelf Location</span>
             </label>
             <div className="relative">
               <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-tl/45" />
               <input
+                id="add-book-shelf-location"
+                name="shelf_location"
                 value={shelfLocation}
                 onChange={(e) => setShelfLocation(e.target.value)}
                 placeholder="A-Row 2"
@@ -481,10 +506,12 @@ export function AddBookModal({ open, onClose, onSubmit }: AddBookModalProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3.5">
         <label className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-tl transition hover:border-white/20 cursor-pointer">
           <input
+            id="add-book-borrowable"
+            name="is_borrowable"
             type="checkbox"
             checked={isBorrowable}
             onChange={(e) => setIsBorrowable(e.target.checked)}
-            className="h-3.5 w-3.5 accent-[var(--accent2)]"
+            className="h-4 w-4 accent-[var(--accent2)]"
           />
           <span className="font-medium text-white">Available for Patron Borrowing</span>
           <span

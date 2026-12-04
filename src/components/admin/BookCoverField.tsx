@@ -252,7 +252,7 @@ export function BookCoverField({
             <span className="text-[0.68rem] font-medium text-white/80">
               Drop cover here
             </span>
-            <span className="text-[0.62rem] text-tl/55">3:4 aspect ratio</span>
+            <span className="text-[0.62rem] text-tl/75">3:4 aspect ratio</span>
           </div>
         )}
 

@@ -16,7 +16,7 @@ import { BookConflictError, mutateBooks } from "@/repositories/books";
 import { mutateLibraryCards } from "@/repositories/library-cards";
 import { AdminMutationError } from "@/repositories/shared";
 import { libraryCardBookItemSchema, libraryCardCreateSchema } from "@/validators/admin";
-import { GET as publicBooksGet } from "@/app/api/public/books/route";
+import { dynamic as publicBooksDynamic, GET as publicBooksGet } from "@/app/api/public/books/route";
 
 function createTestSupabase(overrides: Record<string, () => Record<string, unknown>> = {}) {
   const from = vi.fn((table: string) => {
@@ -278,6 +278,20 @@ describe("Shared ISBN & Canonical Book ID Identity", () => {
     const idBody = await idRes.json();
     expect(idRes.status).toBe(200);
     expect(idBody.id).toBe(202);
+    expect(idRes.headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=300");
+  });
+
+  it("marks /api/public/books force-dynamic and rethrows Next.js DYNAMIC_SERVER_USAGE bailouts", async () => {
+    expect(publicBooksDynamic).toBe("force-dynamic");
+    const dynamicErr = Object.assign(new Error("Dynamic server usage"), {
+      digest: "DYNAMIC_SERVER_USAGE",
+    });
+    const fakeReq = {
+      get url() {
+        throw dynamicErr;
+      },
+    } as unknown as Request;
+    await expect(publicBooksGet(fakeReq)).rejects.toBe(dynamicErr);
   });
 
   it("enforces migration 022 drop of ISBN uniqueness and safe BorrowingFormView Enter disambiguation", () => {

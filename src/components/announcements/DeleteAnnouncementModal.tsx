@@ -26,6 +26,7 @@ export function DeleteAnnouncementModal({
 
   useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
     cancelBtnRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -51,7 +52,12 @@ export function DeleteAnnouncementModal({
     };
 
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (prevFocused && document.contains(prevFocused)) {
+        prevFocused.focus();
+      }
+    };
   }, [open]);
 
   if (!open) return null;
