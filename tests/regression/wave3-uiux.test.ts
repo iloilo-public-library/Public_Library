@@ -153,7 +153,7 @@ describe("Wave 3 UI/UX — Test 66: Focus Traps, Escape Close, ARIA & Keyboard N
     expect(memberShell).toContain('aria-label="Member navigation"');
     expect(memberShell).toContain('aria-labelledby="notif-drawer-title"');
     expect(memberShell).toContain('aria-label="Events Calendar"');
-    expect(memberShell).toContain('aria-label="Account & Settings"');
+    expect(memberShell).toContain('<span className="sr-only">Account &amp; Settings</span>');
     expect(memberShell).toContain('aria-label="Log Out"');
     expect(memberShell).toContain("aria-expanded={mobileOpen}");
     expect(memberShell).toContain("aria-expanded={notifOpen}");

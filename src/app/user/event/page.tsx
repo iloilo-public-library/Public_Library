@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import {
   Calendar as CalendarIcon,
@@ -59,6 +59,7 @@ export default function UserEventsPage() {
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventRow | null>(null);
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   const rawEvents = data?.rows ?? [];
 
@@ -415,7 +416,22 @@ export default function UserEventsPage() {
 
       {/* Read-only Event Detail Modal */}
       <Dialog open={Boolean(selectedEvent)} onOpenChange={(open) => !open && setSelectedEvent(null)}>
-        <DialogContent className="max-w-[540px] overflow-hidden border border-white/15 bg-bg1/95 p-0 backdrop-blur-2xl">
+        <DialogContent
+          onOpenAutoFocus={() => {
+            if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+              prevFocusedRef.current = document.activeElement;
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target = prevFocusedRef.current;
+            prevFocusedRef.current = null;
+            if (target && target.isConnected) {
+              target.focus();
+            }
+          }}
+          className="max-w-[540px] overflow-hidden border border-white/15 bg-bg1/95 p-0 backdrop-blur-2xl"
+        >
           {selectedEvent && (() => {
             const meta = getCategoryMeta(selectedEvent.category);
             const coverUrl = resolveEventCover(selectedEvent);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -57,6 +57,7 @@ export function BookDetailModal({
 }: BookDetailModalProps) {
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [justRequested, setJustRequested] = useState(false);
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setRequestModalOpen(false);
@@ -111,7 +112,22 @@ export function BookDetailModal({
   return (
     <>
       <Dialog open={book !== null} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="flex max-h-[88vh] max-w-[680px] flex-col p-0">
+        <DialogContent
+          onOpenAutoFocus={() => {
+            if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+              prevFocusedRef.current = document.activeElement;
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target = prevFocusedRef.current;
+            prevFocusedRef.current = null;
+            if (target && target.isConnected) {
+              target.focus();
+            }
+          }}
+          className="flex max-h-[88vh] max-w-[680px] flex-col p-0"
+        >
           {book && (
             <>
               <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">

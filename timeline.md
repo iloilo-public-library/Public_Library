@@ -166,7 +166,9 @@
 
 #### December 4, 2026
 - Merged `tony@dev` ERD and timeline documentation updates into `Neil`. (`8c5a44f`)
-- Added Google Maps `frame-src` CSP support in `next.config.ts`, removed the hero `Reveal` opacity delay and added a skip link on `/no_user_about` (cutting LCP from 2,178 ms to 1,400 ms), added `<main>` landmarks on `/reset-password` and `/reset-pin`, added 5 public route `layout.tsx` metadata files with `noindex` utility rules, raised public interactive touch targets to 44 px minimum, and published `docs/QA_AND_HARDENING_REPORT.md`. (uncommitted)
+- Added Google Maps `frame-src` CSP support in `next.config.ts`, removed the hero `Reveal` opacity delay and added a skip link on `/no_user_about` (cutting LCP from 2,178 ms to 1,400 ms), added `<main>` landmarks on `/reset-password` and `/reset-pin`, added 5 public route `layout.tsx` metadata files with `noindex` utility rules, raised public interactive touch targets to 44 px minimum, and published `docs/QA_AND_HARDENING_REPORT.md`. (`f2fc700`)
+- Completed the live Chrome DevTools Lighthouse, Escape focus restoration, and console/network sweep across all 11 remaining Admin routes (15/15 Admin coverage) plus live session cookie, post-logout 401 replay, CSRF 403, security header, and 287-check RBAC verification, updating `docs/QA_AND_HARDENING_REPORT.md`. (uncommitted)
+- Completed the 9-route Member Portal live DevTools sweep (reaching 43/43 full application route coverage), fixed the `MemberShell` avatar `label-content-name-mismatch`, linked 15 orphaned form inputs and 2 headings in `/user/settings`, added Radix Escape focus restoration to `BookDetailModal`, `BorrowRequestModal`, and `/user/event`, and updated `docs/QA_AND_HARDENING_REPORT.md`. (uncommitted)
 
 ### Git Commit History
 
@@ -199,6 +201,7 @@
 | 2026-12-03 | 14:59 | `5800852` | `fix(a11y): achieve 100 accessibility and deterministic focus restoration across librarian and admin UI` |
 | 2026-12-03 | 15:00 | `e8e7240` | `docs: record ef03245 and 5800852 in timeline.md` |
 | 2026-12-04 | 08:25 | `8c5a44f` | `Merge branch 'tony@dev' of https://github.com/iloilo-public-library/Public_Library into Neil` |
+| 2026-12-04 | 08:36 | `f2fc700` | `fix(public): allow Google Maps CSP embed, cut About Us LCP, add public landmarks/metadata/44px targets, and publish QA report` |
 
 
 
