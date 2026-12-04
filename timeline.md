@@ -50,8 +50,6 @@
 - Integrated the remaining `legacy-flask/routes/admin_routes.py` backend modules (`books`, `inventory`, `users`/`librarians`/`admins`, `account_requests`, `library_cards`, `returns`, `announcements`, `system_settings`, `/api/admin/users`, and `/api/admin/valid-id/[userId]`) into Node.js/Next.js with Zod validation, duplicate ISBN conflict checks, cascade account cleanup, registration decision emails (`sendRegistrationDecisionEmail`), Fernet decrypted search fallback, multi-book & partial-item return circulation support, Dropbox card-photo cleanup, and repository-level RBAC guards. (`a509952`)
 - Completed and unit-tested Batch 2 admin and librarian account management plus account-request backend hardening with role-scoped account mutations, strict Zod payloads, repository-backed `/api/admin/users`, encrypted search fallback, and database-error propagation. (`29d557f`)
 - Completed and verified Batch 3 backend hardening for targeted announcements ("Send To" privacy, picker mode, and audit logging) and the Event Calendar (range loading, categories, Dropbox cover uploads, recurrence splitting, and `CRON_SECRET` event reminders). (`f4ec56a`)
-- Completed and verified Batch 4 backend hardening for Books, Inventory copy-level tracking, atomic circulation borrowing/returns/renewals/fines (`011_circulation_rules.sql`), emergency lockdown/maintenance enforcement, and idempotent rate-limited backups/restore validation. (`f4ec56a`)
-- Fixed the signed-in `"Member Login"` bug in `BookDetailModal` and `/user/browse`, migrated canonical book identity from ISBN to `books.id` with optional checksum-validated ISBNs (`012_book_id_identity.sql`), and verified all 57 unit tests and 161 route checks. (`f4ec56a`)
 
 #### November 29, 2026
 - Merged the `Neil` branch (printable library card, atomic return RPC, and regression test suite) into `tony@dev`, resolving conflicts in `next.config.ts`, the circulation modals/view, and `library-cards.ts` by keeping both features and failing closed on the atomic borrow/return RPCs. (`5a38f6e`)
@@ -61,6 +59,13 @@
 - Added accessible per-card Renew and Details modals to the member Borrowed Books page (`/user/borrowed`) matching legacy behavior with API-driven eligibility states and Asia/Manila dates. (`9453450`)
 - Added strict book cover upload rules (`book-covers` 2 MB / 1600px / EXIF stripping / cleanup on replace and delete) and wired a shared `BookCoverField` and table cover thumbnails into Add Book, Edit Book, and staff book management pages. (`9453450`)
 - Restored the scripted LIRA Customer Service assistant (`POST /api/user/assistant` and `CustomerServicePanel`) in `/user/settings` with policy-synced replies, member-scoped lookups, and rate-limited staff email escalation. (`9453450`)
+
+#### December 2, 2026
+- Completed and verified Batch 4 backend hardening for Books, Inventory copy-level tracking, atomic circulation borrowing/returns/renewals/fines (`011_circulation_rules.sql`), emergency lockdown/maintenance enforcement, and idempotent rate-limited backups/restore validation. (`f4ec56a`)
+
+#### December 3, 2026
+- Fixed the signed-in `"Member Login"` bug in `BookDetailModal` and `/user/browse`, migrated canonical book identity from ISBN to `books.id` with optional checksum-validated ISBNs (`012_book_id_identity.sql`), and verified all 57 unit tests and 161 route checks. (`f4ec56a`)
+- Converted the 30-table Supabase PostgreSQL schema (`supabase_schema.sql`) to MariaDB 10.4 InnoDB/`utf8mb4` for XAMPP (`mariadb_schema.sql`) with all 46 foreign keys moved to `ALTER TABLE` statements and documented unsupported triggers, RLS policies, expression/GIN/partial indexes, and InnoDB key alignments in `CONVERSION_NOTES.md`. (uncommitted)
 
 ### Git Commit History
 
