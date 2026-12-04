@@ -165,6 +165,21 @@
 - Raised the active borrow limit from 2 to 5 books in `CIRCULATION_POLICY`, made `Card & Dates` directly editable in `BorrowingFormView` with server-validated custom due dates, and matched `PrintLibraryCardModal` to the legacy Flask A4 Portrait `ICPL Form 2 - 11/04` layout. (`afd25ba`, `e2d5104`)
 - Upgraded GitHub Actions CI (`security.yml`) to Node.js 22 LTS for Vitest 5 compatibility, serialized Playwright E2E workers (`workers: 1`), created `025_fix_borrow_rpc_and_constraints.sql`, resolved WCAG 2.1 AA contrast and `/login` `inert` accessibility issues, and updated E2E assertions so the full CI gate passed green. (`467c939`, `c7a43ae`)
 
+#### December 3, 2026
+- Resolved WCAG 2.1 AA form labeling, modal focus restoration, keyboard navigation, contrast, heading order, search toolbar wrapping, and route metadata findings across public and admin pages while verifying zero application memory leaks across 10 SPA modal and navigation cycles. (`51859ad`)
+- Hardened `src/middleware.ts` system-mode checks with in-flight request coalescing, a 5000ms fetch timeout, a 10s post-fetch TTL, bounded 30s timeout-only stale grace, and admin mutation cache invalidation, and prevented `/api/public/books` from emitting unservable `/cover/` URLs when Dropbox is unconfigured. (`2631ddc`)
+- Added Nodemailer SMTP email transport with Resend fallback in `src/lib/email/index.ts`, wired non-blocking backup failure and optional completion email alerts to `ALERT_RECIPIENT` in `src/lib/jobs/backup.ts`, documented the SMTP variables in `src/config/env.ts` and `.env.example`, and verified live Gmail SMTP delivery and regression tests. (`7b94823`)
+- Modernized 8 stale Node unit test files (`tests/unit/mock-rpc-helpers.mjs` for atomic RPC migrations 017–019, shared ISBN policy, 500 PHP fine cap, DB rate-limit mock, valid 1x1 JPEG EXIF fixture) and `tests/integration/verify-routes.mjs` (same-origin CSRF headers, ephemeral DB-backed `login_sessions` with cleanup, negative CSRF/session checks, and signup `privacy_consent`) to achieve 100% pass across all 25 unit files (158/158) and 287 route checks. (`f92c9ad`)
+- Replaced static `revalidate = 60` with `dynamic = "force-dynamic"` and `DYNAMIC_SERVER_USAGE` rethrow in `src/app/api/public/books/route.ts` with regression test coverage while preserving public CDN `Cache-Control` headers so production builds emit zero static prerender errors. (`ef03245`)
+- Fixed WCAG 2.1 AA contrast, heading hierarchy, form labeling, document title sync, CLS skeleton heights, and keyboard focus restoration across librarian and remaining admin UI components, lifting all 11 librarian routes to 100 Lighthouse Accessibility. (`5800852`)
+
+#### December 4, 2026
+- Merged `tony@dev` ERD and timeline documentation updates into `Neil`. (`8c5a44f`)
+- Added Google Maps `frame-src` CSP support in `next.config.ts`, removed the hero `Reveal` opacity delay and added a skip link on `/no_user_about` (cutting LCP from 2,178 ms to 1,400 ms), added `<main>` landmarks on `/reset-password` and `/reset-pin`, added 5 public route `layout.tsx` metadata files with `noindex` utility rules, raised public interactive touch targets to 44 px minimum, and published `docs/QA_AND_HARDENING_REPORT.md`. (`f2fc700`)
+- Completed the live Chrome DevTools Lighthouse, Escape focus restoration, and console/network sweep across all 11 remaining Admin routes (15/15 Admin coverage) plus live session cookie, post-logout 401 replay, CSRF 403, security header, and 287-check RBAC verification, updating `docs/QA_AND_HARDENING_REPORT.md`. (`987f3a2`)
+- Completed the 9-route Member Portal live DevTools sweep (reaching 43/43 full application route coverage), fixed the `MemberShell` avatar `label-content-name-mismatch`, linked 15 orphaned form inputs and 2 headings in `/user/settings`, added Radix Escape focus restoration to `BookDetailModal`, `BorrowRequestModal`, and `/user/event`, and updated `docs/QA_AND_HARDENING_REPORT.md`. (`987f3a2`)
+- Fast-forward merged `origin/tony@dev` (`677426a`, `a671821`) security alerts, admin UI, alert backup tab, and MySQL adapter updates into `Neil` and restored both branches in `timeline.md`. (uncommitted)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -187,6 +202,18 @@
 | 2026-12-02 | 11:00 | `e2d5104` | `feat(circulation): add patron borrow requests, editable card dates, legacy A4 print cards, 5-book limit, and in-library-only labels` |
 | 2026-12-02 | 11:35 | `467c939` | `feat(circulation): add patron borrow requests, editable card dates, legacy A4 print cards, 5-book limit, and Node 22 CI` |
 | 2026-12-02 | 13:15 | `c7a43ae` | `feat(circulation): add patron borrow requests, editable dates, legacy A4 print card, 5-book limit, and E2E/WCAG fixes` |
+| 2026-12-03 | 12:11 | `51859ad` | `fix(a11y): achieve 100 Lighthouse accessibility and restore modal focus across public and admin routes` |
+| 2026-12-03 | 12:51 | `2631ddc` | `fix(middleware): coalesce system-mode lookups and guard unconfigured cover proxies` |
+| 2026-12-03 | 12:51 | `7b94823` | `feat(email): add Gmail SMTP transport with Resend fallback and backup alerts` |
+| 2026-12-03 | 13:17 | `f92c9ad` | `test: modernize unit RPC mocks, verify-routes CSRF and sessions, and backfill timeline` |
+| 2026-12-03 | 13:19 | `b05927d` | `docs: record f92c9ad in timeline.md` |
+| 2026-12-03 | 14:54 | `ef03245` | `fix(api): mark /api/public/books force-dynamic and rethrow DYNAMIC_SERVER_USAGE` |
+| 2026-12-03 | 14:59 | `5800852` | `fix(a11y): achieve 100 accessibility and deterministic focus restoration across librarian and admin UI` |
+| 2026-12-03 | 15:00 | `e8e7240` | `docs: record ef03245 and 5800852 in timeline.md` |
+| 2026-12-04 | 08:25 | `8c5a44f` | `Merge branch 'tony@dev' of https://github.com/iloilo-public-library/Public_Library into Neil` |
+| 2026-12-04 | 08:36 | `f2fc700` | `fix(public): allow Google Maps CSP embed, cut About Us LCP, add public landmarks/metadata/44px targets, and publish QA report` |
+| 2026-12-04 | 09:11 | `987f3a2` | `fix(member-a11y): fix MemberShell avatar mismatch, link 15 settings fields, restore dialog focus, and record 43/43 QA coverage` |
+| 2026-12-04 | 12:48 | `a671821` | `docs: record security alerts commit in timeline.md` |
 
 
 
