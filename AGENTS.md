@@ -1,5 +1,7 @@
 Before every task, read `rules/README.md` and follow the matching rule file (`rules/frontend.md`, `rules/backend.md`, `rules/timeline.md`). Never edit files outside the scope of the request. When unsure, ask first.
 
+Before changing or switching the database, read `src/lib/db/SWITCHING_DATABASE.md` first.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
