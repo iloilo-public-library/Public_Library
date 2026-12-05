@@ -75,6 +75,10 @@
 - Normalized client IP capture across `getClientIp` and `getEdgeClientIp` (`normalizeClientIp` in `src/lib/security/detector.ts`) to resolve `cf-connecting-ip` / `x-vercel-forwarded-for` / `x-real-ip` / `x-forwarded-for`, strip `::ffff:` prefixes, and map IPv6 loopback (`::1`) to `127.0.0.1`. (`677426a`)
 - Added a `Security Alert Backup` tab to `src/app/(staff)/system-settings/page.tsx` with live `security_alerts` and `blocked_ips` scope counts, JSON/CSV log backup export downloads, 90-day retention summary, and a disabled Dropbox snapshot button labeled `"Not available yet"`. (`677426a`)
 
+#### December 5, 2026
+- Switched the active database driver in `.env.local` from MySQL (`DB_DRIVER=mysql`) back to Supabase PostgreSQL (`DB_DRIVER=supabase`) and verified live Supabase connectivity across core and security-alert tables. (uncommitted)
+- Authored `src/lib/db/SWITCHING_DATABASE.md` documenting the codebase's database architecture, migrations, env vars, direct data-access inventory, switching procedures, verification commands, and AI guardrails, and added a pointer to it in `AGENTS.md`. (`7f1b71f`)
+
 ### Git Commit History
 
 | Date | Time | Commit | Message |
@@ -100,6 +104,7 @@
 | 2026-11-29 | 22:37 | `5a38f6e` | `Merge branch 'Neil' into tony@dev` |
 | 2026-12-01 | 20:59 | `9453450` | `feat(library): add member initials avatar, borrowed renewals/details, book covers, and LIRA assistant` |
 | 2026-12-04 | 12:46 | `677426a` | `feat(security): add security alerts detection, admin APIs, live UI, and alert backup tab` |
+| 2026-12-05 | 19:56 | `7f1b71f` | `docs(db): add database switching guide and AGENTS.md pointer` |
 
 
 
